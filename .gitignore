@@ -5,3 +5,6 @@
 # Per-developer state written by the running game: the sandbox design
 # (Ctrl+D) and display settings.
 /local/
+
+# Per-developer overrides of project.godot (for example the display driver).
+/override.cfg
