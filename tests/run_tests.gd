@@ -61,6 +61,22 @@ func classic(room: String, overrides: Dictionary = {}) -> Game:
 	return game
 
 
+## Directions as an ability pattern (offsets as in the data files, y up).
+func pat(dirs: Array) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for dir: int in dirs:
+		out.append(Grid.design_to_grid(Grid.vec(dir)))
+	return out
+
+
+## Directions as a move history (grid offsets, y down).
+func hist(dirs: Array) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for dir: int in dirs:
+		out.append(Grid.vec(dir))
+	return out
+
+
 func moves(game: Game, sequence: String) -> void:
 	for c in sequence:
 		game.try_move("URDL".find(c))
@@ -114,7 +130,7 @@ func test_different_abilities_overlap_in_list_order() -> void:
 	var turn := AbilityDef.new()
 	turn.id = &"turn"
 	turn.display_name = "Turn"
-	turn.pattern = [D, R] as Array[Grid.Dir]
+	turn.sequence = pat([D, R])
 	game.state.abilities.append(turn)
 	var fired := record_abilities(game)
 	moves(game, "ULDR")
@@ -155,11 +171,11 @@ func test_area_rotates_with_pattern() -> void:
 func test_non_rotatable_ability() -> void:
 	var ability := AbilityDef.new()
 	ability.id = &"fixed"
-	ability.pattern = [U, R] as Array[Grid.Dir]
+	ability.sequence = pat([U, R])
 	ability.rotatable = false
 	var list: Array[AbilityDef] = [ability]
-	var canonical: Array[int] = [U, R]
-	var rotated: Array[int] = [R, D]
+	var canonical := hist([U, R])
+	var rotated := hist([R, D])
 	eq(PatternMatcher.find_matches(canonical, list, {}).size(), 1, "canonical matches")
 	eq(PatternMatcher.find_matches(rotated, list, {}).size(), 0, "rotation rejected")
 	ability.rotatable = true
@@ -622,11 +638,11 @@ func test_enemy_out_of_range_stays_idle() -> void:
 func test_mirrorable_pattern_matches_its_mirror_image() -> void:
 	var ability := AbilityDef.new()
 	ability.id = &"hook"
-	ability.pattern = [U, R] as Array[Grid.Dir]
+	ability.sequence = pat([U, R])
 	ability.area = [Vector2i(1, 0)] as Array[Vector2i] # one tile further right
 	var list: Array[AbilityDef] = [ability]
-	var mirror: Array[int] = [U, L]
-	var mirror_rotated: Array[int] = [R, U] # mirror image, one quarter turn
+	var mirror := hist([U, L])
+	var mirror_rotated := hist([R, U]) # mirror image, one quarter turn
 	eq(PatternMatcher.find_matches(mirror, list, {}).size(), 0, "not mirrored by default")
 	ability.mirrorable = true
 	var m := PatternMatcher.find_matches(mirror, list, {})
@@ -634,7 +650,7 @@ func test_mirrorable_pattern_matches_its_mirror_image() -> void:
 	eq(m[0].mirrored, true, "flagged as mirrored")
 	eq(m[0].rotation, 0, "no rotation needed")
 	eq(ability.area_tiles(Vector2i(5, 5), 0, null, true), [Vector2i(4, 5)], "area flips to the left")
-	var as_written: Array[int] = [U, R]
+	var as_written := hist([U, R])
 	eq(PatternMatcher.find_matches(as_written, list, {})[0].mirrored, false, "the pattern as written is not mirrored")
 	m = PatternMatcher.find_matches(mirror_rotated, list, {})
 	eq(m.size(), 1, "mirror image matches rotated")
@@ -655,7 +671,7 @@ c....
 """, NO_KILL_WIN)
 	var hook := AbilityDef.new()
 	hook.id = &"hook"
-	hook.pattern = [U, L] as Array[Grid.Dir]
+	hook.sequence = pat([U, L])
 	hook.mirrorable = true
 	hook.area = [Vector2i(0, 1)] as Array[Vector2i]
 	var damage := DamageEffect.new()
@@ -676,22 +692,22 @@ c....
 func test_progress_counts_the_walked_start_of_a_pattern() -> void:
 	var ability := AbilityDef.new()
 	ability.id = &"long"
-	ability.pattern = [U, U, R, R] as Array[Grid.Dir]
+	ability.sequence = pat([U, U, R, R])
 	# Turns of two moves; the pattern is longer than a turn.
-	var none: Array[int] = []
+	var none := hist([])
 	eq(PatternMatcher.progress(none, ability, -1, 0, 0, 2), 0, "nothing walked")
-	var one: Array[int] = [L]
+	var one := hist([L])
 	eq(PatternMatcher.progress(one, ability, -1, 0, 1, 2), 1, "any first move starts a rotatable pattern")
 	eq(PatternMatcher.progress(one, ability, -1, 1, 0, 1), 1, "also with one move per turn")
 	eq(PatternMatcher.progress(one, ability, -1, 0, 1, 3), 0, "but not if it could not end on a turn end")
-	var two: Array[int] = [L, L]
+	var two := hist([L, L])
 	eq(PatternMatcher.progress(two, ability, -1, 2, 0, 2), 2, "two moves, rotated")
-	var three: Array[int] = [L, L, U]
+	var three := hist([L, L, U])
 	eq(PatternMatcher.progress(three, ability, -1, 2, 1, 2), 3, "three moves")
-	var broken: Array[int] = [L, L, D]
+	var broken := hist([L, L, D])
 	eq(PatternMatcher.progress(broken, ability, -1, 2, 1, 2), 1, "a wrong move starts over with itself")
 	eq(PatternMatcher.progress(two, ability, 0, 2, 0, 2), 0, "moves of the previous trigger do not count")
-	var mirror: Array[int] = [U, U, L]
+	var mirror := hist([U, U, L])
 	eq(PatternMatcher.progress(mirror, ability, -1, 2, 1, 2), 1, "not mirrored by default: only the last move counts")
 	ability.mirrorable = true
 	eq(PatternMatcher.progress(mirror, ability, -1, 2, 1, 2), 3, "mirror image counts when mirrorable")
@@ -703,10 +719,10 @@ func test_progress_counts_the_walked_start_of_a_pattern() -> void:
 func test_progress_of_a_short_pattern_stays_inside_the_turn() -> void:
 	var ability := AbilityDef.new()
 	ability.id = &"short"
-	ability.pattern = [U, R] as Array[Grid.Dir]
-	var first: Array[int] = [U]
+	ability.sequence = pat([U, R])
+	var first := hist([U])
 	eq(PatternMatcher.progress(first, ability, -1, 0, 1, 2), 1, "first move of the turn")
-	var second: Array[int] = [D, U]
+	var second := hist([D, U])
 	eq(PatternMatcher.progress(second, ability, -1, 2, 0, 2), 0, "last move of a turn cannot start it")
 
 
@@ -720,7 +736,7 @@ func test_game_reports_progress_and_resets_after_the_trigger() -> void:
 """, NO_KILL_WIN)
 	var hook := AbilityDef.new()
 	hook.id = &"hook"
-	hook.pattern = [U, L] as Array[Grid.Dir]
+	hook.sequence = pat([U, L])
 	var list: Array[AbilityDef] = [hook]
 	game.state.abilities = list
 	eq(game.ability_progress(hook), 0, "nothing yet")
@@ -741,6 +757,192 @@ func test_game_reports_progress_and_resets_after_the_trigger() -> void:
 	eq(strict.ability_progress(hook), 1, "turn-end rule: first move of the turn counts")
 	moves(strict, "U")
 	eq(strict.ability_progress(hook), 0, "turn-end rule: the last move of a turn cannot start it")
+
+
+# --- move types --------------------------------------------------------------
+
+## Adds move types from data/moves to the player of a running game.
+func give(game: Game, ids: Array) -> void:
+	for id: String in ids:
+		game.state.moves.append(load("res://data/moves/%s.tres" % id) as MoveDef)
+
+
+func fires_on(offsets: Array[Vector2i], move: Vector2i) -> Array:
+	var game := make("""
+.......
+.......
+.......
+...P...
+.......
+.......
+.......
+""", NO_KILL_WIN)
+	give(game, ["stay", "diagonal", "knight"])
+	var ability := AbilityDef.new()
+	ability.id = &"probe"
+	ability.display_name = "Probe"
+	ability.sequence = offsets
+	var list: Array[AbilityDef] = [ability]
+	game.state.abilities = list
+	var fired := record_abilities(game)
+	var moved := game.try_offset(move)
+	return [moved, fired.size()]
+
+
+func test_orienting_offsets_equals_turning_directions() -> void:
+	for dir in 4:
+		for rotation in 4:
+			for mirrored: bool in [false, true]:
+				var turned := Grid.rotate_dir(Grid.mirror_dir(dir) if mirrored else dir, rotation)
+				var offset := Grid.orient(Grid.design_to_grid(Grid.vec(dir)), rotation, mirrored)
+				eq(offset, Grid.vec(turned), "dir %d, %d turns, mirrored %s" % [dir, rotation, mirrored])
+
+
+func test_default_player_only_steps() -> void:
+	var game := make(OPEN_ROOM, NO_KILL_WIN)
+	eq(game.state.move_offsets().size(), 4, "four steps")
+	eq(game.try_offset(Vector2i(1, -1)), false, "no diagonal without the move")
+	eq(game.try_offset(Vector2i.ZERO), false, "no standing still without the move")
+	eq(game.try_offset(Vector2i(1, -2)), false, "no knight jump without the move")
+	eq(game.state.history.size(), 0, "nothing happened")
+	eq(game.try_move(U), true, "but a step works")
+
+
+func test_standing_still_is_a_move() -> void:
+	var game := make("P^.", NO_KILL_WIN)
+	give(game, ["stay"])
+	moves(game, "R") # onto the hazard, mid-turn
+	var start := game.state.player.pos
+	eq(game.try_offset(Vector2i.ZERO), true, "standing still passes time")
+	eq(game.state.player.pos, start, "the player stays")
+	eq(game.state.history, [Vector2i(1, 0), Vector2i.ZERO] as Array[Vector2i], "and it is in the history")
+	eq(game.state.trail.size(), 3, "one trail entry per move")
+	eq(game.state.turn_count, 1, "it was the second move of the turn")
+	eq(game.state.player.hp, 2, "ending the turn on the hazard hurts as usual")
+
+
+func test_standing_still_costs_one_step_on_slow_terrain() -> void:
+	var game := make("P~.", NO_KILL_WIN)
+	give(game, ["stay"])
+	moves(game, "R") # two steps: a whole turn
+	eq(game.state.turn_count, 1, "wading in took the turn")
+	game.try_offset(Vector2i.ZERO)
+	eq(game.state.turn_step, 1, "standing still on it takes one step")
+
+
+func test_diagonal_step() -> void:
+	var game := make(".#.\n#P.\n...", NO_KILL_WIN)
+	give(game, ["diagonal"])
+	eq(game.try_offset(Vector2i(-1, -1)), true, "a diagonal step, also between two walls")
+	eq(game.state.player.pos, Vector2i(0, 0), "moved up-left")
+	eq(game.try_offset(Vector2i(-1, -1)), false, "not off the board")
+	eq(game.try_offset(Vector2i(1, 1)), true, "and back")
+
+
+func test_knight_jumps_and_a_dash_does_not() -> void:
+	var room := "P#.\n.#.\n..."
+	var game := make(room, NO_KILL_WIN)
+	give(game, ["knight"])
+	eq(game.try_offset(Vector2i(2, 1)), true, "the knight jumps over the wall")
+	eq(game.state.player.pos, Vector2i(2, 1), "landed")
+	eq(game.try_offset(Vector2i(-1, -2)), false, "not off the board")
+	eq(game.try_offset(Vector2i(-1, -1)), false, "and a knight has no diagonal step")
+
+	var dash := MoveDef.new()
+	dash.offsets = [Vector2i(2, 0), Vector2i(0, -2)] as Array[Vector2i]
+	var blocked := make(room, NO_KILL_WIN)
+	blocked.state.moves.append(dash)
+	eq(blocked.try_offset(Vector2i(2, 0)), false, "a dash does not pass a wall")
+	dash.jumps = true
+	eq(blocked.try_offset(Vector2i(2, 0)), true, "with the jump switch it does")
+	dash.jumps = false
+	eq(blocked.try_offset(Vector2i(0, 2)), true, "and without it, it still crosses free tiles")
+
+	var over := make("Pc.", NO_KILL_WIN)
+	over.state.enemies[0].stun = 99
+	over.state.moves.append(dash)
+	eq(over.state.can_player_move(Vector2i(2, 0)), false, "a dash does not pass an enemy")
+
+
+func test_one_allowing_move_is_enough() -> void:
+	var game := make("P#.", NO_KILL_WIN)
+	var dash := MoveDef.new()
+	dash.offsets = [Vector2i(2, 0)] as Array[Vector2i]
+	var leap := MoveDef.new()
+	leap.offsets = [Vector2i(2, 0)] as Array[Vector2i]
+	leap.jumps = true
+	game.state.moves.append(dash)
+	eq(game.state.can_player_move(Vector2i(2, 0)), false, "the dash alone is blocked")
+	game.state.moves.append(leap)
+	eq(game.state.can_player_move(Vector2i(2, 0)), true, "a jumping move with the same target allows it")
+
+
+func test_patterns_can_contain_any_move() -> void:
+	var knight: Array[Vector2i] = [Vector2i(1, 2)] # one right, two up
+	eq(fires_on(knight, Vector2i(1, -2)), [true, 1], "a knight jump as written")
+	eq(fires_on(knight, Vector2i(2, 1)), [true, 1], "rotated a quarter turn")
+	eq(fires_on(knight, Vector2i(-1, -2)), [true, 0], "its mirror image is another move")
+	var diagonal: Array[Vector2i] = [Vector2i(1, 1)]
+	eq(fires_on(diagonal, Vector2i(-1, 1)), [true, 1], "a diagonal in any rotation")
+	eq(fires_on(diagonal, Vector2i(1, 0)), [true, 0], "a step is not a diagonal")
+	var stay: Array[Vector2i] = [Vector2i.ZERO]
+	eq(fires_on(stay, Vector2i.ZERO), [true, 1], "standing still can be a pattern")
+
+
+func test_mirrored_knight_pattern_and_preview() -> void:
+	var game := make("""
+.......
+...c...
+.......
+...P...
+.......
+""", NO_KILL_WIN)
+	game.state.enemies[0].stun = 99
+	give(game, ["stay", "knight"])
+	var leap := AbilityDef.new()
+	leap.id = &"leap"
+	leap.sequence = [Vector2i.ZERO, Vector2i(1, 2)] as Array[Vector2i] # gather, then jump
+	leap.mirrorable = true
+	leap.area = [Vector2i(-1, 0)] as Array[Vector2i] # the tile to the left of the landing
+	var damage := DamageEffect.new()
+	leap.effects = [damage] as Array[AbilityEffect]
+	var list: Array[AbilityDef] = [leap]
+	game.state.abilities = list
+	eq(game.preview_offset(Vector2i(1, -2)).hits.size(), 0, "no hit without standing still first")
+	game.try_offset(Vector2i.ZERO)
+	eq(game.ability_progress(leap), 1, "standing still is the first move of the pattern")
+	eq(game.preview_offset(Vector2i(1, -2)).hits[0].tiles, [Vector2i(3, 1)], "as written: hits to the left of the landing")
+	eq(game.preview_offset(Vector2i(-1, -2)).hits[0].tiles, [Vector2i(3, 1)], "mirrored: hits to the right of the landing")
+	eq(game.preview_offset(Vector2i(1, -1)).valid, false, "a move the player lacks is not valid")
+	game.try_offset(Vector2i(-1, -2))
+	eq(game.state.enemies[0].hp, 1, "the mirrored jump hit the chaser")
+
+
+func test_player_without_moves_is_boxed_in() -> void:
+	var game := make(OPEN_ROOM, NO_KILL_WIN)
+	game.state.moves.clear()
+	eq(game.state.player_has_valid_move(), false, "no move at all")
+	eq(game.try_move(U), true, "the boxed-in rule passes the turn")
+	eq(game.state.history.size(), 0, "without a move")
+	eq(game.state.player.pos, Vector2i(1, 3), "the player has not moved")
+
+
+func test_walking_a_knight_jump_into_a_projectile_hits() -> void:
+	var game := make("P..\n...\n...", NO_KILL_WIN)
+	give(game, ["knight"])
+	game.state.spawn_projectile(Vector2i(1, 2), R, 1, 1)
+	game.state.spawn_projectile(Vector2i(1, 1), R, 1, 1)
+	game.try_offset(Vector2i(1, 2))
+	eq(game.state.player.hp, 2, "only the projectile on the landing tile hits")
+	eq(game.state.projectiles.size(), 1, "the one jumped over flies on")
+
+
+func test_move_names() -> void:
+	eq(Grid.offset_name(Vector2i(0, 1)), "Up", "step")
+	eq(Grid.offset_name(Vector2i(-1, 0)), "Left", "step left")
+	eq(Grid.offset_name(Vector2i.ZERO), "Stay", "standing still")
+	eq(Grid.offset_name(Vector2i(1, -1)), "Down-Right", "diagonal")
+	eq(Grid.offset_name(Vector2i(-1, 2)), "1 left, 2 up", "knight jump")
 
 
 # --- sandbox -----------------------------------------------------------------
@@ -781,19 +983,19 @@ func test_design_is_independent_of_the_data_files() -> void:
 	design.player.max_health = 7
 	var throw := design.player.starting_abilities[0]
 	check(design.abilities.has(throw), "starting abilities are entries of the ability list")
-	throw.pattern.append(U)
+	throw.sequence.append(Vector2i(0, 1))
 	throw.effects[0].set("amount", 6)
 	eq((load("res://data/enemies/chaser.tres") as EnemyDef).max_health, 2, "enemy data untouched")
 	eq(((load("res://data/enemies/chaser.tres") as EnemyDef).behavior as ChaseBehavior).damage, 1, "behaviour data untouched")
 	eq((load("res://data/tiles/hazard.tres") as TileDef).on_end_step[0].get("amount"), 1, "tile data untouched")
 	eq(_base.player.max_health, 3, "player data untouched")
 	var data_throw := load("res://data/abilities/spear_throw.tres") as AbilityDef
-	eq(data_throw.pattern.size(), 2, "ability pattern untouched")
+	eq(data_throw.sequence.size(), 2, "ability pattern untouched")
 	eq(data_throw.effects[0].get("amount"), 1, "ability effect untouched")
 	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
 	eq(game.state.player.max_hp, 7, "the game plays the edited player")
 	eq(game.state.enemies.filter(func(e: Unit) -> bool: return e.def.id == &"chaser")[0].max_hp, 9, "and the edited chaser")
-	eq(game.state.abilities[0].pattern.size(), 3, "and the edited ability")
+	eq(game.state.abilities[0].sequence.size(), 3, "and the edited ability")
 
 
 func test_design_room_editing() -> void:
@@ -854,7 +1056,7 @@ func test_design_survives_saving_and_loading() -> void:
 	design.invulnerable = true
 	var added := AbilityDef.new()
 	added.id = design.free_ability_id()
-	added.pattern = [U, L, U] as Array[Grid.Dir]
+	added.sequence = pat([U, L, U])
 	added.area = [Vector2i(0, 1)] as Array[Vector2i]
 	var stun := StunEffect.new()
 	stun.turns = 3
@@ -873,11 +1075,106 @@ func test_design_survives_saving_and_loading() -> void:
 	eq(loaded.invulnerable, true, "testing aid")
 	eq(loaded.abilities.size(), 8, "added ability kept")
 	var again := loaded.abilities[7]
-	eq([again.id, Array(again.pattern)], [&"custom_1", [U, L, U]], "its id and pattern")
+	eq([again.id, again.sequence], [&"custom_1", pat([U, L, U])], "its id and pattern")
 	eq([(again.effects[0] as StunEffect).turns, again.effects[0].area], [3, [Vector2i(1, 1)]], "its effect with its own area")
 	check(loaded.abilities.has(loaded.player.starting_abilities[0]), "starting abilities are still entries of the list")
 	eq(loaded.player.starting_abilities.size(), 3, "three starting abilities")
 	eq(Design.load_saved("res://local/_missing.tres"), null, "no file, no design")
+
+
+## A design as saved before move types existed: the pattern as directions,
+## no moves, no version.
+const OLD_DESIGN := """[gd_resource type="Resource" script_class="Design" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://src/core/design.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/abilities/ability_def.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/player_config.gd" id="3"]
+[ext_resource type="Script" path="res://src/core/tiles/tile_def.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="5"]
+
+[sub_resource type="Resource" id="hook"]
+script = ExtResource("2")
+id = &"hook"
+display_name = "Hook"
+pattern = Array[int]([0, 1, 2, 3])
+rotatable = false
+area = Array[Vector2i]([Vector2i(0, 1)])
+
+[sub_resource type="Resource" id="player"]
+script = ExtResource("3")
+max_health = 7
+starting_abilities = Array[ExtResource("2")]([SubResource("hook")])
+
+[sub_resource type="Resource" id="floor"]
+script = ExtResource("4")
+id = &"floor"
+symbol = "."
+
+[resource]
+script = ExtResource("1")
+rows = PackedStringArray("P..", "...", "...")
+abilities = Array[ExtResource("2")]([SubResource("hook")])
+player = SubResource("player")
+enemies = Array[ExtResource("5")]([])
+tiles = Array[ExtResource("4")]([SubResource("floor")])
+fog_off = true
+"""
+
+
+func test_design_from_before_move_types_is_upgraded() -> void:
+	var path := "res://local/_test_old_design.tres"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://local"))
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(OLD_DESIGN)
+	file.close()
+	var loaded := Design.load_saved(path, _base)
+	check(loaded != null, "an old design still loads")
+	if loaded == null:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		return
+	eq(loaded.abilities[0].sequence, pat([U, R, D, L]), "its pattern of directions became offsets")
+	eq([loaded.player.max_health, loaded.fog_off], [7, true], "its edits are kept")
+	eq(loaded.moves.size(), 4, "it gets the default move types")
+	eq(loaded.player.moves.map(func(m: MoveDef) -> StringName: return m.id), [&"step"], "and a player who steps")
+	check(loaded.moves.has(loaded.player.moves[0]), "the player's move is an entry of the list")
+	eq(loaded.version, Design.VERSION, "marked as current")
+	var game := Game.new(loaded.make_config(_base), loaded.room_text(), loaded.tiles, loaded.enemies)
+	eq(game.try_move(R), true, "and it plays")
+
+	# Saved again it is a current design: the pattern survives, and a player
+	# with every move switched off stays that way.
+	loaded.set_move(loaded.player.moves[0], false)
+	eq(loaded.save(path), OK, "saved in the new format")
+	var again := Design.load_saved(path, _base)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(again != null, "loads again")
+	if again == null:
+		return
+	eq(again.abilities[0].sequence, pat([U, R, D, L]), "pattern kept")
+	eq(again.player.moves.size(), 0, "no move stays no move")
+	eq(again.moves.size(), 4, "the list is kept")
+
+
+func test_design_moves() -> void:
+	var design := Design.from_defaults(_base)
+	eq(design.moves.size(), 4, "the four shipped move types")
+	eq(design.player.moves.size(), 1, "the player steps")
+	check(design.moves.has(design.player.moves[0]), "with the design's own copy")
+	check(design.player.moves[0] != _base.player.moves[0], "not the data file's")
+	var knight := design.move_by_id(&"knight")
+	design.set_move(knight, true)
+	eq(design.has_move(knight), true, "switched on")
+	eq(design.player_can_move_by(Vector2i(1, 2)), true, "the player can jump")
+	eq(design.player_can_move_by(Vector2i(1, 1)), false, "but not step diagonally")
+	var dash := MoveDef.new()
+	dash.id = design.free_move_id()
+	dash.offsets = [Vector2i(0, 2)] as Array[Vector2i]
+	design.add_move(dash)
+	eq([dash.id, design.moves.size(), design.player.moves.size()], [&"move_1", 5, 3], "a new move, owned")
+	var game := Game.new(design.make_config(_base), "...\n...\nP..", design.tiles, design.enemies)
+	eq(game.try_offset(Vector2i(0, -2)), true, "and it is played")
+	design.remove_move(dash)
+	eq([design.moves.size(), design.player.moves.size()], [4, 2], "removed from both lists")
 
 
 # --- shipped content ---------------------------------------------------------

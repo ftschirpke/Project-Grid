@@ -23,6 +23,16 @@ static func dir_arrow(ci: CanvasItem, center: Vector2, dir: int, length: float, 
 	arrow(ci, center - v * length * 0.5, center + v * length * 0.5, color, width, maxf(5.0, length * 0.4))
 
 
+## Sign for a move by a grid offset, centred on `center`: an arrow pointing
+## along it, or a ring for standing still.
+static func move_glyph(ci: CanvasItem, center: Vector2, offset: Vector2i, length: float, color: Color, width: float = 2.0) -> void:
+	if offset == Vector2i.ZERO:
+		ci.draw_arc(center, length * 0.32, 0.0, TAU, 20, color, width, true)
+		return
+	var v := Vector2(offset).normalized()
+	arrow(ci, center - v * length * 0.5, center + v * length * 0.5, color, width, maxf(5.0, length * 0.4))
+
+
 static func text(ci: CanvasItem, font: Font, pos: Vector2, string: String, size: int, color: Color = INK) -> void:
 	ci.draw_string(font, pos, string, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 

@@ -1,10 +1,12 @@
 class_name PatternView
 extends Control
-## A movement pattern as a path of arrows starting at a dot.
+## A movement pattern as a path of arrows starting at a dot. A move that
+## stands still is a ring around its point.
 
 const STEP := 30.0
 const PAD := 14.0
 
+## The pattern as offsets in the data convention (x right, y UP).
 var pattern: Array = []:
 	set(value):
 		pattern = value
@@ -20,8 +22,8 @@ func refresh() -> void:
 
 func _points() -> Array[Vector2i]:
 	var points: Array[Vector2i] = [Vector2i.ZERO]
-	for dir: int in pattern:
-		points.append(points[-1] + Grid.vec(dir))
+	for offset: Vector2i in pattern:
+		points.append(points[-1] + Grid.design_to_grid(offset))
 	return points
 
 
@@ -41,5 +43,8 @@ func _draw() -> void:
 		# Shorten each segment a little so consecutive arrow heads stay visible.
 		var from: Vector2 = to_screen.call(points[i - 1])
 		var to: Vector2 = to_screen.call(points[i])
-		DrawUtil.arrow(self, from.lerp(to, 0.12), from.lerp(to, 0.92), Color.WHITE, 2.5, 9.0)
+		if from == to:
+			draw_arc(to, 10.0, 0.0, TAU, 20, Color.WHITE, 2.5, true)
+		else:
+			DrawUtil.arrow(self, from.lerp(to, 0.12), from.lerp(to, 0.92), Color.WHITE, 2.5, 9.0)
 	draw_circle(to_screen.call(points[0]), 5.0, Color.WHITE)

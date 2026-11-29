@@ -4,9 +4,14 @@ extends Control
 ## a legend generated from the tile and enemy data, and a short event log.
 
 const HISTORY_SHOWN := 8
+## Four lines, as for the four steps: the column is laid out for that height.
+const MAX_PREVIEW_LINES := 4
 
 var game: Game
+## Results of Game.preview_offset() for every move the player could make.
 var previews: Array = []
+## The keys that move, e.g. "Arrows / WASD: step    Space: stay".
+var move_hint := "Arrows / WASD: move"
 var log_lines: Array[String] = []
 var show_enemy_phase := true
 ## State of the sandbox, e.g. "edited design, fog off".
@@ -41,20 +46,35 @@ func _draw() -> void:
 	y += 10
 	var shown := mini(HISTORY_SHOWN, s.history.size())
 	for i in shown:
-		var dir := s.history[s.history.size() - shown + i]
+		var made := s.history[s.history.size() - shown + i]
 		var newest := i == shown - 1
 		var color := DrawUtil.INK if newest else DrawUtil.MUTED
-		DrawUtil.dir_arrow(self, Vector2(12 + i * 28, y + 14), dir, 20, color, 3.0 if newest else 2.0)
+		DrawUtil.move_glyph(self, Vector2(12 + i * 28, y + 14), made, 20, color, 3.0 if newest else 2.0)
 	if shown == 0:
 		DrawUtil.text(self, font, Vector2(0, y + 18), "none yet", 13, DrawUtil.MUTED)
 
 	y += 54
 	DrawUtil.text(self, font, Vector2(0, y), "Next move", 16)
 	y += 8
-	for dir in 4:
+	# With only a few moves every one gets a line; with many, only those that
+	# would fire something (the board shows where each one leads).
+	# The block keeps its height while the list changes, so nothing below jumps.
+	var block_top := y
+	var reserved := clampi(s.move_offsets().size(), 1, MAX_PREVIEW_LINES)
+	var listed: Array = previews
+	if previews.size() > MAX_PREVIEW_LINES:
+		listed = previews.filter(func(p: Dictionary) -> bool: return p.valid and not p.hits.is_empty())
+	for i in mini(listed.size(), MAX_PREVIEW_LINES):
 		y += 22
-		DrawUtil.dir_arrow(self, Vector2(10, y - 5), dir, 16, DrawUtil.INK, 2.0)
-		_draw_preview_line(dir, Vector2(28, y), font)
+		DrawUtil.move_glyph(self, Vector2(10, y - 5), listed[i].offset, 16, DrawUtil.INK, 2.0)
+		_draw_preview_line(listed[i], Vector2(28, y), font)
+	if listed.is_empty():
+		y += 22
+		DrawUtil.text(self, font, Vector2(0, y), "-" if previews.is_empty() else "no move fires an ability", 13, DrawUtil.MUTED)
+	elif listed.size() > MAX_PREVIEW_LINES:
+		# Beside the heading, so the block keeps its height.
+		DrawUtil.text(self, font, Vector2(96, block_top - 8), "(%d more fire)" % (listed.size() - MAX_PREVIEW_LINES), 12, DrawUtil.MUTED)
+	y = block_top + 22.0 * reserved
 
 	y += 34
 	DrawUtil.text(self, font, Vector2(0, y), "Legend", 16)
@@ -85,16 +105,13 @@ func _draw() -> void:
 		y += 18
 		DrawUtil.text(self, font, Vector2(0, y), line, 12, DrawUtil.MUTED)
 
-	DrawUtil.text(self, font, Vector2(0, size.y - 38), "Ctrl+D: sandbox (%s)" % sandbox_note, 12, DrawUtil.MUTED)
-	DrawUtil.text(self, font, Vector2(0, size.y - 22), "Arrows / WASD: move    1-3: choose    R: restart", 12, DrawUtil.MUTED)
+	DrawUtil.text(self, font, Vector2(0, size.y - 54), "Ctrl+D: sandbox (%s)" % sandbox_note, 12, DrawUtil.MUTED)
+	DrawUtil.text(self, font, Vector2(0, size.y - 38), move_hint, 12, DrawUtil.MUTED)
+	DrawUtil.text(self, font, Vector2(0, size.y - 22), "Click a tile: move there    1-3: choose    R: restart", 12, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, size.y - 6), "P: show enemy phase (%s)" % ("on" if show_enemy_phase else "off"), 12, DrawUtil.MUTED)
 
 
-func _draw_preview_line(dir: int, pos: Vector2, font: Font) -> void:
-	if dir >= previews.size():
-		DrawUtil.text(self, font, pos, "-", 13, DrawUtil.MUTED)
-		return
-	var preview: Dictionary = previews[dir]
+func _draw_preview_line(preview: Dictionary, pos: Vector2, font: Font) -> void:
 	if not preview.valid:
 		DrawUtil.text(self, font, pos, "blocked", 13, DrawUtil.MUTED)
 		return

@@ -8,6 +8,19 @@ const BACKGROUND := Color(0.95, 0.95, 0.96)
 ## result briefly before input is accepted again.
 const ENEMY_PHASE_DELAY := 0.35
 const ENEMY_PHASE_HOLD := 0.25
+const KEYS_SECTION := "move_keys"
+## Key (by its position on a US keyboard) -> the move it makes, as a grid
+## offset (y down). Every other move is made by clicking its tile on the
+## board. Can be replaced in settings.cfg, see _load_settings().
+const DEFAULT_MOVE_KEYS := {
+	KEY_UP: Vector2i(0, -1), KEY_W: Vector2i(0, -1),
+	KEY_RIGHT: Vector2i(1, 0), KEY_D: Vector2i(1, 0),
+	KEY_DOWN: Vector2i(0, 1), KEY_S: Vector2i(0, 1),
+	KEY_LEFT: Vector2i(-1, 0), KEY_A: Vector2i(-1, 0),
+	KEY_SPACE: Vector2i.ZERO,
+	KEY_Q: Vector2i(-1, -1), KEY_E: Vector2i(1, -1),
+	KEY_Z: Vector2i(-1, 1), KEY_C: Vector2i(1, 1),
+}
 ## The shipped game: the defaults the sandbox starts from and resets to.
 @export var config: GameConfig
 
@@ -39,6 +52,7 @@ var _log: Array[String] = []
 var _show_enemy_phase := true
 ## Input is ignored while the enemy phase plays.
 var _busy := false
+var _move_keys: Dictionary = {}
 
 
 func _ready() -> void:
@@ -46,11 +60,22 @@ func _ready() -> void:
 		config = load("res://data/game.tres")
 	_build_ui()
 	_load_settings()
-	_design = Design.load_saved(design_path)
+	_design = Design.load_saved(design_path, config)
 	_design_edited = _design != null
 	if _design == null:
+		_set_aside_unusable_design()
 		_design = Design.from_defaults(config)
 	_start_game()
+
+
+## A saved design that could not be loaded is kept under another name, so the
+## next save does not destroy it.
+func _set_aside_unusable_design() -> void:
+	if not FileAccess.file_exists(design_path):
+		return
+	var kept := "%s.unusable.tres" % design_path.get_basename()
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(design_path), ProjectSettings.globalize_path(kept))
+	push_warning("Sandbox: the saved design could not be loaded and was kept as %s" % kept)
 
 
 ## Starts the room from the current design with a fresh Game.
@@ -86,6 +111,7 @@ func _build_ui() -> void:
 	_board = BoardView.new()
 	_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_board.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_board.move_requested.connect(_move)
 	row.add_child(_board)
 
 	_side = SidePanel.new()
@@ -214,31 +240,28 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if _sandbox.visible or key.ctrl_pressed:
 		return
-	match key.keycode:
-		KEY_R:
-			_restart()
-		KEY_P:
-			_toggle_enemy_phase()
-		KEY_UP, KEY_W:
-			_move(Grid.Dir.UP)
-		KEY_RIGHT, KEY_D:
-			_move(Grid.Dir.RIGHT)
-		KEY_DOWN, KEY_S:
-			_move(Grid.Dir.DOWN)
-		KEY_LEFT, KEY_A:
-			_move(Grid.Dir.LEFT)
-		_:
-			if key.keycode >= KEY_1 and key.keycode <= KEY_9:
-				_choose(key.keycode - KEY_1)
-			else:
-				return
+	# Move keys are matched by their position on the keyboard, so WASD and
+	# Q/E/Z/C sit in the same place on every layout.
+	var position_code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
+	if key.keycode == KEY_R:
+		_restart()
+	elif key.keycode == KEY_P:
+		_toggle_enemy_phase()
+	elif key.keycode >= KEY_1 and key.keycode <= KEY_9:
+		_choose(key.keycode - KEY_1)
+	elif _move_keys.has(position_code):
+		_move(_move_keys[position_code])
+	else:
+		return
 	get_viewport().set_input_as_handled()
 
 
-func _move(dir: int) -> void:
+## Makes the move by `offset` (grid space), from a key or a click on the
+## board. Does nothing if the player has no such move.
+func _move(offset: Vector2i) -> void:
 	if _busy:
 		return
-	game.try_move(dir)
+	game.try_offset(offset)
 	_refresh()
 	if game.is_enemy_phase_pending():
 		_play_enemy_phase()
@@ -272,8 +295,24 @@ func _toggle_enemy_phase() -> void:
 
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
+	_move_keys = DEFAULT_MOVE_KEYS.duplicate()
 	if cfg.load(settings_path) == OK:
 		_show_enemy_phase = cfg.get_value("display", "show_enemy_phase", true)
+		# A [move_keys] section, written by hand, adds to the default keys or
+		# changes them: one line per key, the key's name (as on a US keyboard)
+		# and the move as an offset, x to the right and y UP. For example
+		# K=Vector2i(1, 2)  for one of the knight jumps;  Space=false  frees
+		# a key.
+		if cfg.has_section(KEYS_SECTION):
+			for key_name in cfg.get_section_keys(KEYS_SECTION):
+				var code := OS.find_keycode_from_string(key_name)
+				var offset: Variant = cfg.get_value(KEYS_SECTION, key_name)
+				if code == KEY_NONE:
+					push_warning("Settings: unknown key '%s' in [%s]" % [key_name, KEYS_SECTION])
+				elif offset is Vector2i:
+					_move_keys[code] = Grid.design_to_grid(offset)
+				else:
+					_move_keys.erase(code)
 	_side.show_enemy_phase = _show_enemy_phase
 
 
@@ -285,6 +324,19 @@ func _save_settings() -> void:
 	cfg.save(settings_path)
 
 
+## The keys of the status column, naming only moves the player has.
+func _move_hint() -> String:
+	var offered := game.state.move_offsets()
+	var parts: PackedStringArray = []
+	if offered.has(Vector2i(0, -1)):
+		parts.append("Arrows / WASD: step")
+	if offered.has(Vector2i.ZERO) and _move_keys.get(KEY_SPACE) == Vector2i.ZERO:
+		parts.append("Space: stay")
+	if offered.has(Vector2i(1, -1)) and _move_keys.get(KEY_E) == Vector2i(1, -1):
+		parts.append("Q E Z C: diagonal")
+	return "    ".join(parts) if not parts.is_empty() else "No move keys"
+
+
 func _choose(index: int) -> void:
 	if game.choose(index):
 		_refresh()
@@ -294,10 +346,11 @@ func _refresh() -> void:
 	var state := game.state
 	var previews: Array = []
 	if state.status == GameState.Status.PLAYING and state.current_choice() == null and not _busy:
-		for dir in 4:
-			previews.append(game.preview(dir))
+		for offset in state.move_offsets():
+			previews.append(game.preview_offset(offset))
 	_board.previews = previews
 	_side.previews = previews
+	_side.move_hint = _move_hint()
 	_side.log_lines = _log
 	_side.sandbox_note = _sandbox_note()
 	_board.queue_redraw()

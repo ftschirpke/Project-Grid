@@ -12,10 +12,7 @@ func get_label(_state: GameState) -> String:
 func get_description(_state: GameState) -> String:
 	if description != "":
 		return description
-	var moves: PackedStringArray = []
-	for dir in ability.pattern:
-		moves.append(Grid.NAMES[dir])
-	return "%s  (%s)" % [ability.describe(), ", ".join(moves)]
+	return "%s  (%s)" % [ability.describe(), ability.sequence_text()]
 
 
 func is_available(state: GameState) -> bool:

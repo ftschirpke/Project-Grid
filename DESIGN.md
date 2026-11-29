@@ -60,7 +60,12 @@ beyond coloured boxes, sound, menus beyond restart.
 
 - **[Decided]** Lock-step time. The world advances only when the player makes a valid move.
 - **[Decided]** The player moves one tile in one of four directions per step. No diagonals.
-- **[Decided]** There is **no wait action**.
+  - Since 2026-11-29 this is the default moveset, not a fixed rule: a move is "the player
+    moves by an offset", and move types are data (`data/moves`: step, stand still, diagonal
+    step, knight jump). The shipped player only steps; the sandbox can give them others.
+    Ability patterns are lists of such offsets and can contain any move.
+- **[Decided]** There is **no wait action** (in the shipped game; "stand still" exists as a
+  move type for the sandbox, and counts as one of the turn's moves).
   - Reasoning: movement is both positioning and attacking. Being unable to pass a turn makes
     every step a commitment, and an unwanted pattern completion is part of the game.
 - **[Decided]** An invalid move (into a wall, off the grid) is rejected. No turn passes,
@@ -404,7 +409,8 @@ not touch the scene tree; `src/view` only draws. Rules tests:
 `Ctrl+D` opens a debug and editing layer over the running game. It edits the room (paint
 tiles, place enemies and the player start, change the size), the abilities (create, delete,
 pattern, rotatable, mirrorable, effects, shared area and an own area per effect, which ones
-the player starts with) and the numbers of the player, the enemy types and the tile types.
+the player starts with), the player's move types (the tiles a move reaches, whether it
+jumps, which ones the player has) and the numbers of the player, the enemy types and the tile types.
 Fog off and invulnerability are testing aids in the same layer. Closing the layer restarts
 the room with the edits; switching only a testing aid does not restart.
 

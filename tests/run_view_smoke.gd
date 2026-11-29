@@ -9,6 +9,7 @@ extends SceneTree
 
 const DESIGN := "res://local/_smoke_design.tres"
 const SETTINGS := "res://local/_smoke_settings.cfg"
+const UNUSABLE := "res://local/_smoke_design.unusable.tres"
 
 var _failures := 0
 var _checks := 0
@@ -82,8 +83,14 @@ func _start() -> Control:
 	return main
 
 
+func _write(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+
 func _cleanup() -> void:
-	for path: String in [DESIGN, SETTINGS]:
+	for path: String in [DESIGN, SETTINGS, UNUSABLE]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
@@ -141,8 +148,8 @@ func _run() -> void:
 	editor._new_ability()
 	var made: AbilityDef = editor._selected
 	check(design.abilities.size() == before + 1 and design.is_starting(made), "new ability, starting")
-	made.pattern.append(Grid.Dir.UP)
-	made.pattern.append(Grid.Dir.LEFT)
+	made.sequence.append(Vector2i(0, 1))
+	made.sequence.append(Vector2i(-1, 0))
 	editor._pattern_changed()
 	made.mirrorable = true
 	made.effects.append(StunEffect.new())
@@ -156,7 +163,7 @@ func _run() -> void:
 	editor._grid._gui_input(click)
 	check(made.effects[1].area.has(Vector2i(1, 0)) and not made.area.has(Vector2i(1, 0)), "grid edits the selected area only")
 	editor._duplicate_ability()
-	check(editor._selected != made and editor._selected.pattern == made.pattern, "duplicate")
+	check(editor._selected != made and editor._selected.sequence == made.sequence, "duplicate")
 	check(editor._selected.id != made.id, "with its own id")
 	editor._delete_ability()
 	check(design.abilities.size() == before + 1, "delete")
@@ -190,7 +197,35 @@ func _run() -> void:
 	var detail_scroll := editor._detail.get_parent() as ScrollContainer
 	check(editor._detail.size.x <= detail_scroll.size.x, "ability detail needs no sideways scrolling")
 	print("ability detail: %s in a view of %s" % [editor._detail.size, detail_scroll.size])
+	# The pattern picker adds the move of the clicked tile: here a knight jump.
+	var picker: OffsetGrid = editor._picker
+	_click(picker.get_global_rect().position + picker.cell_center(Vector2i(1, 2)))
+	await process_frame
+	check(editor._selected.sequence == ([Vector2i(1, 2)] as Array[Vector2i]), "the pattern picker adds a knight jump")
+	check(editor._pattern_text.text.contains("no moves to walk"), "and warns that the player cannot make it")
+	editor._selected.sequence.clear()
+
+	# Moves tab: give the player the knight jump with real clicks.
 	tabs.current_tab = 2
+	await process_frame
+	await process_frame
+	var move_editor: MoveEditor = layer._moves
+	check(_outside(layer) == "", "moves tab fits the window: %s" % _outside(layer))
+	var knight_index := design.moves.find(design.move_by_id(&"knight"))
+	_click(move_editor._list.get_global_rect().position + move_editor._list.get_item_rect(knight_index).get_center())
+	await process_frame
+	check(move_editor._selected == design.move_by_id(&"knight"), "clicking a move selects it")
+	await _click_button(move_editor, "Player has it")
+	check(design.has_move(design.move_by_id(&"knight")), "clicking Player has it gives the move")
+	await _click_button(move_editor, "New")
+	var dash: MoveDef = move_editor._selected
+	check(design.moves.size() == 5 and design.has_move(dash), "clicking New adds a move")
+	_click(move_editor._grid.get_global_rect().position + move_editor._grid.cell_center(Vector2i(0, 0)))
+	await process_frame
+	check(dash.offsets == ([Vector2i.ZERO] as Array[Vector2i]), "clicking the centre makes it standing still")
+	design.set_move(design.move_by_id(&"diagonal"), true)
+
+	tabs.current_tab = 3
 	await process_frame
 	await process_frame
 	check(_outside(layer) == "", "numbers tab fits the window: %s" % _outside(layer))
@@ -224,6 +259,36 @@ func _run() -> void:
 	check(main.game.config.rules.player_invulnerable, "testing aid is on")
 	check(FileAccess.file_exists(DESIGN), "the design was saved")
 
+	# The moves given in the sandbox are played, by key and by clicking the board.
+	if main._show_enemy_phase:
+		main._toggle_enemy_phase() # no waiting for the enemy phase between moves
+	check(state.moves.size() == 4, "the player's moves are played (%d)" % state.moves.size())
+	var stood_on: Vector2i = state.player.pos
+	_key(KEY_SPACE)
+	await process_frame
+	check(state.history.size() == 1 and state.history[0] == Vector2i.ZERO and state.player.pos == stood_on, "Space stands still")
+	var diagonal_keys := {KEY_Q: Vector2i(-1, -1), KEY_E: Vector2i(1, -1), KEY_Z: Vector2i(-1, 1), KEY_C: Vector2i(1, 1)}
+	var stepped := false
+	for code: Key in diagonal_keys:
+		if not stepped and state.can_player_move(diagonal_keys[code]):
+			_key(code)
+			await process_frame
+			check(state.player.pos == stood_on + diagonal_keys[code], "%s steps diagonally" % OS.get_keycode_string(code))
+			stepped = true
+	check(stepped, "a diagonal step was possible")
+	var board: BoardView = main._board
+	var jump := {}
+	for preview: Dictionary in board.previews:
+		var by: Vector2i = preview.offset
+		if preview.valid and absi(by.x) + absi(by.y) == 3 and by.x != 0 and by.y != 0:
+			jump = preview
+	check(not jump.is_empty(), "a knight jump is on offer")
+	if not jump.is_empty():
+		_click(board.get_global_rect().position + board.tile_center(jump.target))
+		await process_frame
+		check(state.player.pos == jump.target, "clicking its tile on the board jumps there")
+		check(state.history[-1] == jump.offset, "and the jump is in the history")
+
 	# A testing aid alone does not restart the room.
 	var edited_game: Game = main.game
 	_key(KEY_D, true)
@@ -238,7 +303,7 @@ func _run() -> void:
 	# A number typed into a field but not confirmed with Enter still counts.
 	_key(KEY_D, true)
 	await process_frame
-	(layer.find_children("*", "TabContainer", true, false)[0] as TabContainer).current_tab = 2
+	(layer.find_children("*", "TabContainer", true, false)[0] as TabContainer).current_tab = 3
 	await process_frame
 	var typed := layer._tuning.find_children("*", "SpinBox", true, false)[0] as SpinBox
 	typed.get_line_edit().grab_focus()
@@ -275,6 +340,28 @@ func _run() -> void:
 	check(main._sandbox._map.design == main._design, "the layer shows the new design")
 	main._toggle_enemy_phase()
 	check(FileAccess.file_exists(SETTINGS), "settings are written inside the project")
+
+	main.queue_free()
+	await process_frame
+
+	# A saved design that cannot be loaded is set aside, not overwritten, and
+	# a key added in the settings file works next to the default keys.
+	print("(the next loading errors are expected: the test loads a broken file)")
+	_write(DESIGN, "this is not a design")
+	_write(SETTINGS, "[display]\nshow_enemy_phase=false\n\n[move_keys]\nK=Vector2i(1, 0)\nSpace=false\n")
+	main = _start()
+	await process_frame
+	check(not main._design_edited and main.game.state.width == 16, "a broken design falls back to the defaults")
+	check(not FileAccess.file_exists(DESIGN) and FileAccess.get_file_as_string(UNUSABLE) == "this is not a design", "and is kept under another name")
+	var at: Vector2i = main.game.state.player.pos
+	check(main.game.state.can_player_move(Vector2i(1, 0)) and main.game.state.can_player_move(Vector2i(-1, 0)), "room to step right and back")
+	_key(KEY_K)
+	await process_frame
+	check(main.game.state.player.pos == at + Vector2i(1, 0), "a key added in the settings file moves")
+	_key(KEY_LEFT)
+	await process_frame
+	check(main.game.state.player.pos == at, "and the default keys still work")
+	check(not main._move_keys.has(KEY_SPACE), "a key set to false is freed")
 
 	main.queue_free()
 	await process_frame

@@ -8,18 +8,67 @@ const GRID_LINE := Color(0, 0, 0, 0.6)
 const FLASH_TIME := 0.5
 const TRAIL_LENGTH := 6
 
+## A tile was clicked that one of the player's moves leads to.
+signal move_requested(offset: Vector2i)
+
 var game: Game
-## Results of Game.preview() for the four directions.
+## Results of Game.preview_offset() for every move the player could make.
 var previews: Array = []
 ## Text shown across the top of the board, e.g. during the enemy phase.
 var phase_banner := ""
 var _flashes: Array = [] # { tiles, color, time }
+var _hover := GameState.NO_TILE
+
+
+func _init() -> void:
+	mouse_exited.connect(func() -> void:
+		_hover = GameState.NO_TILE
+		queue_redraw())
 
 
 func bind(new_game: Game) -> void:
 	game = new_game
 	_flashes.clear()
 	queue_redraw()
+
+
+## The board tile under a point of this control, or NO_TILE.
+func tile_at_point(point: Vector2) -> Vector2i:
+	var ts := _tile_size()
+	if game == null or ts <= 0.0:
+		return GameState.NO_TILE
+	var tile := Vector2i(((point - _origin()) / ts).floor())
+	return tile if game.state.in_bounds(tile) else GameState.NO_TILE
+
+
+## Centre of a board tile in this control's coordinates.
+func tile_center(pos: Vector2i) -> Vector2:
+	return _center(pos)
+
+
+func _gui_input(event: InputEvent) -> void:
+	var mouse := event as InputEventMouse
+	if game == null or mouse == null:
+		return
+	var tile := tile_at_point(mouse.position)
+	if tile != _hover:
+		_hover = tile
+		queue_redraw()
+	var button := event as InputEventMouseButton
+	if button != null and button.pressed and button.button_index == MOUSE_BUTTON_LEFT:
+		var preview := _preview_to(tile)
+		if not preview.is_empty():
+			move_requested.emit(preview.offset)
+
+
+## The preview of the move that leads to `tile`, or {} if none does.
+func _preview_to(tile: Vector2i) -> Dictionary:
+	if tile == GameState.NO_TILE:
+		return {}
+	for preview: Dictionary in previews:
+		if preview.target == tile:
+			return preview
+	return {}
 
 
 ## Briefly highlights tiles (ability fired, attack landed).
@@ -72,6 +121,7 @@ func _draw() -> void:
 	_draw_tiles(s, ts, font)
 	_draw_trail(s, ts)
 	_draw_telegraphs(s)
+	_draw_reach(s, ts)
 	_draw_previews(ts)
 	_draw_units(s, ts, font)
 	_draw_flashes()
@@ -119,8 +169,8 @@ func _draw_trail(s: GameState, ts: float) -> void:
 		var index := s.trail.size() - count + i
 		var from := s.trail[index - 1]
 		var to := s.trail[index]
-		if Grid.manhattan(from, to) != 1:
-			continue
+		if from == to:
+			continue # stood still
 		var alpha := 0.15 + 0.45 * float(i + 1) / count
 		var color := Color(s.player_color, alpha)
 		DrawUtil.arrow(self, _center(from), _center(to), color, maxf(2.0, ts * 0.08), ts * 0.22)
@@ -138,9 +188,27 @@ func _draw_telegraphs(s: GameState) -> void:
 			draw_line(Vector2(rect.end.x, rect.position.y), Vector2(rect.position.x, rect.end.y), Color(0.85, 0, 0, 0.7), 2.0)
 
 
-## For every direction that would fire something: an arrow on the tile the
-## player would step to, and outlines on the tiles that would be hit. Each
-## hit uses the ability's colour and its own inset so overlaps stay readable.
+## Where the player's moves lead: a dot on every tile a move other than the
+## plain step reaches, and a frame on the reachable tile under the mouse.
+## A tile the player cannot see is marked as if it were free, so the marks
+## give away nothing the fog hides.
+func _draw_reach(s: GameState, ts: float) -> void:
+	for preview: Dictionary in previews:
+		var target: Vector2i = preview.target
+		if not s.in_bounds(target) or not (preview.valid or not s.is_visible(target)):
+			continue
+		var offset: Vector2i = preview.offset
+		var plain_step := absi(offset.x) + absi(offset.y) == 1
+		if not plain_step and offset != Vector2i.ZERO:
+			draw_circle(_center(target), ts * 0.09, Color(s.player_color, 0.45))
+		if target == _hover:
+			draw_rect(_rect(target, 2.0), Color(s.player_color, 0.9), false, 3.0)
+
+
+## For every move that would fire something: an arrow on the tile the player
+## would move to (a frame around the player for standing still), and outlines
+## on the tiles that would be hit. Each hit uses the ability's colour and its
+## own inset so overlaps stay readable.
 func _draw_previews(ts: float) -> void:
 	var slot := 0
 	for preview in previews:
@@ -153,7 +221,10 @@ func _draw_previews(ts: float) -> void:
 				draw_rect(_rect(pos, inset), color, false, 2.0)
 			slot += 1
 		var first_color: Color = preview.hits[0].ability.color
-		DrawUtil.dir_arrow(self, _center(preview.target), preview.dir, ts * 0.5, first_color, maxf(3.0, ts * 0.1))
+		if preview.offset == Vector2i.ZERO:
+			draw_rect(_rect(preview.target, ts * 0.06), first_color, false, maxf(3.0, ts * 0.08))
+		else:
+			DrawUtil.move_glyph(self, _center(preview.target), preview.offset, ts * 0.5, first_color, maxf(3.0, ts * 0.1))
 
 
 func _draw_units(s: GameState, ts: float, font: Font) -> void:

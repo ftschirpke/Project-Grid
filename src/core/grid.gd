@@ -34,8 +34,37 @@ static func rotate_offset(offset: Vector2i, quarter_turns: int) -> Vector2i:
 
 
 ## Converts an offset written as in DESIGN.md (y up) into grid space (y down).
+## The same flip converts back.
 static func design_to_grid(offset: Vector2i) -> Vector2i:
 	return Vector2i(offset.x, -offset.y)
+
+
+## An offset written in the design convention (y up, canonical orientation)
+## as a grid offset in the given orientation: mirrored left-right first, then
+## rotated clockwise. Used for patterns and areas alike, so an area always
+## turns with its pattern.
+static func orient(offset: Vector2i, quarter_turns: int, mirrored := false) -> Vector2i:
+	var o := Vector2i(-offset.x, offset.y) if mirrored else offset
+	return rotate_offset(design_to_grid(o), quarter_turns)
+
+
+## Name of a move by its offset in the design convention (y up): "Up",
+## "Stay", "Up-Right", "2 right, 1 up".
+static func offset_name(offset: Vector2i) -> String:
+	if offset == Vector2i.ZERO:
+		return "Stay"
+	var vertical := "Up" if offset.y > 0 else "Down"
+	var horizontal := "Right" if offset.x > 0 else "Left"
+	if absi(offset.x) + absi(offset.y) == 1:
+		return vertical if offset.x == 0 else horizontal
+	if absi(offset.x) == 1 and absi(offset.y) == 1:
+		return "%s-%s" % [vertical, horizontal]
+	var parts: PackedStringArray = []
+	if offset.x != 0:
+		parts.append("%d %s" % [absi(offset.x), horizontal.to_lower()])
+	if offset.y != 0:
+		parts.append("%d %s" % [absi(offset.y), vertical.to_lower()])
+	return ", ".join(parts)
 
 
 static func manhattan(a: Vector2i, b: Vector2i) -> int:

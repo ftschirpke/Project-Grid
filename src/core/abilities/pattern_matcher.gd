@@ -1,7 +1,8 @@
 class_name PatternMatcher
 extends RefCounted
 ## Pure pattern matching on the move history (DESIGN.md section 6.1).
-## Used for real triggers and for the next-move preview alike.
+## Used for real triggers and for the next-move preview alike. A move is the
+## grid offset (y down) the player moved by; a pattern is a list of offsets.
 
 
 class Match extends RefCounted:
@@ -16,11 +17,11 @@ class Match extends RefCounted:
 ## the final move of that ability's previous trigger.
 ## With `turn_length` > 0, a pattern of at most that many moves only matches if
 ## it starts at or after `turn_start`, i.e. lies inside the current turn.
-static func find_matches(history: Array[int], abilities: Array[AbilityDef], last_trigger: Dictionary, turn_start := 0, turn_length := 0) -> Array[Match]:
+static func find_matches(history: Array[Vector2i], abilities: Array[AbilityDef], last_trigger: Dictionary, turn_start := 0, turn_length := 0) -> Array[Match]:
 	var out: Array[Match] = []
 	for ability in abilities:
 		var earliest := 0
-		if turn_length > 0 and ability.pattern.size() <= turn_length:
+		if turn_length > 0 and ability.sequence.size() <= turn_length:
 			earliest = turn_start
 		var m := match_ability(history, ability, last_trigger.get(ability.id, -1), earliest)
 		if m != null:
@@ -28,8 +29,8 @@ static func find_matches(history: Array[int], abilities: Array[AbilityDef], last
 	return out
 
 
-static func match_ability(history: Array[int], ability: AbilityDef, last_trigger_index: int, earliest_start := 0) -> Match:
-	var length := ability.pattern.size()
+static func match_ability(history: Array[Vector2i], ability: AbilityDef, last_trigger_index: int, earliest_start := 0) -> Match:
+	var length := ability.sequence.size()
 	if length == 0 or history.size() < length:
 		return null
 	var start := history.size() - length
@@ -57,8 +58,8 @@ static func match_ability(history: Array[int], ability: AbilityDef, last_trigger
 ## a turn inside the current one; `turn_step` is the number of steps already
 ## taken in the current turn, and the moves still missing are assumed to cost
 ## one step each.
-static func progress(history: Array[int], ability: AbilityDef, last_trigger_index: int, turn_start := 0, turn_step := 0, turn_length := 0) -> int:
-	var length := ability.pattern.size()
+static func progress(history: Array[Vector2i], ability: AbilityDef, last_trigger_index: int, turn_start := 0, turn_step := 0, turn_length := 0) -> int:
+	var length := ability.sequence.size()
 	for count in range(mini(length - 1, history.size()), 0, -1):
 		var start := history.size() - count
 		if start <= last_trigger_index:
@@ -80,16 +81,13 @@ static func progress(history: Array[int], ability: AbilityDef, last_trigger_inde
 ## history from `start` on, as (rotation, 1 if mirrored else 0), or (-1, 0).
 ## The pattern as written wins over its mirror image, so symmetric patterns
 ## behave the same with or without `mirrorable`.
-static func _orientation(history: Array[int], start: int, count: int, ability: AbilityDef) -> Vector2i:
+static func _orientation(history: Array[Vector2i], start: int, count: int, ability: AbilityDef) -> Vector2i:
 	for attempt in (2 if ability.mirrorable else 1):
 		var mirrored := attempt == 1
 		for rotation in ability.rotation_count():
 			var matches := true
 			for i in count:
-				var dir: int = ability.pattern[i]
-				if mirrored:
-					dir = Grid.mirror_dir(dir)
-				if history[start + i] != Grid.rotate_dir(dir, rotation):
+				if history[start + i] != Grid.orient(ability.sequence[i], rotation, mirrored):
 					matches = false
 					break
 			if matches:

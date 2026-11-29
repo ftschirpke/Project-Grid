@@ -30,8 +30,11 @@ var projectiles: Array[Projectile] = []
 
 ## Runtime copies of the player's abilities; upgrades modify these.
 var abilities: Array[AbilityDef] = []
-## Successful player moves (Grid.Dir values). Never altered by anything else.
-var history: Array[int] = []
+## The kinds of move the player can make.
+var moves: Array[MoveDef] = []
+## Successful player moves, each the grid offset (y down) the player moved
+## by; (0, 0) for standing still. Never altered by anything else.
+var history: Array[Vector2i] = []
 ## Player positions, one per history entry plus the start tile.
 var trail: Array[Vector2i] = []
 ## ability id -> history index of the last move of its last trigger.
@@ -100,9 +103,43 @@ func can_player_enter(pos: Vector2i) -> bool:
 	return true
 
 
+## Every grid offset one of the player's moves offers, in move-list order.
+func move_offsets() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for move in moves:
+		for offset in move.grid_offsets():
+			if not out.has(offset):
+				out.append(offset)
+	return out
+
+
+## True if the player can move by `offset` right now: the landing tile can be
+## entered and one of their moves offers the offset. A move that does not
+## jump also needs the tiles it passes over to be free. If several moves
+## offer the same offset, one that allows it is enough.
+func can_player_move(offset: Vector2i) -> bool:
+	var target := player.pos + offset
+	if offset != Vector2i.ZERO and not can_player_enter(target):
+		return false
+	for move in moves:
+		if move.allows(offset) and (move.jumps or _path_free(player.pos, target)):
+			return true
+	return false
+
+
+## True if no wall and no enemy stands strictly between a and b, on the
+## straight line a rook, bishop or anything else would take (Grid.line).
+func _path_free(a: Vector2i, b: Vector2i) -> bool:
+	var points := Grid.line(a, b)
+	for i in range(1, points.size() - 1):
+		if tile_at(points[i]).blocks_movement or enemy_at(points[i]) != null:
+			return false
+	return true
+
+
 func player_has_valid_move() -> bool:
-	for v in Grid.VECTORS:
-		if can_player_enter(player.pos + v):
+	for offset in move_offsets():
+		if can_player_move(offset):
 			return true
 	return false
 
@@ -159,6 +196,10 @@ func begin_step() -> void:
 
 func move_player(target: Vector2i) -> void:
 	var from := player.pos
+	if target == from:
+		# Standing still: nothing is entered, so no tile effect and no hit.
+		trail.append(target)
+		return
 	var other := enemy_at(target)
 	if other != null:
 		other.pos = from
@@ -255,13 +296,13 @@ func effect_tiles(ability: AbilityDef, anchor: Vector2i, rotation: int, effect: 
 	return out
 
 
-## Abilities completed by the last move of `moves`. With the rule switch
+## Abilities completed by the last move of `made`. With the rule switch
 ## `abilities_only_at_turn_end`, a pattern no longer than a turn must lie
 ## inside the turn starting at history index `turn_start`; otherwise any
 ## pattern may reach into earlier turns.
-func ability_matches(moves: Array[int], turn_start: int) -> Array[PatternMatcher.Match]:
+func ability_matches(made: Array[Vector2i], turn_start: int) -> Array[PatternMatcher.Match]:
 	var turn_length := rules.player_moves_per_turn if rules.abilities_only_at_turn_end else 0
-	return PatternMatcher.find_matches(moves, abilities, last_trigger, turn_start, turn_length)
+	return PatternMatcher.find_matches(made, abilities, last_trigger, turn_start, turn_length)
 
 
 func find_ability(id: StringName) -> AbilityDef:

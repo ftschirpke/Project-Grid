@@ -90,6 +90,7 @@ func _fill(parent: VBoxContainer, res: Resource) -> int:
 	return count
 
 
-## Abilities have their own tab; pickup contents are not editable yet.
+## Abilities and moves have their own tabs; pickup contents are not editable
+## yet.
 func _is_tunable(res: Resource) -> bool:
-	return not (res is AbilityDef or res is TilePickupEffect)
+	return not (res is AbilityDef or res is MoveDef or res is TilePickupEffect)
