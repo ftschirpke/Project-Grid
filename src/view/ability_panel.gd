@@ -43,8 +43,8 @@ func _draw_pattern(ability: AbilityDef, origin: Vector2) -> float:
 	var points: Array[Vector2i] = [Vector2i.ZERO]
 	var lo := Vector2i.ZERO
 	var hi := Vector2i.ZERO
-	for dir in ability.pattern:
-		var next := points[-1] + Grid.vec(dir)
+	for offset in ability.sequence_offsets():
+		var next := points[-1] + offset
 		points.append(next)
 		lo = Vector2i(mini(lo.x, next.x), mini(lo.y, next.y))
 		hi = Vector2i(maxi(hi.x, next.x), maxi(hi.y, next.y))
@@ -57,10 +57,13 @@ func _draw_pattern(ability: AbilityDef, origin: Vector2) -> float:
 		# Shorten each segment a little so consecutive arrow heads stay visible.
 		var from: Vector2 = to_screen.call(points[i - 1])
 		var to: Vector2 = to_screen.call(points[i])
-		if i <= walked:
-			DrawUtil.arrow(self, from.lerp(to, 0.12), from.lerp(to, 0.92), ability.color, 4.0, 9.0)
+		var color := ability.color if i <= walked else DrawUtil.INK
+		var width := 4.0 if i <= walked else 2.5
+		if points[i] == points[i - 1]:
+			# Standing still: a ring around the point.
+			draw_arc(to, 9.0, 0.0, TAU, 20, color, width, true)
 		else:
-			DrawUtil.arrow(self, from.lerp(to, 0.12), from.lerp(to, 0.92), DrawUtil.INK, 2.5, 8.0)
+			DrawUtil.arrow(self, from.lerp(to, 0.12), from.lerp(to, 0.92), color, width, 9.0 if i <= walked else 8.0)
 	draw_circle(to_screen.call(points[0]), 5.0, ability.color if walked > 0 else DrawUtil.INK)
 	return (hi.y - lo.y) * step + 16.0
 

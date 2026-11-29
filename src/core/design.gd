@@ -7,14 +7,22 @@ extends Resource
 
 const MIN_SIZE := 3
 const MAX_SIZE := 40
+## Format of a saved design. 2 added move types; older files are upgraded
+## when they are loaded (see upgrade()).
+const VERSION := 2
 
 ## The room, one string per row and one character per tile, in the format of
 ## the room files (symbols of tiles and enemies, plus the player symbol).
 @export var rows: PackedStringArray = []
 ## Every ability that exists in this design, whether the player has it or not.
 @export var abilities: Array[AbilityDef] = []
-## `player.starting_abilities` holds entries of `abilities`.
+## Every kind of move that exists in this design, whether the player has it
+## or not.
+@export var moves: Array[MoveDef] = []
+## `player.starting_abilities` holds entries of `abilities`, `player.moves`
+## entries of `moves`.
 @export var player: PlayerConfig
+@export var version := 0
 @export var enemies: Array[EnemyDef] = []
 @export var tiles: Array[TileDef] = []
 @export var floor_symbol := "."
@@ -36,10 +44,17 @@ static func from_defaults(base: GameConfig) -> Design:
 	for res in ContentLoader.load_dir(base.abilities_dir):
 		if res is AbilityDef:
 			design.abilities.append(deep_copy(res, memo) as AbilityDef)
+	for res in ContentLoader.load_dir(base.moves_dir):
+		if res is MoveDef:
+			design.moves.append(deep_copy(res, memo) as MoveDef)
 	design.player = deep_copy(base.player, memo) as PlayerConfig
 	for ability in design.player.starting_abilities:
 		if ability != null and not design.abilities.has(ability):
 			design.abilities.append(ability)
+	for move in design.player.moves:
+		if move != null and not design.moves.has(move):
+			design.moves.append(move)
+	design.version = VERSION
 	for res in ContentLoader.load_dir(base.tiles_dir):
 		if res is TileDef:
 			design.tiles.append(deep_copy(res, memo) as TileDef)
@@ -77,14 +92,41 @@ static func deep_copy(res: Resource, memo: Dictionary = {}) -> Resource:
 
 
 ## The saved design at `path`, or null if there is none or it is unusable.
-static func load_saved(path: String) -> Design:
+## A design saved by an older version is upgraded; `base` supplies the
+## defaults for what it lacks.
+static func load_saved(path: String, base: GameConfig = null) -> Design:
 	if not FileAccess.file_exists(path):
 		return null
 	var design := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as Design
-	if design == null or not design.is_usable():
+	if design == null or design.player == null:
+		push_warning("Sandbox: %s could not be used, starting from the defaults" % path)
+		return null
+	design.upgrade(base)
+	if not design.is_usable():
 		push_warning("Sandbox: %s could not be used, starting from the defaults" % path)
 		return null
 	return design
+
+
+## Brings a design saved by an older version up to date, keeping every edit.
+## Before version 2 there were no move types: such a design gets the default
+## ones and a player who can step, as before. (Its ability patterns, stored
+## as directions, are converted by AbilityDef itself.)
+func upgrade(base: GameConfig = null) -> void:
+	if version >= VERSION:
+		return
+	if version < 2:
+		if moves.is_empty() and base != null:
+			for res in ContentLoader.load_dir(base.moves_dir):
+				if res is MoveDef:
+					moves.append(deep_copy(res) as MoveDef)
+		var step := move_by_id(&"step")
+		if step == null:
+			step = MoveDef.step()
+			moves.insert(0, step)
+		if player.moves.is_empty():
+			player.moves = [step] as Array[MoveDef]
+	version = VERSION
 
 
 func save(path: String) -> Error:
@@ -100,7 +142,9 @@ func is_usable() -> bool:
 	for row in rows:
 		if row.length() != width():
 			return false
-	return not abilities.has(null) and not tiles.has(null) and not enemies.has(null)
+	if abilities.has(null) or tiles.has(null) or enemies.has(null):
+		return false
+	return not moves.has(null) and not player.moves.has(null)
 
 
 ## The configuration a Game runs this design with. `base` supplies the rules.
@@ -247,12 +291,62 @@ func remove_ability(ability: AbilityDef) -> void:
 
 ## An id no ability of this design uses yet, e.g. &"custom_3".
 func free_ability_id(prefix := "custom") -> StringName:
+	return _free_id(abilities, prefix)
+
+
+# --- Moves -------------------------------------------------------------------
+
+func has_move(move: MoveDef) -> bool:
+	return player.moves.has(move)
+
+
+## The player's moves keep the order of the move list.
+func set_move(move: MoveDef, owned: bool) -> void:
+	var list: Array[MoveDef] = []
+	for m in moves:
+		if (owned and m == move) or (m != move and has_move(m)):
+			list.append(m)
+	player.moves = list
+
+
+func add_move(move: MoveDef, owned := true) -> void:
+	moves.append(move)
+	if owned:
+		set_move(move, true)
+
+
+func remove_move(move: MoveDef) -> void:
+	set_move(move, false)
+	moves.erase(move)
+
+
+func move_by_id(id: StringName) -> MoveDef:
+	for move in moves:
+		if move != null and move.id == id:
+			return move
+	return null
+
+
+## An id no move of this design uses yet, e.g. &"move_2".
+func free_move_id(prefix := "move") -> StringName:
+	return _free_id(moves, prefix)
+
+
+## True if the player's moves offer this offset (as written in the data, y up).
+func player_can_move_by(offset: Vector2i) -> bool:
+	for move in player.moves:
+		if move.offsets.has(offset):
+			return true
+	return false
+
+
+func _free_id(list: Array, prefix: String) -> StringName:
 	var n := 1
 	while true:
 		var id := StringName("%s_%d" % [prefix, n])
 		var taken := false
-		for a in abilities:
-			if a.id == id:
+		for item: Resource in list:
+			if item.get(&"id") == id:
 				taken = true
 		if not taken:
 			return id

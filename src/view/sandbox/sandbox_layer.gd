@@ -18,6 +18,7 @@ const CHECK_ON := Color(1.0, 0.75, 0.0)
 var design: Design
 var _map: MapEditor
 var _abilities: AbilityEditor
+var _moves: MoveEditor
 var _tuning: TuningEditor
 var _fog_off: CheckBox
 var _invulnerable: CheckBox
@@ -78,9 +79,15 @@ func _init() -> void:
 	column.add_child(tabs)
 	_map = MapEditor.new()
 	_abilities = AbilityEditor.new()
+	_moves = MoveEditor.new()
 	_tuning = TuningEditor.new()
-	var titles := ["Map", "Abilities", "Numbers"]
-	var editors: Array[Control] = [_map, _abilities, _tuning]
+	var titles := ["Map", "Abilities", "Moves", "Numbers"]
+	var editors: Array[Control] = [_map, _abilities, _moves, _tuning]
+	# The ability tab shows which moves the player has, so it is rebuilt when
+	# it comes to the front.
+	tabs.tab_changed.connect(func(tab: int) -> void:
+		if tab == 1:
+			_abilities.refresh())
 	for i in editors.size():
 		var pad := MarginContainer.new()
 		for side in ["left", "right", "top", "bottom"]:
@@ -109,6 +116,7 @@ func bind(new_design: Design) -> void:
 	_invulnerable.set_pressed_no_signal(design.invulnerable)
 	_map.bind(design)
 	_abilities.bind(design)
+	_moves.bind(design)
 	_tuning.bind(design)
 
 

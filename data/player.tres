@@ -1,9 +1,11 @@
-[gd_resource type="Resource" script_class="PlayerConfig" load_steps=5 format=3]
+[gd_resource type="Resource" script_class="PlayerConfig" load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://src/core/player_config.gd" id="1"]
 [ext_resource type="Script" path="res://src/core/abilities/ability_def.gd" id="2"]
 [ext_resource type="Resource" path="res://data/abilities/spear_throw.tres" id="3"]
 [ext_resource type="Resource" path="res://data/abilities/spear_thrust.tres" id="4"]
+[ext_resource type="Script" path="res://src/core/moves/move_def.gd" id="5"]
+[ext_resource type="Resource" path="res://data/moves/step.tres" id="6"]
 
 [resource]
 script = ExtResource("1")
@@ -11,3 +13,4 @@ max_health = 3
 vision_radius = 6.0
 color = Color(0.05, 0.3, 0.9, 1)
 starting_abilities = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4")])
+moves = Array[ExtResource("5")]([ExtResource("6")])

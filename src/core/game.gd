@@ -46,12 +46,19 @@ func restart() -> void:
 	state.update_activation()
 
 
-## Handles one direction key. Returns true if time passed.
+## A step in one of the four directions (Grid.Dir). See try_offset().
 func try_move(dir: int) -> bool:
+	return try_offset(Grid.vec(dir))
+
+
+## Handles one move input: the player moves by `offset` (grid space, y down;
+## (0, 0) is standing still) if one of their moves allows it. Returns true if
+## time passed.
+func try_offset(offset: Vector2i) -> bool:
 	if state.status != GameState.Status.PLAYING or state.current_choice() != null or is_enemy_phase_pending():
 		return false
-	var target := state.player.pos + Grid.vec(dir)
-	if not state.can_player_enter(target):
+	var target := state.player.pos + offset
+	if not state.can_player_move(offset):
 		if state.player_has_valid_move():
 			return false
 		match config.rules.boxed_in:
@@ -65,11 +72,12 @@ func try_move(dir: int) -> bool:
 		return false
 
 	# Slow terrain: one key press commits to the move for several world steps.
-	var cost := state.move_cost(state.player, target)
+	var cost := _step_cost(offset)
 	state.reserved_tile = target
 	for i in cost:
 		var ctx := StepContext.new()
-		ctx.dir = dir
+		ctx.is_move = true
+		ctx.offset = offset
 		ctx.target = target
 		ctx.completes_move = i == cost - 1
 		_queue.append(ctx)
@@ -100,25 +108,30 @@ func choose(index: int) -> bool:
 	return state.resolve_choice(index)
 
 
-## What moving in `dir` would do right now:
-## { valid: bool, dir: int, target: Vector2i, ends_turn: bool,
+## What a step in direction `dir` would do right now. See preview_offset().
+func preview(dir: int) -> Dictionary:
+	return preview_offset(Grid.vec(dir))
+
+
+## What moving by `offset` (grid space) would do right now:
+## { valid: bool, offset: Vector2i, target: Vector2i, ends_turn: bool,
 ##   hits: [{ ability, tiles }] }
 ## With the rule switch `abilities_only_at_turn_end`, `hits` is empty on every
 ## move but the last of a turn.
-func preview(dir: int) -> Dictionary:
-	var target := state.player.pos + Grid.vec(dir)
-	var result := {"valid": state.can_player_enter(target), "dir": dir, "target": target, "ends_turn": false, "hits": []}
+func preview_offset(offset: Vector2i) -> Dictionary:
+	var target := state.player.pos + offset
+	var result := {"valid": state.can_player_move(offset), "offset": offset, "target": target, "ends_turn": false, "hits": []}
 	if not result.valid:
 		return result
 	var per_turn := _moves_per_turn()
-	var steps_after := state.turn_step + state.move_cost(state.player, target)
+	var steps_after := state.turn_step + _step_cost(offset)
 	result.ends_turn = steps_after % per_turn == 0
 	if config.rules.abilities_only_at_turn_end and not result.ends_turn:
 		return result
 	# A move that spills over into a later turn (slow terrain) starts that turn.
 	var turn_start := state.turn_start_index if steps_after <= per_turn else state.history.size()
 	var hypothetical := state.history.duplicate()
-	hypothetical.append(dir)
+	hypothetical.append(offset)
 	for m in state.ability_matches(hypothetical, turn_start):
 		result.hits.append({
 			"ability": m.ability,
@@ -141,6 +154,14 @@ func ability_progress(ability: AbilityDef) -> int:
 			turn_step += 1
 	var turn_length := _moves_per_turn() if config.rules.abilities_only_at_turn_end else 0
 	return PatternMatcher.progress(state.history, ability, state.last_trigger.get(ability.id, -1), turn_start, turn_step, turn_length)
+
+
+## World steps a move by `offset` takes: more than one onto slow terrain.
+## Standing still always takes one.
+func _step_cost(offset: Vector2i) -> int:
+	if offset == Vector2i.ZERO:
+		return 1
+	return state.move_cost(state.player, state.player.pos + offset)
 
 
 ## Steps the player takes before the world reacts once.

@@ -7,11 +7,19 @@ extends Resource
 @export var display_name := ""
 ## Used for the panel, the next-move preview and the flash.
 @export var color := Color(0.95, 0.3, 0.3)
-## Canonical movement pattern; the ability fires when the most recent moves
-## equal it (or one of its rotations).
-@export var pattern: Array[Grid.Dir] = []
+## Canonical movement pattern: one offset per move, written like `area` (x to
+## the right, y UP). (0, 1) is a step up, (0, 0) standing still, (1, 2) a
+## knight jump. The ability fires when the most recent moves equal it (or one
+## of its rotations or its mirror image, if allowed).
+@export var sequence: Array[Vector2i] = []
+## Files from before move types stored the pattern as directions (0 = up,
+## clockwise). Read from such files and converted; never written again.
+@export_storage var pattern: Array[int] = []:
+	set(value):
+		if sequence.is_empty():
+			for dir in value:
+				sequence.append(Grid.design_to_grid(Grid.vec(dir)))
 ## Allow the pattern (and its area) in all four 90 degree rotations.
-## Patterns are never mirrored.
 @export var rotatable := true
 ## Also allow the left-right mirror image of the pattern. The area flips
 ## with it. Combines with `rotatable`.
@@ -52,9 +60,24 @@ func combined_area() -> Array[Vector2i]:
 func area_offsets(rotation: int, effect: AbilityEffect = null, mirrored := false) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for offset in (effect_area(effect) if effect != null else combined_area()):
-		var o := Vector2i(-offset.x, offset.y) if mirrored else offset
-		out.append(Grid.rotate_offset(Grid.design_to_grid(o), rotation))
+		out.append(Grid.orient(offset, rotation, mirrored))
 	return out
+
+
+## The pattern as grid offsets (y down) in the canonical orientation.
+func sequence_offsets() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for offset in sequence:
+		out.append(Grid.design_to_grid(offset))
+	return out
+
+
+## The pattern in words: "Up, Up-Right, Stay".
+func sequence_text() -> String:
+	var names: PackedStringArray = []
+	for offset in sequence:
+		names.append(Grid.offset_name(offset))
+	return ", ".join(names)
 
 
 func area_tiles(anchor: Vector2i, rotation: int, effect: AbilityEffect = null, mirrored := false) -> Array[Vector2i]:
@@ -80,6 +103,6 @@ func instantiate() -> AbilityDef:
 		if effect != null:
 			own_effects.append(effect.duplicate())
 	copy.effects = own_effects
-	copy.pattern = pattern.duplicate()
+	copy.sequence = sequence.duplicate()
 	copy.area = area.duplicate()
 	return copy

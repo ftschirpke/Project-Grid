@@ -24,6 +24,7 @@ var _list: ItemList
 var _detail: VBoxContainer
 var _pattern_view: PatternView
 var _pattern_text: Label
+var _picker: OffsetGrid
 var _grid: AreaGrid
 
 
@@ -166,57 +167,95 @@ func _build_identity(ability: AbilityDef) -> void:
 	switches.add_theme_constant_override("separation", 12)
 	_detail.add_child(switches)
 	switches.add_child(_check("Rotatable (all four directions)", ability.rotatable, func(on: bool) -> void:
-		ability.rotatable = on))
+		ability.rotatable = on
+		_update_pattern_text()))
 	switches.add_child(_check("Mirrorable (also the left-right mirror image)", ability.mirrorable, func(on: bool) -> void:
-		ability.mirrorable = on))
+		ability.mirrorable = on
+		_update_pattern_text()))
 
 
 func _build_pattern(ability: AbilityDef) -> void:
 	_detail.add_child(_heading("Pattern"))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	_detail.add_child(row)
-	for dir in 4:
-		row.add_child(_button("+ %s" % Grid.NAMES[dir], func() -> void:
-			ability.pattern.append(dir)
-			_pattern_changed()))
-	row.add_child(VSeparator.new())
-	row.add_child(_button("Remove last", func() -> void:
-		if not ability.pattern.is_empty():
-			ability.pattern.pop_back()
-			_pattern_changed()))
-	row.add_child(_button("Clear", func() -> void:
-		if not ability.pattern.is_empty():
-			ability.pattern.clear()
-			_pattern_changed()))
 	var shown := HBoxContainer.new()
 	shown.add_theme_constant_override("separation", 16)
 	_detail.add_child(shown)
+
+	# Adding a move: click the tile it leads to. Any move can be part of a
+	# pattern; the tinted tiles are the ones the player's moves reach.
+	var adding := VBoxContainer.new()
+	shown.add_child(adding)
+	_picker = OffsetGrid.new(3, 22.0) # as far as the move editor reaches
+	_picker.picking = true
+	_picker.player_color = design.player.color
+	for move in design.player.moves:
+		_picker.hinted.append_array(move.offsets)
+	_picker.picked.connect(func(offset: Vector2i) -> void:
+		ability.sequence.append(offset)
+		_pattern_changed())
+	adding.add_child(_picker)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	adding.add_child(row)
+	row.add_child(_button("Remove last", func() -> void:
+		if not ability.sequence.is_empty():
+			ability.sequence.pop_back()
+			_pattern_changed()))
+	row.add_child(_button("Clear", func() -> void:
+		if not ability.sequence.is_empty():
+			ability.sequence.clear()
+			_pattern_changed()))
+
 	_pattern_view = PatternView.new()
-	_pattern_view.pattern = ability.pattern
+	_pattern_view.pattern = ability.sequence
+	_pattern_view.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	shown.add_child(_pattern_view)
 	_pattern_text = _note("")
-	_pattern_text.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_pattern_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_pattern_text.custom_minimum_size.x = 320
 	shown.add_child(_pattern_text)
 	_update_pattern_text()
 
 
 func _pattern_changed() -> void:
-	_pattern_view.pattern = _selected.pattern
+	_pattern_view.pattern = _selected.sequence
 	_update_pattern_text()
 	_grid.queue_redraw()
 	changed.emit()
 
 
 func _update_pattern_text() -> void:
-	var moves: PackedStringArray = []
-	for dir in _selected.pattern:
-		moves.append(Grid.NAMES[dir])
-	if moves.is_empty():
-		_pattern_text.text = "No moves yet: an empty pattern never fires."
+	var lines: PackedStringArray = ["Click a tile on the small grid to add the move that leads there (the square is standing still)."]
+	if _selected.sequence.is_empty():
+		lines.append("No moves yet: an empty pattern never fires.")
 	else:
-		_pattern_text.text = "%s\nThe last move is the direction the player faces." % ", ".join(moves)
+		lines.append(_selected.sequence_text())
+		lines.append("The area faces the way the pattern is drawn here.")
+		if not _walkable(_selected):
+			lines.append("The player has no moves to walk this pattern.")
+	_pattern_text.text = "\n".join(lines)
+
+
+## True if the player's moves can produce the pattern in at least one of the
+## orientations the ability allows.
+func _walkable(ability: AbilityDef) -> bool:
+	for attempt in (2 if ability.mirrorable else 1):
+		for rotation in ability.rotation_count():
+			var possible := true
+			for offset in ability.sequence:
+				var turned := Grid.design_to_grid(Grid.orient(offset, rotation, attempt == 1))
+				if not design.player_can_move_by(turned):
+					possible = false
+			if possible:
+				return true
+	return false
+
+
+## Shows the selected ability again, after something outside this tab (the
+## player's moves) changed.
+func refresh() -> void:
+	if design != null:
+		_refresh_list()
+		_rebuild_detail()
 
 
 func _build_effects(ability: AbilityDef, parent: Control) -> void:

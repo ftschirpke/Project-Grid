@@ -71,8 +71,8 @@ func _draw() -> void:
 ## Small arrow out of the player's tile: the direction of the last move of
 ## the pattern, which is "in front" for the area.
 func _draw_facing(rect: Rect2) -> void:
-	if ability.pattern.is_empty():
+	if ability.sequence.is_empty() or ability.sequence[-1] == Vector2i.ZERO:
 		return
-	var v := Vector2(Grid.vec(ability.pattern[-1]))
+	var v := Vector2(Grid.design_to_grid(ability.sequence[-1])).normalized()
 	var from := rect.get_center() + v * CELL * 0.3
 	DrawUtil.arrow(self, from, from + v * CELL * 0.55, DrawUtil.INK, 3.0, 9.0)

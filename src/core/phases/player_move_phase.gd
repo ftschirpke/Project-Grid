@@ -4,10 +4,10 @@ extends StepPhase
 
 
 func run(state: GameState, ctx: StepContext) -> void:
-	if ctx.dir < 0 or not ctx.completes_move:
+	if not ctx.is_move or not ctx.completes_move:
 		return
-	if not state.can_player_enter(ctx.target):
+	if ctx.offset != Vector2i.ZERO and not state.can_player_enter(ctx.target):
 		return
-	state.history.append(ctx.dir)
+	state.history.append(ctx.offset)
 	state.move_player(ctx.target)
 	ctx.moved = true
