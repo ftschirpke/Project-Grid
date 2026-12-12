@@ -54,9 +54,8 @@ static func build(config: GameConfig, text: String, tile_types: Array[TileDef], 
 
 	state.player.prev_pos = state.player.pos
 	state.trail.append(state.player.pos)
-	for move in config.player.moves:
-		if move != null:
-			state.moves.append(move)
+	state.classes = config.player.classes.duplicate()
+	state.moves = config.player.move_list()
 	for ability in config.player.starting_abilities:
 		if ability != null:
 			state.abilities.append(ability.instantiate())

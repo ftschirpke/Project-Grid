@@ -16,7 +16,7 @@ func get_description(_state: GameState) -> String:
 
 
 func is_available(state: GameState) -> bool:
-	return ability != null and state.find_ability(ability.id) == null
+	return ability != null and state.find_ability(ability.id) == null and state.is_in_pool(ability)
 
 
 func apply(state: GameState) -> void:

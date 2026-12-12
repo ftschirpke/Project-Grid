@@ -10,6 +10,10 @@ extends SceneTree
 const DESIGN := "res://local/_smoke_design.tres"
 const SETTINGS := "res://local/_smoke_settings.cfg"
 const UNUSABLE := "res://local/_smoke_design.unusable.tres"
+const TAB_CLASSES := 1
+const TAB_MOVES := 2
+const TAB_ABILITIES := 3
+const TAB_NUMBERS := 4
 
 var _failures := 0
 var _checks := 0
@@ -171,7 +175,7 @@ func _run() -> void:
 
 	# Real mouse clicks: a list entry, then the New button.
 	var tabs := layer.find_children("*", "TabContainer", true, false)[0] as TabContainer
-	tabs.current_tab = 1
+	tabs.current_tab = TAB_ABILITIES
 	await process_frame
 	await process_frame
 	var list: ItemList = editor._list
@@ -205,33 +209,61 @@ func _run() -> void:
 	check(editor._pattern_text.text.contains("no moves to walk"), "and warns that the player cannot make it")
 	editor._selected.sequence.clear()
 
-	# Moves tab: give the player the knight jump with real clicks.
-	tabs.current_tab = 2
+	# Moves tab: make a new move with real clicks.
+	tabs.current_tab = TAB_MOVES
 	await process_frame
 	await process_frame
 	var move_editor: MoveEditor = layer._moves
 	check(_outside(layer) == "", "moves tab fits the window: %s" % _outside(layer))
-	var knight_index := design.moves.find(design.move_by_id(&"knight"))
-	_click(move_editor._list.get_global_rect().position + move_editor._list.get_item_rect(knight_index).get_center())
+	var knight := design.move_by_id(&"knight")
+	_click(move_editor._list.get_global_rect().position + move_editor._list.get_item_rect(design.moves.find(knight)).get_center())
 	await process_frame
-	check(move_editor._selected == design.move_by_id(&"knight"), "clicking a move selects it")
-	await _click_button(move_editor, "Player has it")
-	check(design.has_move(design.move_by_id(&"knight")), "clicking Player has it gives the move")
+	check(move_editor._selected == knight, "clicking a move selects it")
 	await _click_button(move_editor, "New")
 	var dash: MoveDef = move_editor._selected
-	check(design.moves.size() == 5 and design.has_move(dash), "clicking New adds a move")
+	check(design.moves.size() == 5 and not design.has_move(dash), "clicking New adds a move no class has")
 	_click(move_editor._grid.get_global_rect().position + move_editor._grid.cell_center(Vector2i(0, 0)))
 	await process_frame
 	check(dash.offsets == ([Vector2i.ZERO] as Array[Vector2i]), "clicking the centre makes it standing still")
-	design.set_move(design.move_by_id(&"diagonal"), true)
 
-	tabs.current_tab = 3
+	# Classes tab: a new class with the knight jump, given to the player with real clicks.
+	tabs.current_tab = TAB_CLASSES
+	await process_frame
+	await process_frame
+	var class_editor: ClassEditor = layer._classes
+	check(_outside(layer) == "", "classes tab fits the window: %s" % _outside(layer))
+	var mage := design.class_by_id(&"mage")
+	_click(class_editor._list.get_global_rect().position + class_editor._list.get_item_rect(design.classes.find(mage)).get_center())
+	await process_frame
+	check(class_editor._selected == mage, "clicking a class selects it")
+	await _click_button(class_editor, "New")
+	var made_class: ClassDef = class_editor._selected
+	check(design.classes.size() == 4 and not design.has_class(made_class), "clicking New adds a class the player does not have")
+	await _click_button(class_editor, "Player has it")
+	check(design.has_class(made_class), "clicking Player has it gives the class")
+	await _click_button(class_editor, knight.display_name)
+	check(made_class.moves.has(knight) and design.has_move(knight), "clicking a move gives it to the class and the player")
+	check(class_editor._preview.hinted.has(Vector2i(1, 2)), "and the preview shows where it leads")
+	design.set_class_move(made_class, design.move_by_id(&"diagonal"), true)
+	design.set_class_move(made_class, dash, true)
+	class_editor._select(mage)
+	await process_frame
+	var mage_owned: CheckBox = null
+	for box: CheckBox in class_editor.find_children("*", "CheckBox", true, false):
+		if box.text == "Player has it":
+			mage_owned = box
+	check(mage_owned != null and mage_owned.disabled, "a third class cannot be taken")
+	tabs.current_tab = TAB_MOVES
+	await process_frame
+	check(move_editor._list.get_item_text(design.moves.find(knight)).begins_with("[x]"), "the moves tab marks the class's move")
+
+	tabs.current_tab = TAB_NUMBERS
 	await process_frame
 	await process_frame
 	check(_outside(layer) == "", "numbers tab fits the window: %s" % _outside(layer))
 	check(layer._tuning._columns.size.x <= layer._tuning.size.x, "numbers need no sideways scrolling")
 	print("numbers: %s in a view of %s" % [layer._tuning._columns.size, layer._tuning.size])
-	tabs.current_tab = 1
+	tabs.current_tab = TAB_ABILITIES
 	editor._delete_ability()
 	editor._select(design.abilities[1])
 	var kept: AbilityDef = editor._selected
@@ -293,7 +325,7 @@ func _run() -> void:
 	var edited_game: Game = main.game
 	_key(KEY_D, true)
 	await process_frame
-	check(editor._selected == kept and tabs.current_tab == 1, "reopening keeps the selection and the tab")
+	check(editor._selected == kept and tabs.current_tab == TAB_ABILITIES, "reopening keeps the selection and the tab")
 	layer._fog_off.button_pressed = true
 	_key(KEY_D, true)
 	await process_frame
@@ -303,7 +335,7 @@ func _run() -> void:
 	# A number typed into a field but not confirmed with Enter still counts.
 	_key(KEY_D, true)
 	await process_frame
-	(layer.find_children("*", "TabContainer", true, false)[0] as TabContainer).current_tab = 3
+	(layer.find_children("*", "TabContainer", true, false)[0] as TabContainer).current_tab = TAB_NUMBERS
 	await process_frame
 	var typed := layer._tuning.find_children("*", "SpinBox", true, false)[0] as SpinBox
 	typed.get_line_edit().grab_focus()

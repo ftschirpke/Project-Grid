@@ -30,6 +30,7 @@ var projectiles: Array[Projectile] = []
 
 ## Runtime copies of the player's abilities; upgrades modify these.
 var abilities: Array[AbilityDef] = []
+var classes: Array[ClassDef] = []
 ## The kinds of move the player can make.
 var moves: Array[MoveDef] = []
 ## Successful player moves, each the grid offset (y down) the player moved
@@ -303,6 +304,17 @@ func effect_tiles(ability: AbilityDef, anchor: Vector2i, rotation: int, effect: 
 func ability_matches(made: Array[Vector2i], turn_start: int) -> Array[PatternMatcher.Match]:
 	var turn_length := rules.player_moves_per_turn if rules.abilities_only_at_turn_end else 0
 	return PatternMatcher.find_matches(made, abilities, last_trigger, turn_start, turn_length)
+
+
+func can_walk(ability: AbilityDef) -> bool:
+	var offered: Array[Vector2i] = []
+	for move in moves:
+		offered.append_array(move.offsets)
+	return ability.is_walkable_with(offered)
+
+
+func is_in_pool(ability: AbilityDef) -> bool:
+	return not rules.moves_limit_pools or can_walk(ability)
 
 
 func find_ability(id: StringName) -> AbilityDef:

@@ -392,7 +392,8 @@ document left a detail open. All of it is data or a switch unless stated otherwi
 | To change | Edit |
 |---|---|
 | Rule switches, order of step phases | `data/rules.tres` |
-| Player health, vision radius, starting abilities | `data/player.tres` |
+| Player health, vision radius, starting abilities, classes | `data/player.tres` |
+| Classes (which moves each has) | `data/classes/*.tres` |
 | Abilities (pattern, rotatable, area, effects) | `data/abilities/*.tres` |
 | Enemy types and their behaviour parameters | `data/enemies/*.tres` |
 | Tile types, hazard damage, slow cost, pickup options | `data/tiles/*.tres` |
@@ -463,7 +464,15 @@ the room with the edits; switching only a testing aid does not restart.
   and 2 turn stun all around).
 - **Room 01** has six enemies: three chasers, two shooters and the boss below the exit.
 
-## 15. Decision log
+## 15. Classes (2026-12-12)
+
+- **[Default]** A class is a named set of move types (`data/classes`: Fighter steps, Mage
+  steps and stands still, Ranger steps and steps diagonally). The player has the moves of
+  all their classes, at most `max_classes` (2) classes, and starts as a Fighter.
+- **[Default]** Moves limit the reward pools: an ability is only offered if the player's
+  moves can walk its pattern. Rule switch `moves_limit_pools`.
+
+## 16. Decision log
 
 | # | Decision | Reasoning |
 |---|---|---|

@@ -1155,15 +1155,17 @@ func test_design_from_before_move_types_is_upgraded() -> void:
 	eq(loaded.abilities[0].sequence, pat([U, R, D, L]), "its pattern of directions became offsets")
 	eq([loaded.player.max_health, loaded.fog_off], [7, true], "its edits are kept")
 	eq(loaded.moves.size(), 4, "it gets the default move types")
-	eq(loaded.player.moves.map(func(m: MoveDef) -> StringName: return m.id), [&"step"], "and a player who steps")
-	check(loaded.moves.has(loaded.player.moves[0]), "the player's move is an entry of the list")
+	eq(loaded.player.move_list().map(func(m: MoveDef) -> StringName: return m.id), [&"step"], "and a player who steps")
+	check(loaded.moves.has(loaded.player.move_list()[0]), "the player's move is an entry of the list")
+	eq(loaded.classes.map(func(c: ClassDef) -> StringName: return c.id), [&"fighter", &"mage", &"ranger"], "it gets the default classes")
+	eq(loaded.player.classes.map(func(c: ClassDef) -> StringName: return c.id), [&"fighter"], "a player who only steps is a fighter")
+	check(loaded.class_by_id(&"mage").moves.all(func(m: MoveDef) -> bool: return loaded.moves.has(m)), "class moves are entries of the list")
+	eq(loaded.player.moves.size(), 0, "the player owns no moves directly any more")
 	eq(loaded.version, Design.VERSION, "marked as current")
 	var game := Game.new(loaded.make_config(_base), loaded.room_text(), loaded.tiles, loaded.enemies)
 	eq(game.try_move(R), true, "and it plays")
 
-	# Saved again it is a current design: the pattern survives, and a player
-	# with every move switched off stays that way.
-	loaded.set_move(loaded.player.moves[0], false)
+	loaded.set_class(loaded.player.classes[0], false)
 	eq(loaded.save(path), OK, "saved in the new format")
 	var again := Design.load_saved(path, _base)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -1171,30 +1173,168 @@ func test_design_from_before_move_types_is_upgraded() -> void:
 	if again == null:
 		return
 	eq(again.abilities[0].sequence, pat([U, R, D, L]), "pattern kept")
-	eq(again.player.moves.size(), 0, "no move stays no move")
-	eq(again.moves.size(), 4, "the list is kept")
+	eq(again.player.classes.size(), 0, "no class stays no class")
+	eq([again.moves.size(), again.classes.size()], [4, 3], "the lists are kept")
+
+
+## A design as saved before classes existed: the player owns moves directly.
+const MOVES_ONLY_DESIGN := """[gd_resource type="Resource" script_class="Design" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/core/design.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/abilities/ability_def.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/player_config.gd" id="3"]
+[ext_resource type="Script" path="res://src/core/tiles/tile_def.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="5"]
+[ext_resource type="Script" path="res://src/core/moves/move_def.gd" id="6"]
+
+[sub_resource type="Resource" id="step"]
+script = ExtResource("6")
+id = &"step"
+display_name = "My Step"
+offsets = Array[Vector2i]([Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0)])
+
+[sub_resource type="Resource" id="leap"]
+script = ExtResource("6")
+id = &"leap"
+display_name = "Leap"
+offsets = Array[Vector2i]([Vector2i(0, 2)])
+jumps = true
+
+[sub_resource type="Resource" id="player"]
+script = ExtResource("3")
+moves = Array[ExtResource("6")]([SubResource("step"), SubResource("leap")])
+
+[sub_resource type="Resource" id="floor"]
+script = ExtResource("4")
+id = &"floor"
+symbol = "."
+
+[resource]
+script = ExtResource("1")
+rows = PackedStringArray("...", "...", "P..")
+abilities = Array[ExtResource("2")]([])
+moves = Array[ExtResource("6")]([SubResource("step"), SubResource("leap")])
+player = SubResource("player")
+version = 2
+enemies = Array[ExtResource("5")]([])
+tiles = Array[ExtResource("4")]([SubResource("floor")])
+"""
+
+
+func test_design_from_before_classes_is_upgraded() -> void:
+	var path := "res://local/_test_moves_only_design.tres"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://local"))
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(MOVES_ONLY_DESIGN)
+	file.close()
+	var loaded := Design.load_saved(path, _base)
+	check(loaded != null, "a design without classes still loads")
+	if loaded == null:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		return
+	eq(loaded.player.classes.size(), 1, "the player's moves became one class")
+	var custom := loaded.player.classes[0]
+	eq(custom.display_name, Design.UPGRADED_CLASS_NAME, "named as an upgraded class")
+	eq(custom.moves.map(func(m: MoveDef) -> StringName: return m.id), [&"step", &"leap"], "holding exactly the old moves")
+	check(loaded.classes.has(custom), "it is an entry of the class list")
+	eq(loaded.class_by_id(&"fighter").moves[0].display_name, "My Step", "default classes use the design's own edited moves")
+	eq(loaded.moves.map(func(m: MoveDef) -> StringName: return m.id), [&"step", &"leap", &"stay", &"diagonal"], "moves the default classes need are added")
+	var game := Game.new(loaded.make_config(_base), loaded.room_text(), loaded.tiles, loaded.enemies)
+	eq(game.try_offset(Vector2i(0, -2)), true, "and the old leap still plays")
+	eq(loaded.save(path), OK, "saved in the new format")
+	var again := Design.load_saved(path, _base)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(again != null, "loads again")
+	if again == null:
+		return
+	eq(again.player.classes[0].moves.size(), 2, "the class survives saving")
+	check(again.moves.has(again.player.classes[0].moves[1]), "its moves are still entries of the list")
 
 
 func test_design_moves() -> void:
 	var design := Design.from_defaults(_base)
 	eq(design.moves.size(), 4, "the four shipped move types")
-	eq(design.player.moves.size(), 1, "the player steps")
-	check(design.moves.has(design.player.moves[0]), "with the design's own copy")
-	check(design.player.moves[0] != _base.player.moves[0], "not the data file's")
-	var knight := design.move_by_id(&"knight")
-	design.set_move(knight, true)
-	eq(design.has_move(knight), true, "switched on")
-	eq(design.player_can_move_by(Vector2i(1, 2)), true, "the player can jump")
-	eq(design.player_can_move_by(Vector2i(1, 1)), false, "but not step diagonally")
+	eq(design.player.move_list().size(), 1, "the player steps")
+	check(design.moves.has(design.player.move_list()[0]), "with the design's own copy")
+	check(design.player.move_list()[0] != _base.player.move_list()[0], "not the data file's")
 	var dash := MoveDef.new()
 	dash.id = design.free_move_id()
 	dash.offsets = [Vector2i(0, 2)] as Array[Vector2i]
 	design.add_move(dash)
-	eq([dash.id, design.moves.size(), design.player.moves.size()], [&"move_1", 5, 3], "a new move, owned")
+	eq([dash.id, design.moves.size(), design.has_move(dash)], [&"move_1", 5, false], "a new move belongs to no class")
+	var fighter := design.class_by_id(&"fighter")
+	design.set_class_move(fighter, dash, true)
+	eq(design.has_move(dash), true, "the player has it through their class")
 	var game := Game.new(design.make_config(_base), "...\n...\nP..", design.tiles, design.enemies)
 	eq(game.try_offset(Vector2i(0, -2)), true, "and it is played")
 	design.remove_move(dash)
-	eq([design.moves.size(), design.player.moves.size()], [4, 2], "removed from both lists")
+	eq([design.moves.size(), fighter.moves.size()], [4, 1], "removed from the list and from the class")
+
+
+func test_design_classes() -> void:
+	var design := Design.from_defaults(_base)
+	eq(design.classes.map(func(c: ClassDef) -> StringName: return c.id), [&"fighter", &"mage", &"ranger"], "the shipped classes")
+	var fighter := design.class_by_id(&"fighter")
+	var mage := design.class_by_id(&"mage")
+	var ranger := design.class_by_id(&"ranger")
+	eq(design.player.classes, [fighter] as Array[ClassDef], "the player is a fighter, the design's own copy")
+	check(fighter != _base.player.classes[0], "not the data file's")
+	check(mage.moves[0] == fighter.moves[0] and design.moves.has(mage.moves[0]), "classes share the design's moves")
+	eq(design.player_can_move_by(Vector2i(1, 1)), false, "a fighter cannot step diagonally")
+	eq(design.set_class(ranger, true), true, "a second class")
+	eq(design.player_can_move_by(Vector2i(1, 1)), true, "a fighter and ranger can")
+	eq(design.player.move_list().size(), 2, "the shared step counts once")
+	eq(design.set_class(mage, true), false, "a third class is over the limit")
+	eq(design.has_class(mage), false, "and is not taken")
+	design.set_class(fighter, false)
+	design.set_class(mage, true)
+	eq(design.player.classes, [mage, ranger] as Array[ClassDef], "the player's classes keep list order")
+	var knight := design.move_by_id(&"knight")
+	design.set_class_move(mage, knight, true)
+	eq(mage.moves.map(func(m: MoveDef) -> StringName: return m.id), [&"knight", &"stay", &"step"], "a class's moves keep move-list order")
+	var game := Game.new(design.make_config(_base), "...\n...\nP..", design.tiles, design.enemies)
+	eq(game.state.classes.map(func(c: ClassDef) -> StringName: return c.id), [&"mage", &"ranger"], "the game plays the classes")
+	eq(game.state.moves.size(), 4, "with all their moves")
+	eq(game.try_offset(Vector2i(1, -2)), true, "the knight jump is played")
+	var fresh := ClassDef.new()
+	fresh.id = design.free_class_id()
+	eq(fresh.id, &"class_1", "first free id")
+	design.add_class(fresh)
+	design.set_class(ranger, false)
+	design.set_class(fresh, true)
+	design.remove_class(fresh)
+	check(not design.classes.has(fresh) and not design.has_class(fresh), "removed everywhere")
+
+
+func test_moves_limit_the_ability_pool() -> void:
+	var diagonal_only := """
+.....
+.....
+..PA.
+.....
+"""
+	var lance := load("res://data/abilities/lance.tres") as AbilityDef
+	var game := make(diagonal_only, NO_KILL_WIN)
+	eq(game.state.is_in_pool(lance), true, "a stepping player can walk the lance")
+	var diagonal := load("res://data/moves/diagonal.tres") as MoveDef
+	game.state.moves = [diagonal] as Array[MoveDef]
+	eq(game.state.is_in_pool(lance), false, "a player who only moves diagonally cannot")
+	game.state.moves.append(MoveDef.step())
+	moves(game, "R")
+	eq(game.state.current_choice().options.size(), 2, "with steps the pickup offers both abilities")
+
+	game = make(diagonal_only, NO_KILL_WIN)
+	game.state.moves = [diagonal] as Array[MoveDef]
+	var slanted := AbilityDef.new()
+	slanted.id = &"slanted"
+	slanted.sequence = [Vector2i(1, 1), Vector2i(1, 1)] as Array[Vector2i]
+	var offer := GainAbilityOption.new()
+	offer.ability = slanted
+	eq(offer.is_available(game.state), true, "a diagonal pattern is offered to them")
+	offer.ability = lance
+	eq(offer.is_available(game.state), false, "the lance is not")
+	game.state.rules.moves_limit_pools = false
+	eq(offer.is_available(game.state), true, "unless the rule is switched off")
 
 
 # --- shipped content ---------------------------------------------------------

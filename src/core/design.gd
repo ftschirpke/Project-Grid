@@ -7,9 +7,10 @@ extends Resource
 
 const MIN_SIZE := 3
 const MAX_SIZE := 40
-## Format of a saved design. 2 added move types; older files are upgraded
-## when they are loaded (see upgrade()).
-const VERSION := 2
+## Format of a saved design. 2 added move types, 3 classes; older files are
+## upgraded when they are loaded (see upgrade()).
+const VERSION := 3
+const UPGRADED_CLASS_NAME := "Custom"
 
 ## The room, one string per row and one character per tile, in the format of
 ## the room files (symbols of tiles and enemies, plus the player symbol).
@@ -19,8 +20,10 @@ const VERSION := 2
 ## Every kind of move that exists in this design, whether the player has it
 ## or not.
 @export var moves: Array[MoveDef] = []
-## `player.starting_abilities` holds entries of `abilities`, `player.moves`
-## entries of `moves`.
+## Every class that exists in this design; their moves are entries of `moves`.
+@export var classes: Array[ClassDef] = []
+## `player.starting_abilities` holds entries of `abilities`, `player.classes`
+## entries of `classes`.
 @export var player: PlayerConfig
 @export var version := 0
 @export var enemies: Array[EnemyDef] = []
@@ -45,13 +48,19 @@ static func from_defaults(base: GameConfig) -> Design:
 		design.abilities.append(deep_copy(res, memo))
 	for res in ContentLoader.load_dir(base.moves_dir, MoveDef):
 		design.moves.append(deep_copy(res, memo))
+	for res in ContentLoader.load_dir(base.classes_dir, ClassDef):
+		design.classes.append(deep_copy(res, memo))
 	design.player = deep_copy(base.player, memo) as PlayerConfig
 	for ability in design.player.starting_abilities:
 		if ability != null and not design.abilities.has(ability):
 			design.abilities.append(ability)
-	for move in design.player.moves:
-		if move != null and not design.moves.has(move):
-			design.moves.append(move)
+	for player_class in design.player.classes:
+		if player_class != null and not design.classes.has(player_class):
+			design.classes.append(player_class)
+	for listed_class in design.classes:
+		for move in listed_class.moves:
+			if move != null and not design.moves.has(move):
+				design.moves.append(move)
 	design.version = VERSION
 	for res in ContentLoader.load_dir(base.tiles_dir, TileDef):
 		design.tiles.append(deep_copy(res, memo))
@@ -108,6 +117,7 @@ static func load_saved(path: String, base: GameConfig = null) -> Design:
 ## Before version 2 there were no move types: such a design gets the default
 ## ones and a player who can step, as before. (Its ability patterns, stored
 ## as directions, are converted by AbilityDef itself.)
+## Before version 3 the player owned moves directly: they become a class.
 func upgrade(base: GameConfig = null) -> void:
 	if version >= VERSION:
 		return
@@ -121,7 +131,44 @@ func upgrade(base: GameConfig = null) -> void:
 			moves.insert(0, step)
 		if player.moves.is_empty():
 			player.moves = [step] as Array[MoveDef]
+	if version < 3:
+		_adopt_default_classes(base)
+		var owned_class := _class_with_moves(player.moves)
+		if owned_class == null:
+			owned_class = ClassDef.new()
+			owned_class.id = free_class_id()
+			owned_class.display_name = UPGRADED_CLASS_NAME
+			owned_class.moves = player.moves.duplicate()
+			classes.append(owned_class)
+		player.classes = [owned_class] as Array[ClassDef]
+		player.moves.clear()
 	version = VERSION
+
+
+## The default classes, built from this design's own moves where it has a
+## move of the same id.
+func _adopt_default_classes(base: GameConfig) -> void:
+	if base == null:
+		return
+	for res in ContentLoader.load_dir(base.classes_dir, ClassDef):
+		var adopted := deep_copy(res) as ClassDef
+		if class_by_id(adopted.id) != null:
+			continue
+		for i in adopted.moves.size():
+			var own := move_by_id(adopted.moves[i].id)
+			if own == null:
+				moves.append(adopted.moves[i])
+			else:
+				adopted.moves[i] = own
+		classes.append(adopted)
+
+
+func _class_with_moves(wanted: Array[MoveDef]) -> ClassDef:
+	for candidate in classes:
+		var has_move_of_candidate := func(move: MoveDef) -> bool: return candidate.moves.has(move)
+		if candidate.moves.size() == wanted.size() and wanted.all(has_move_of_candidate):
+			return candidate
+	return null
 
 
 func save(path: String) -> Error:
@@ -139,7 +186,9 @@ func is_usable() -> bool:
 			return false
 	if abilities.has(null) or tiles.has(null) or enemies.has(null):
 		return false
-	return not moves.has(null) and not player.moves.has(null)
+	if moves.has(null) or classes.has(null) or player.classes.has(null):
+		return false
+	return classes.all(func(listed: ClassDef) -> bool: return not listed.moves.has(null))
 
 
 ## The configuration a Game runs this design with. `base` supplies the rules.
@@ -262,11 +311,7 @@ func is_starting(ability: AbilityDef) -> bool:
 ## Starting abilities keep the order of the ability list, which is the order
 ## they resolve in when one move triggers several.
 func set_starting(ability: AbilityDef, starting: bool) -> void:
-	var list: Array[AbilityDef] = []
-	for a in abilities:
-		if (starting and a == ability) or (a != ability and is_starting(a)):
-			list.append(a)
-	player.starting_abilities = list
+	player.starting_abilities.assign(_toggled(ability, starting, player.starting_abilities, abilities))
 
 
 func add_ability(ability: AbilityDef, starting := true) -> void:
@@ -287,27 +332,18 @@ func free_ability_id(prefix := "custom") -> StringName:
 
 # --- Moves -------------------------------------------------------------------
 
+## True if one of the player's classes has the move.
 func has_move(move: MoveDef) -> bool:
-	return player.moves.has(move)
+	return player.move_list().has(move)
 
 
-## The player's moves keep the order of the move list.
-func set_move(move: MoveDef, owned: bool) -> void:
-	var list: Array[MoveDef] = []
-	for m in moves:
-		if (owned and m == move) or (m != move and has_move(m)):
-			list.append(m)
-	player.moves = list
-
-
-func add_move(move: MoveDef, owned := true) -> void:
+func add_move(move: MoveDef) -> void:
 	moves.append(move)
-	if owned:
-		set_move(move, true)
 
 
 func remove_move(move: MoveDef) -> void:
-	set_move(move, false)
+	for listed in classes:
+		listed.moves.erase(move)
 	moves.erase(move)
 
 
@@ -326,13 +362,63 @@ func free_move_id(prefix := "move") -> StringName:
 ## Every offset the player's moves offer (as written in the data, y up).
 func player_move_offsets() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	for move in player.moves:
+	for move in player.move_list():
 		out.append_array(move.offsets)
 	return out
 
 
 func player_can_move_by(offset: Vector2i) -> bool:
 	return player_move_offsets().has(offset)
+
+
+# --- Classes -----------------------------------------------------------------
+
+func has_class(player_class: ClassDef) -> bool:
+	return player.classes.has(player_class)
+
+
+func can_take_class() -> bool:
+	return player.classes.size() < player.max_classes
+
+
+## The player's classes keep the order of the class list. Returns false if
+## the player already has `player.max_classes`.
+func set_class(player_class: ClassDef, owned: bool) -> bool:
+	if owned and not has_class(player_class) and not can_take_class():
+		return false
+	player.classes.assign(_toggled(player_class, owned, player.classes, classes))
+	return true
+
+
+func add_class(player_class: ClassDef) -> void:
+	classes.append(player_class)
+
+
+func remove_class(player_class: ClassDef) -> void:
+	set_class(player_class, false)
+	classes.erase(player_class)
+
+
+## A class's moves keep the order of the move list.
+func set_class_move(player_class: ClassDef, move: MoveDef, included: bool) -> void:
+	player_class.moves.assign(_toggled(move, included, player_class.moves, moves))
+
+
+func class_by_id(id: StringName) -> ClassDef:
+	for listed in classes:
+		if listed != null and listed.id == id:
+			return listed
+	return null
+
+
+func free_class_id(prefix := "class") -> StringName:
+	return _free_id(classes, prefix)
+
+
+## `subset` with `member` switched in or out, in the order of `all`.
+static func _toggled(member: Variant, included: bool, subset: Array, all: Array) -> Array:
+	return all.filter(func(item: Variant) -> bool:
+		return included if item == member else subset.has(item))
 
 
 func _free_id(list: Array, prefix: String) -> StringName:

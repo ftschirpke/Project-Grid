@@ -32,6 +32,10 @@ enum MoveIntoEnemy {
 @export var walls_block_effects := false
 @export var abilities_destroy_projectiles := false
 
+@export_group("Pools")
+## Rewards are only offered if the player's moves can walk their patterns.
+@export var moves_limit_pools := true
+
 @export_group("Terrain")
 ## Hazard damage and slow move cost apply to the player.
 @export var terrain_affects_player := true

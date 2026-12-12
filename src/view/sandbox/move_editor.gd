@@ -29,7 +29,7 @@ func _init() -> void:
 	buttons.add_child(Ui.button("New", _new_move))
 	buttons.add_child(Ui.button("Duplicate", _duplicate_move))
 	buttons.add_child(Ui.button("Delete", _delete_move))
-	side.add_child(Ui.note("[x] marks the moves the player has."))
+	side.add_child(Ui.note("[x] marks the moves the player has through their classes (Classes tab)."))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -44,6 +44,12 @@ func _init() -> void:
 func bind(new_design: Design) -> void:
 	design = new_design
 	_select(design.moves[0] if not design.moves.is_empty() else null)
+
+
+func refresh() -> void:
+	if design != null:
+		_refresh_list()
+		_update_warning()
 
 
 # --- List --------------------------------------------------------------------
@@ -79,7 +85,7 @@ func _duplicate_move() -> void:
 	var copy := Design.deep_copy(_selected) as MoveDef
 	copy.id = design.free_move_id(String(_selected.id))
 	copy.display_name = "%s Copy" % _selected.display_name
-	design.add_move(copy, design.has_move(_selected))
+	design.add_move(copy)
 	_select(copy)
 	changed.emit()
 
@@ -119,10 +125,6 @@ func _rebuild_detail() -> void:
 		_refresh_list()
 		changed.emit())
 	row.add_child(name_edit)
-	row.add_child(_check("Player has it", design.has_move(move), func(on: bool) -> void:
-		design.set_move(move, on)
-		_refresh_list()
-		_update_warning()))
 	_detail.add_child(_check("Jumps over walls and enemies (otherwise the tiles in between must be free)", move.jumps, func(on: bool) -> void:
 		move.jumps = on))
 	_detail.add_child(_warning)
@@ -141,7 +143,7 @@ func _rebuild_detail() -> void:
 
 
 func _update_warning() -> void:
-	if design.player.moves.is_empty():
+	if design.player.move_list().is_empty():
 		_warning.text = "The player has no move at all and cannot move."
 	elif _selected != null and _selected.offsets.is_empty():
 		_warning.text = "This move reaches no tile yet."
