@@ -12,8 +12,9 @@ const SETTINGS := "res://local/_smoke_settings.cfg"
 const UNUSABLE := "res://local/_smoke_design.unusable.tres"
 const TAB_CLASSES := 1
 const TAB_MOVES := 2
-const TAB_ABILITIES := 3
-const TAB_NUMBERS := 4
+const TAB_WEAPONS := 3
+const TAB_ABILITIES := 4
+const TAB_NUMBERS := 5
 
 var _failures := 0
 var _checks := 0
@@ -257,6 +258,30 @@ func _run() -> void:
 	await process_frame
 	check(move_editor._list.get_item_text(design.moves.find(knight)).begins_with("[x]"), "the moves tab marks the class's move")
 
+	# Weapons tab: a new weapon holding the new ability, carried next to the spear.
+	design.player.max_weapons = 2
+	tabs.current_tab = TAB_WEAPONS
+	await process_frame
+	await process_frame
+	var weapon_editor: WeaponEditor = layer._weapons
+	check(_outside(layer) == "", "weapons tab fits the window: %s" % _outside(layer))
+	var staff := design.weapon_by_id(&"staff")
+	_click(weapon_editor._list.get_global_rect().position + weapon_editor._list.get_item_rect(design.weapons.find(staff)).get_center())
+	await process_frame
+	check(weapon_editor._selected == staff, "clicking a weapon selects it")
+	check(not weapon_editor._warning.visible, "the player's new class can stand still, so the staff is fine")
+	design.set_class_move(made_class, dash, false)
+	weapon_editor.refresh()
+	check(weapon_editor._warning.visible and weapon_editor._warning.text.contains("Arcane Bolt"), "a weapon the player cannot walk is flagged")
+	design.set_class_move(made_class, dash, true)
+	await _click_button(weapon_editor, "New")
+	var made_weapon: WeaponDef = weapon_editor._selected
+	check(design.weapons.size() == 5 and not design.has_weapon(made_weapon), "clicking New adds a weapon the player does not carry")
+	await _click_button(weapon_editor, "Player has it")
+	check(design.has_weapon(made_weapon) and design.player.weapons.size() == 2, "clicking Player has it carries it too")
+	await _click_button(weapon_editor, "Lance")
+	check(made_weapon.abilities.size() == 1 and made_weapon.abilities[0].id == &"lance", "clicking an ability gives it to the weapon")
+
 	tabs.current_tab = TAB_NUMBERS
 	await process_frame
 	await process_frame
@@ -287,7 +312,8 @@ func _run() -> void:
 	check(state.width == 10 and state.height == 12, "edited size is played")
 	check(state.tile_at(Vector2i(0, 0)).id == &"wall", "edited tile is played")
 	check(state.player.max_hp == 8, "edited health is played")
-	check(state.abilities.size() == 3 and state.abilities[2].id == made.id, "new ability is played")
+	check(state.weapons.size() == 2 and state.weapons[1] == made_weapon, "both weapons are carried in the game")
+	check(state.abilities.size() == 4 and state.abilities[2].id == &"lance" and state.abilities[3].id == made.id, "weapon abilities and the new ability are played")
 	check(main.game.config.rules.player_invulnerable, "testing aid is on")
 	check(FileAccess.file_exists(DESIGN), "the design was saved")
 

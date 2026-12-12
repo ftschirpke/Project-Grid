@@ -392,7 +392,8 @@ document left a detail open. All of it is data or a switch unless stated otherwi
 | To change | Edit |
 |---|---|
 | Rule switches, order of step phases | `data/rules.tres` |
-| Player health, vision radius, starting abilities, classes | `data/player.tres` |
+| Player health, vision radius, starting abilities, classes, weapons | `data/player.tres` |
+| Weapons (which abilities each has) | `data/weapons/*.tres` |
 | Classes (which moves each has) | `data/classes/*.tres` |
 | Abilities (pattern, rotatable, area, effects) | `data/abilities/*.tres` |
 | Enemy types and their behaviour parameters | `data/enemies/*.tres` |
@@ -472,7 +473,16 @@ the room with the edits; switching only a testing aid does not restart.
 - **[Default]** Moves limit the reward pools: an ability is only offered if the player's
   moves can walk its pattern. Rule switch `moves_limit_pools`.
 
-## 16. Decision log
+## 16. Weapons (2026-12-12)
+
+- **[Default]** A weapon is a named set of abilities (`data/weapons`: Spear, Sword, Staff,
+  Bow). The player has the abilities of the weapons they carry, at most `max_weapons` (1),
+  and starts with the Spear. Picking up another when full drops the one carried longest.
+- **[Default]** Abilities can also be had without a weapon (`starting_abilities`, pickups).
+- **[Default]** A weapon is only offered if the player's moves can walk all its patterns
+  (same switch as in 15), so the Staff needs a Mage and the Bow a Ranger.
+
+## 17. Decision log
 
 | # | Decision | Reasoning |
 |---|---|---|

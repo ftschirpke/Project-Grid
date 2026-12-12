@@ -20,6 +20,7 @@ var _map: MapEditor
 var _abilities: AbilityEditor
 var _classes: ClassEditor
 var _moves: MoveEditor
+var _weapons: WeaponEditor
 var _tuning: TuningEditor
 var _fog_off: CheckBox
 var _invulnerable: CheckBox
@@ -80,9 +81,10 @@ func _init() -> void:
 	_abilities = AbilityEditor.new()
 	_classes = ClassEditor.new()
 	_moves = MoveEditor.new()
+	_weapons = WeaponEditor.new()
 	_tuning = TuningEditor.new()
-	var titles := ["Map", "Classes", "Moves", "Abilities", "Numbers"]
-	var editors: Array[Control] = [_map, _classes, _moves, _abilities, _tuning]
+	var titles := ["Map", "Classes", "Moves", "Weapons", "Abilities", "Numbers"]
+	var editors: Array[Control] = [_map, _classes, _moves, _weapons, _abilities, _tuning]
 	tabs.tab_changed.connect(func(tab: int) -> void:
 		if editors[tab].has_method(&"refresh"):
 			editors[tab].call(&"refresh"))
@@ -114,6 +116,7 @@ func bind(new_design: Design) -> void:
 	_abilities.bind(design)
 	_classes.bind(design)
 	_moves.bind(design)
+	_weapons.bind(design)
 	_tuning.bind(design)
 
 

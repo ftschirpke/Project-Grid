@@ -43,7 +43,7 @@ func _init() -> void:
 	buttons.add_child(Ui.button("New", _new_ability))
 	buttons.add_child(Ui.button("Duplicate", _duplicate_ability))
 	buttons.add_child(Ui.button("Delete", _delete_ability))
-	side.add_child(Ui.note("[x] marks the abilities the player starts with. When one move triggers several, they resolve in list order."))
+	side.add_child(Ui.note("[w] marks abilities of a weapon the player carries, [x] abilities the player has without a weapon. When one move triggers several, the weapons' resolve first."))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -72,7 +72,7 @@ func _select(ability: AbilityDef) -> void:
 func _refresh_list() -> void:
 	_list.clear()
 	for ability in design.abilities:
-		var mark := "[x]" if design.is_starting(ability) else "[  ]"
+		var mark := "[x]" if design.is_starting(ability) else "[w]" if design.player_has_ability(ability) else "[  ]"
 		var index := _list.add_item("%s  %s" % [mark, ability.display_name])
 		_list.set_item_custom_fg_color(index, ability.color.lerp(Color.WHITE, 0.55))
 	var selected := design.abilities.find(_selected)
@@ -157,7 +157,7 @@ func _build_identity(ability: AbilityDef) -> void:
 			_grid.queue_redraw()
 		changed.emit())
 	row.add_child(color)
-	row.add_child(_check("Player starts with it", design.is_starting(ability), func(on: bool) -> void:
+	row.add_child(_check("Player has it without a weapon",design.is_starting(ability), func(on: bool) -> void:
 		design.set_starting(ability, on)
 		_refresh_list()))
 

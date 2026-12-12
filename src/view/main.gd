@@ -408,6 +408,8 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 			_add_log("%s destroyed" % data.unit.display_name())
 		&"activated":
 			_add_log("%s noticed you" % data.unit.display_name())
+		&"weapon_equipped":
+			_add_log("Now carrying: %s" % data.weapon.display_name)
 		&"choice_resolved":
 			_add_log("Picked: %s" % data.option.get_label(state))
 		&"won":

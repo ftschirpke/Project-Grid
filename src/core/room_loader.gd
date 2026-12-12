@@ -56,8 +56,11 @@ static func build(config: GameConfig, text: String, tile_types: Array[TileDef], 
 	state.trail.append(state.player.pos)
 	state.classes = config.player.classes.duplicate()
 	state.moves = config.player.move_list()
+	state.max_weapons = config.player.max_weapons
+	for weapon in config.player.weapons:
+		state.equip(weapon)
 	for ability in config.player.starting_abilities:
-		if ability != null:
+		if ability != null and state.find_ability(ability.id) == null:
 			state.abilities.append(ability.instantiate())
 	return state
 

@@ -7,9 +7,9 @@ extends Resource
 
 const MIN_SIZE := 3
 const MAX_SIZE := 40
-## Format of a saved design. 2 added move types, 3 classes; older files are
-## upgraded when they are loaded (see upgrade()).
-const VERSION := 3
+## Format of a saved design. 2 added move types, 3 classes, 4 weapons; older
+## files are upgraded when they are loaded (see upgrade()).
+const VERSION := 4
 const UPGRADED_CLASS_NAME := "Custom"
 
 ## The room, one string per row and one character per tile, in the format of
@@ -22,8 +22,11 @@ const UPGRADED_CLASS_NAME := "Custom"
 @export var moves: Array[MoveDef] = []
 ## Every class that exists in this design; their moves are entries of `moves`.
 @export var classes: Array[ClassDef] = []
+## Every weapon that exists in this design; their abilities are entries of
+## `abilities`.
+@export var weapons: Array[WeaponDef] = []
 ## `player.starting_abilities` holds entries of `abilities`, `player.classes`
-## entries of `classes`.
+## entries of `classes`, `player.weapons` entries of `weapons`.
 @export var player: PlayerConfig
 @export var version := 0
 @export var enemies: Array[EnemyDef] = []
@@ -50,17 +53,16 @@ static func from_defaults(base: GameConfig) -> Design:
 		design.moves.append(deep_copy(res, memo))
 	for res in ContentLoader.load_dir(base.classes_dir, ClassDef):
 		design.classes.append(deep_copy(res, memo))
+	for res in ContentLoader.load_dir(base.weapons_dir, WeaponDef):
+		design.weapons.append(deep_copy(res, memo))
 	design.player = deep_copy(base.player, memo) as PlayerConfig
-	for ability in design.player.starting_abilities:
-		if ability != null and not design.abilities.has(ability):
-			design.abilities.append(ability)
-	for player_class in design.player.classes:
-		if player_class != null and not design.classes.has(player_class):
-			design.classes.append(player_class)
+	_list_missing(design.classes, design.player.classes)
+	_list_missing(design.weapons, design.player.weapons)
+	_list_missing(design.abilities, design.player.starting_abilities)
 	for listed_class in design.classes:
-		for move in listed_class.moves:
-			if move != null and not design.moves.has(move):
-				design.moves.append(move)
+		_list_missing(design.moves, listed_class.moves)
+	for listed_weapon in design.weapons:
+		_list_missing(design.abilities, listed_weapon.abilities)
 	design.version = VERSION
 	for res in ContentLoader.load_dir(base.tiles_dir, TileDef):
 		design.tiles.append(deep_copy(res, memo))
@@ -70,6 +72,12 @@ static func from_defaults(base: GameConfig) -> Design:
 	design.player_symbol = base.player_symbol
 	design.set_room_text(FileAccess.get_file_as_string(base.room_file))
 	return design
+
+
+static func _list_missing(list: Array, used: Array) -> void:
+	for item: Resource in used:
+		if item != null and not list.has(item):
+			list.append(item)
 
 
 ## Copy of `res` that shares nothing with it except scripts. Resources reached
@@ -118,6 +126,8 @@ static func load_saved(path: String, base: GameConfig = null) -> Design:
 ## ones and a player who can step, as before. (Its ability patterns, stored
 ## as directions, are converted by AbilityDef itself.)
 ## Before version 3 the player owned moves directly: they become a class.
+## Before version 4 there were no weapons: the default ones are added and the
+## player keeps their abilities without carrying one.
 func upgrade(base: GameConfig = null) -> void:
 	if version >= VERSION:
 		return
@@ -132,7 +142,8 @@ func upgrade(base: GameConfig = null) -> void:
 		if player.moves.is_empty():
 			player.moves = [step] as Array[MoveDef]
 	if version < 3:
-		_adopt_default_classes(base)
+		if base != null:
+			_adopt_defaults(base.classes_dir, ClassDef, classes, &"moves", moves)
 		var owned_class := _class_with_moves(player.moves)
 		if owned_class == null:
 			owned_class = ClassDef.new()
@@ -142,25 +153,27 @@ func upgrade(base: GameConfig = null) -> void:
 			classes.append(owned_class)
 		player.classes = [owned_class] as Array[ClassDef]
 		player.moves.clear()
+	if version < 4 and base != null:
+		_adopt_defaults(base.weapons_dir, WeaponDef, weapons, &"abilities", abilities)
 	version = VERSION
 
 
-## The default classes, built from this design's own moves where it has a
-## move of the same id.
-func _adopt_default_classes(base: GameConfig) -> void:
-	if base == null:
-		return
-	for res in ContentLoader.load_dir(base.classes_dir, ClassDef):
-		var adopted := deep_copy(res) as ClassDef
-		if class_by_id(adopted.id) != null:
+## Adds the default groups (classes, weapons) of `dir_path` to `groups`.
+## Their parts (moves, abilities) are this design's own where it has one of
+## the same id; the others are added to `parts`.
+func _adopt_defaults(dir_path: String, type: Script, groups: Array, parts_property: StringName, parts: Array) -> void:
+	for res in ContentLoader.load_dir(dir_path, type):
+		if _by_id(groups, res.get(&"id")) != null:
 			continue
-		for i in adopted.moves.size():
-			var own := move_by_id(adopted.moves[i].id)
+		var adopted := deep_copy(res)
+		var adopted_parts: Array = adopted.get(parts_property)
+		for i in adopted_parts.size():
+			var own := _by_id(parts, adopted_parts[i].id)
 			if own == null:
-				moves.append(adopted.moves[i])
+				parts.append(adopted_parts[i])
 			else:
-				adopted.moves[i] = own
-		classes.append(adopted)
+				adopted_parts[i] = own
+		groups.append(adopted)
 
 
 func _class_with_moves(wanted: Array[MoveDef]) -> ClassDef:
@@ -188,7 +201,10 @@ func is_usable() -> bool:
 		return false
 	if moves.has(null) or classes.has(null) or player.classes.has(null):
 		return false
-	return classes.all(func(listed: ClassDef) -> bool: return not listed.moves.has(null))
+	if weapons.has(null) or player.weapons.has(null):
+		return false
+	return (classes.all(func(listed: ClassDef) -> bool: return not listed.moves.has(null))
+			and weapons.all(func(listed: WeaponDef) -> bool: return not listed.abilities.has(null)))
 
 
 ## The configuration a Game runs this design with. `base` supplies the rules.
@@ -322,7 +338,14 @@ func add_ability(ability: AbilityDef, starting := true) -> void:
 
 func remove_ability(ability: AbilityDef) -> void:
 	set_starting(ability, false)
+	for listed in weapons:
+		listed.abilities.erase(ability)
 	abilities.erase(ability)
+
+
+## True if the player starts with the ability, with or without a weapon.
+func player_has_ability(ability: AbilityDef) -> bool:
+	return is_starting(ability) or player.weapons.any(func(carried: WeaponDef) -> bool: return carried.abilities.has(ability))
 
 
 ## An id no ability of this design uses yet, e.g. &"custom_3".
@@ -348,10 +371,7 @@ func remove_move(move: MoveDef) -> void:
 
 
 func move_by_id(id: StringName) -> MoveDef:
-	for move in moves:
-		if move != null and move.id == id:
-			return move
-	return null
+	return _by_id(moves, id)
 
 
 ## An id no move of this design uses yet, e.g. &"move_2".
@@ -405,14 +425,55 @@ func set_class_move(player_class: ClassDef, move: MoveDef, included: bool) -> vo
 
 
 func class_by_id(id: StringName) -> ClassDef:
-	for listed in classes:
-		if listed != null and listed.id == id:
-			return listed
-	return null
+	return _by_id(classes, id)
 
 
 func free_class_id(prefix := "class") -> StringName:
 	return _free_id(classes, prefix)
+
+
+# --- Weapons -----------------------------------------------------------------
+
+func has_weapon(weapon: WeaponDef) -> bool:
+	return player.weapons.has(weapon)
+
+
+## The player's weapons keep the order of the weapon list. With no room left,
+## taking one drops the first carried, as picking one up in the game does.
+func set_weapon(weapon: WeaponDef, carried: bool) -> void:
+	if carried and not has_weapon(weapon):
+		while player.weapons.size() >= maxi(1, player.max_weapons):
+			player.weapons.remove_at(0)
+	player.weapons.assign(_toggled(weapon, carried, player.weapons, weapons))
+
+
+func add_weapon(weapon: WeaponDef) -> void:
+	weapons.append(weapon)
+
+
+func remove_weapon(weapon: WeaponDef) -> void:
+	set_weapon(weapon, false)
+	weapons.erase(weapon)
+
+
+## A weapon's abilities keep the order of the ability list.
+func set_weapon_ability(weapon: WeaponDef, ability: AbilityDef, included: bool) -> void:
+	weapon.abilities.assign(_toggled(ability, included, weapon.abilities, abilities))
+
+
+func weapon_by_id(id: StringName) -> WeaponDef:
+	return _by_id(weapons, id)
+
+
+func free_weapon_id(prefix := "weapon") -> StringName:
+	return _free_id(weapons, prefix)
+
+
+static func _by_id(list: Array, id: StringName) -> Resource:
+	for item: Resource in list:
+		if item != null and item.get(&"id") == id:
+			return item
+	return null
 
 
 ## `subset` with `member` switched in or out, in the order of `all`.

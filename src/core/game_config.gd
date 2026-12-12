@@ -11,6 +11,7 @@ extends Resource
 @export_dir var abilities_dir := "res://data/abilities"
 ## Every MoveDef in this folder is listed in the sandbox's move editor.
 @export_dir var moves_dir := "res://data/moves"
+@export_dir var weapons_dir := "res://data/weapons"
 @export_dir var classes_dir := "res://data/classes"
 @export_dir var tiles_dir := "res://data/tiles"
 @export_dir var enemies_dir := "res://data/enemies"

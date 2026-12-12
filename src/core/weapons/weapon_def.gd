@@ -1,0 +1,18 @@
+class_name WeaponDef
+extends Resource
+
+@export var id: StringName
+@export var display_name := ""
+## Order matters: abilities triggered by the same move resolve in this order.
+@export var abilities: Array[AbilityDef] = []
+
+
+func is_walkable_with(move_offsets: Array[Vector2i]) -> bool:
+	return abilities.all(func(ability: AbilityDef) -> bool: return ability.is_walkable_with(move_offsets))
+
+
+func describe() -> String:
+	var names: PackedStringArray = []
+	for ability in abilities:
+		names.append(ability.display_name)
+	return ", ".join(names)
