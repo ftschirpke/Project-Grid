@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="ClassDef" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/classes/class_def.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/moves/move_def.gd" id="2"]
+[ext_resource type="Resource" path="res://data/moves/step.tres" id="3"]
+[ext_resource type="Resource" path="res://data/moves/diagonal.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+id = &"ranger"
+display_name = "Ranger"
+moves = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4")])

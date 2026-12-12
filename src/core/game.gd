@@ -24,12 +24,8 @@ var _paused_at := -1
 func _init(game_config: GameConfig, room_text: String = "", tiles: Array[TileDef] = [], enemies: Array[EnemyDef] = []) -> void:
 	config = game_config
 	if tiles.is_empty():
-		for res in ContentLoader.load_dir(config.tiles_dir):
-			if res is TileDef:
-				tile_types.append(res)
-		for res in ContentLoader.load_dir(config.enemies_dir):
-			if res is EnemyDef:
-				enemy_types.append(res)
+		tile_types.assign(ContentLoader.load_dir(config.tiles_dir, TileDef))
+		enemy_types.assign(ContentLoader.load_dir(config.enemies_dir, EnemyDef))
 	else:
 		tile_types = tiles
 		enemy_types = enemies

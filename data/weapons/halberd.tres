@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/weapons/weapon_def.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/abilities/ability_def.gd" id="2"]
+[ext_resource type="Resource" path="res://data/abilities/lance.tres" id="3"]
+[ext_resource type="Resource" path="res://data/abilities/recoil.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+id = &"halberd"
+display_name = "Halberd"
+rarity = &"rare"
+abilities = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4")])

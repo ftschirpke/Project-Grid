@@ -40,10 +40,10 @@ func _init() -> void:
 	side.add_child(_list)
 	var buttons := HBoxContainer.new()
 	side.add_child(buttons)
-	buttons.add_child(_button("New", _new_ability))
-	buttons.add_child(_button("Duplicate", _duplicate_ability))
-	buttons.add_child(_button("Delete", _delete_ability))
-	side.add_child(_note("[x] marks the abilities the player starts with. When one move triggers several, they resolve in list order."))
+	buttons.add_child(Ui.button("New", _new_ability))
+	buttons.add_child(Ui.button("Duplicate", _duplicate_ability))
+	buttons.add_child(Ui.button("Delete", _delete_ability))
+	side.add_child(Ui.note("[x] marks the abilities of the weapons the player carries. The player has no abilities without a weapon. A new ability joins the carried weapons."))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -72,7 +72,7 @@ func _select(ability: AbilityDef) -> void:
 func _refresh_list() -> void:
 	_list.clear()
 	for ability in design.abilities:
-		var mark := "[x]" if design.is_starting(ability) else "[  ]"
+		var mark := "[x]" if design.player_has_ability(ability) else "[  ]"
 		var index := _list.add_item("%s  %s" % [mark, ability.display_name])
 		_list.set_item_custom_fg_color(index, ability.color.lerp(Color.WHITE, 0.55))
 	var selected := design.abilities.find(_selected)
@@ -87,7 +87,7 @@ func _new_ability() -> void:
 	ability.color = NEW_COLORS[design.abilities.size() % NEW_COLORS.size()]
 	ability.area = [Vector2i(0, 1)] as Array[Vector2i]
 	ability.effects = [DamageEffect.new()] as Array[AbilityEffect]
-	design.add_ability(ability)
+	design.add_ability(ability, design.player.weapons)
 	_select(ability)
 	changed.emit()
 
@@ -98,7 +98,7 @@ func _duplicate_ability() -> void:
 	var copy := Design.deep_copy(_selected) as AbilityDef
 	copy.id = design.free_ability_id(String(_selected.id))
 	copy.display_name = "%s Copy" % _selected.display_name
-	design.add_ability(copy, design.is_starting(_selected))
+	design.add_ability(copy, design.weapons_with(_selected))
 	_select(copy)
 	changed.emit()
 
@@ -116,13 +116,11 @@ func _delete_ability() -> void:
 # --- Detail ------------------------------------------------------------------
 
 func _rebuild_detail() -> void:
-	for child in _detail.get_children():
-		_detail.remove_child(child)
-		child.queue_free()
+	Ui.clear(_detail)
 	_pattern_view = null
 	_grid = null
 	if _selected == null:
-		_detail.add_child(_note("No ability selected. Create one with New."))
+		_detail.add_child(Ui.note("No ability selected. Create one with New."))
 		return
 	var ability := _selected
 	_build_identity(ability)
@@ -159,9 +157,18 @@ func _build_identity(ability: AbilityDef) -> void:
 			_grid.queue_redraw()
 		changed.emit())
 	row.add_child(color)
-	row.add_child(_check("Player starts with it", design.is_starting(ability), func(on: bool) -> void:
-		design.set_starting(ability, on)
-		_refresh_list()))
+
+	var owners := HFlowContainer.new()
+	owners.add_theme_constant_override("h_separation", 12)
+	_detail.add_child(owners)
+	var owners_label := Label.new()
+	owners_label.text = "Weapons with it:" if not design.weapons.is_empty() else "No weapons exist yet: create one in the Weapons tab."
+	owners.add_child(owners_label)
+	for weapon in design.weapons:
+		var title := "%s (carried)" % weapon.display_name if design.has_weapon(weapon) else weapon.display_name
+		owners.add_child(_check(title, weapon.abilities.has(ability), func(on: bool) -> void:
+			design.set_weapon_ability(weapon, ability, on)
+			_refresh_list()))
 
 	var switches := HBoxContainer.new()
 	switches.add_theme_constant_override("separation", 12)
@@ -175,7 +182,7 @@ func _build_identity(ability: AbilityDef) -> void:
 
 
 func _build_pattern(ability: AbilityDef) -> void:
-	_detail.add_child(_heading("Pattern"))
+	_detail.add_child(Ui.heading("Pattern"))
 	var shown := HBoxContainer.new()
 	shown.add_theme_constant_override("separation", 16)
 	_detail.add_child(shown)
@@ -187,8 +194,7 @@ func _build_pattern(ability: AbilityDef) -> void:
 	_picker = OffsetGrid.new(3, 22.0) # as far as the move editor reaches
 	_picker.picking = true
 	_picker.player_color = design.player.color
-	for move in design.player.moves:
-		_picker.hinted.append_array(move.offsets)
+	_picker.hinted = design.player_move_offsets()
 	_picker.picked.connect(func(offset: Vector2i) -> void:
 		ability.sequence.append(offset)
 		_pattern_changed())
@@ -196,11 +202,11 @@ func _build_pattern(ability: AbilityDef) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	adding.add_child(row)
-	row.add_child(_button("Remove last", func() -> void:
+	row.add_child(Ui.button("Remove last", func() -> void:
 		if not ability.sequence.is_empty():
 			ability.sequence.pop_back()
 			_pattern_changed()))
-	row.add_child(_button("Clear", func() -> void:
+	row.add_child(Ui.button("Clear", func() -> void:
 		if not ability.sequence.is_empty():
 			ability.sequence.clear()
 			_pattern_changed()))
@@ -209,7 +215,7 @@ func _build_pattern(ability: AbilityDef) -> void:
 	_pattern_view.pattern = ability.sequence
 	_pattern_view.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	shown.add_child(_pattern_view)
-	_pattern_text = _note("")
+	_pattern_text = Ui.note("")
 	_pattern_text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_pattern_text.custom_minimum_size.x = 320
 	shown.add_child(_pattern_text)
@@ -230,24 +236,9 @@ func _update_pattern_text() -> void:
 	else:
 		lines.append(_selected.sequence_text())
 		lines.append("The area faces the way the pattern is drawn here.")
-		if not _walkable(_selected):
+		if not _selected.is_walkable_with(design.player_move_offsets()):
 			lines.append("The player has no moves to walk this pattern.")
 	_pattern_text.text = "\n".join(lines)
-
-
-## True if the player's moves can produce the pattern in at least one of the
-## orientations the ability allows.
-func _walkable(ability: AbilityDef) -> bool:
-	for attempt in (2 if ability.mirrorable else 1):
-		for rotation in ability.rotation_count():
-			var possible := true
-			for offset in ability.sequence:
-				var turned := Grid.design_to_grid(Grid.orient(offset, rotation, attempt == 1))
-				if not design.player_can_move_by(turned):
-					possible = false
-			if possible:
-				return true
-	return false
 
 
 ## Shows the selected ability again, after something outside this tab (the
@@ -263,7 +254,7 @@ func _build_effects(ability: AbilityDef, parent: Control) -> void:
 	column.custom_minimum_size.x = 330
 	column.add_theme_constant_override("separation", 8)
 	parent.add_child(column)
-	column.add_child(_heading("Effects"))
+	column.add_child(Ui.heading("Effects"))
 	for effect in ability.effects:
 		var panel := PanelContainer.new()
 		column.add_child(panel)
@@ -275,7 +266,7 @@ func _build_effects(ability: AbilityDef, parent: Control) -> void:
 		title.text = _effect_title(ability, effect)
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		header.add_child(title)
-		header.add_child(_button("Remove", func() -> void:
+		header.add_child(Ui.button("Remove", func() -> void:
 			ability.effects.erase(effect)
 			if _area_target == effect:
 				_area_target = null
@@ -288,12 +279,12 @@ func _build_effects(ability: AbilityDef, parent: Control) -> void:
 	var add_row := HBoxContainer.new()
 	column.add_child(add_row)
 	for kind: String in EFFECT_KINDS:
-		add_row.add_child(_button("+ %s" % kind, func() -> void:
+		add_row.add_child(Ui.button("+ %s" % kind, func() -> void:
 			ability.effects.append(EFFECT_KINDS[kind].new())
 			_rebuild_detail()
 			changed.emit()))
 	if ability.effects.is_empty():
-		column.add_child(_note("Without effects the ability fires but does nothing."))
+		column.add_child(Ui.note("Without effects the ability fires but does nothing."))
 
 
 ## An effect has its own area exactly when that area is not empty, so
@@ -318,7 +309,7 @@ func _build_area(ability: AbilityDef, parent: Control) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	parent.add_child(column)
-	column.add_child(_heading("Area"))
+	column.add_child(Ui.heading("Area"))
 	var targets: Array[AbilityEffect] = [null]
 	var picker := OptionButton.new()
 	picker.add_item("Shared area")
@@ -338,7 +329,7 @@ func _build_area(ability: AbilityDef, parent: Control) -> void:
 	_grid.player_color = design.player.color
 	_grid.edited.connect(_on_area_edited)
 	column.add_child(_grid)
-	column.add_child(_note("Click tiles to add or remove them. The square is the tile where the pattern ends, the arrow is the last move. Letters show which effects reach a tile. The area turns and mirrors with the pattern."))
+	column.add_child(Ui.note("Click tiles to add or remove them. The square is the tile where the pattern ends, the arrow is the last move. Letters show which effects reach a tile. The area turns and mirrors with the pattern."))
 
 
 func _on_area_edited() -> void:
@@ -362,40 +353,7 @@ func _effect_title(ability: AbilityDef, effect: AbilityEffect) -> String:
 	return kind if same <= 1 else "%s %d" % [kind, number]
 
 
-# --- Small builders ----------------------------------------------------------
-
-func _button(text: String, pressed: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(pressed)
-	return button
-
-
-## Checkbox that reports a change after running `toggled`.
 func _check(text: String, on: bool, toggled: Callable) -> CheckBox:
-	var box := CheckBox.new()
-	box.text = text
-	box.button_pressed = on
-	box.focus_mode = Control.FOCUS_NONE
-	box.toggled.connect(func(value: bool) -> void:
+	return Ui.check(text, on, func(value: bool) -> void:
 		toggled.call(value)
 		changed.emit())
-	return box
-
-
-func _heading(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 18)
-	return label
-
-
-func _note(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 12)
-	label.modulate = Color(1, 1, 1, 0.6)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size.x = 240
-	return label

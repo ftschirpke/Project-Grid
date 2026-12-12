@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="Rarity" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/rarity.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"common"
+display_name = "Common"
+roll_weight = 70.0
+color = Color(0.8, 0.8, 0.8, 1)

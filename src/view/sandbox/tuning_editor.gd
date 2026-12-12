@@ -18,9 +18,7 @@ func _init() -> void:
 
 func bind(new_design: Design) -> void:
 	design = new_design
-	for child in _columns.get_children():
-		_columns.remove_child(child)
-		child.queue_free()
+	Ui.clear(_columns)
 
 	var player := _column("Player")
 	_add_section(player, design.player, "Player", design.player.color)
@@ -93,4 +91,4 @@ func _fill(parent: VBoxContainer, res: Resource) -> int:
 ## Abilities and moves have their own tabs; pickup contents are not editable
 ## yet.
 func _is_tunable(res: Resource) -> bool:
-	return not (res is AbilityDef or res is MoveDef or res is TilePickupEffect)
+	return not (res is AbilityDef or res is MoveDef or res is ClassDef or res is WeaponDef or res is TilePickupEffect)

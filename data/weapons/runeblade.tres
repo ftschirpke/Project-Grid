@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="WeaponDef" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/weapons/weapon_def.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/abilities/ability_def.gd" id="2"]
+[ext_resource type="Resource" path="res://data/abilities/l_strike.tres" id="3"]
+[ext_resource type="Resource" path="res://data/abilities/zigzag.tres" id="4"]
+[ext_resource type="Resource" path="res://data/abilities/loop.tres" id="5"]
+
+[resource]
+script = ExtResource("1")
+id = &"runeblade"
+display_name = "Runeblade"
+rarity = &"legendary"
+abilities = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5")])

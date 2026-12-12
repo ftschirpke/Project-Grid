@@ -1,6 +1,6 @@
 class_name GainAbilityOption
 extends ChoiceOption
-## Adds a new ability to the end of the player's ability list.
+## The player's weapon gains an ability (GameState.learn).
 
 @export var ability: AbilityDef
 
@@ -16,8 +16,8 @@ func get_description(_state: GameState) -> String:
 
 
 func is_available(state: GameState) -> bool:
-	return ability != null and state.find_ability(ability.id) == null
+	return state.can_learn(ability) and state.is_in_pool(ability)
 
 
 func apply(state: GameState) -> void:
-	state.abilities.append(ability.instantiate())
+	state.learn(ability)

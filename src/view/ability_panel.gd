@@ -5,6 +5,8 @@ extends Control
 
 const CELL := 20.0
 const AREA_X := 150.0
+const NO_CLASS_TITLE := "No Class"
+const NO_WEAPON_LINE := "no weapon"
 
 var game: Game
 
@@ -18,11 +20,26 @@ func _draw() -> void:
 	if game == null:
 		return
 	var font := get_theme_default_font()
-	DrawUtil.text(self, font, Vector2(0, 22), "Player Abilities", 22)
+	DrawUtil.text(self, font, Vector2(0, 22), _title(), 22)
 	draw_line(Vector2(0, 28), Vector2(168, 28), DrawUtil.INK, 1.5)
-	var y := 46.0
+	DrawUtil.text(self, font, Vector2(0, 44), _weapon_line(), 13, DrawUtil.MUTED)
+	var y := 60.0
 	for ability in game.state.abilities:
 		y = _draw_ability(ability, y, font) + 18.0
+
+
+func _title() -> String:
+	var names: PackedStringArray = []
+	for owned in game.state.classes:
+		names.append(owned.display_name)
+	return " / ".join(names) if not names.is_empty() else NO_CLASS_TITLE
+
+
+func _weapon_line() -> String:
+	var names: PackedStringArray = []
+	for carried in game.state.weapons:
+		names.append(carried.display_name)
+	return ", ".join(names) if not names.is_empty() else NO_WEAPON_LINE
 
 
 func _draw_ability(ability: AbilityDef, top: float, font: Font) -> float:

@@ -8,7 +8,7 @@ extends RefCounted
 ## ability_fired {ability, tiles, rotation, mirrored} · damaged {unit, amount, pos, source}
 ## died {unit, pos} · attack {unit, tiles} · activated {unit}
 ## projectile_spawned {projectile} · projectile_hit {projectile, unit}
-## choice_opened {choice} · choice_resolved {option}
+## choice_opened {choice} · choice_resolved {option} · weapon_equipped {weapon}
 ## won {reason} · lost {reason} · step_finished {}
 signal event(type: StringName, data: Dictionary)
 
@@ -28,8 +28,14 @@ var vision_radius := 6.0
 var enemies: Array[Unit] = []
 var projectiles: Array[Projectile] = []
 
-## Runtime copies of the player's abilities; upgrades modify these.
+## Runtime copies of the abilities of the carried weapons; upgrades modify
+## these.
 var abilities: Array[AbilityDef] = []
+var classes: Array[ClassDef] = []
+var weapons: Array[WeaponDef] = []
+var max_weapons := 1
+## WeaponDef -> the entries of `abilities` it brought.
+var weapon_abilities: Dictionary = {}
 ## The kinds of move the player can make.
 var moves: Array[MoveDef] = []
 ## Successful player moves, each the grid offset (y down) the player moved
@@ -303,6 +309,55 @@ func effect_tiles(ability: AbilityDef, anchor: Vector2i, rotation: int, effect: 
 func ability_matches(made: Array[Vector2i], turn_start: int) -> Array[PatternMatcher.Match]:
 	var turn_length := rules.player_moves_per_turn if rules.abilities_only_at_turn_end else 0
 	return PatternMatcher.find_matches(made, abilities, last_trigger, turn_start, turn_length)
+
+
+## Content limits its own pool by having `is_walkable_with(move_offsets)`;
+## content without that method is always in the pool.
+func is_in_pool(content: Resource) -> bool:
+	if not rules.moves_limit_pools or not content.has_method(&"is_walkable_with"):
+		return true
+	var offered: Array[Vector2i] = []
+	for move in moves:
+		offered.append_array(move.offsets)
+	return content.call(&"is_walkable_with", offered)
+
+
+## Carries `weapon`. With no room left, the weapon carried longest is dropped.
+func equip(weapon: WeaponDef) -> void:
+	if weapon == null or weapons.has(weapon):
+		return
+	while weapons.size() >= maxi(1, max_weapons):
+		unequip(weapons[0])
+	var brought: Array[AbilityDef] = []
+	for ability in weapon.abilities:
+		if ability != null and find_ability(ability.id) == null:
+			brought.append(ability.instantiate())
+			abilities.append(brought[-1])
+	weapons.append(weapon)
+	weapon_abilities[weapon] = brought
+	emit_event(&"weapon_equipped", {"weapon": weapon})
+
+
+## The weapon carried longest gains `ability`, and takes it along when it is
+## dropped. Without a weapon there is nothing to learn it with.
+func learn(ability: AbilityDef) -> void:
+	if not can_learn(ability):
+		return
+	var learned := ability.instantiate()
+	weapon_abilities[weapons[0]].append(learned)
+	abilities.append(learned)
+
+
+func can_learn(ability: AbilityDef) -> bool:
+	return ability != null and not weapons.is_empty() and find_ability(ability.id) == null
+
+
+func unequip(weapon: WeaponDef) -> void:
+	for ability: AbilityDef in weapon_abilities.get(weapon, []):
+		abilities.erase(ability)
+		last_trigger.erase(ability.id)
+	weapon_abilities.erase(weapon)
+	weapons.erase(weapon)
 
 
 func find_ability(id: StringName) -> AbilityDef:
