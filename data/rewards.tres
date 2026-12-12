@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RewardTable" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/core/rewards/reward_table.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/choices/choice_option.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/choices/heal_option.gd" id="3"]
+
+[sub_resource type="Resource" id="heal"]
+script = ExtResource("3")
+amount = 2
+
+[resource]
+script = ExtResource("1")
+title = "Room cleared - pick a reward"
+item_count = 2
+flawless_weight_factors = {
+&"legendary": 3.0,
+&"rare": 2.0
+}
+extra_options = Array[ExtResource("2")]([SubResource("heal")])

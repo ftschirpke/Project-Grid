@@ -87,6 +87,23 @@ the other as a **run**.
 - Not yet: active items with cooldowns, consumables, a limit on the inventory. Open
   question: does activating an item cost one of the moves of a turn?
 
+### 3.3 End of room rewards (2026-12-12)
+
+- **[Decided]** After every cleared room except the last of a run, the player picks one
+  reward before going on. Losing a room gives nothing.
+- **[Decided]** Each item slot of the offer rolls **like a weapon roll** (see 16): first a
+  rarity by its weight in `data/rarities`, then an item of that rarity from the pool (every
+  item in `data/items`). Rarities without an item left are left out of the roll. One offer
+  never shows the same item twice. Weapons and items share the roll (`RarityPool`).
+- **[Decided]** A **flawless** room (no health lost) rolls on better odds.
+  **[Default]** Damage the shield blocks does not count as lost health. After a flawless
+  room the weight of Rare counts double and that of Legendary triple (with 70/25/5 the
+  chances go from 70/25/5 to about 52/37/11 percent).
+- **[Default]** Offer: 2 items plus "Heal 2" (only offered when health is not full). All of
+  it is in `data/rewards.tres`.
+- Not yet from the overview: money, levels, upgrades and class changes as rewards. Each is
+  one more `ChoiceOption` in `extra_options` once the system behind it exists.
+
 ## 4. Movement and time
 
 - **[Decided]** Lock-step time. The world advances only when the player makes a valid move.
