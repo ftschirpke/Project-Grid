@@ -1,14 +1,17 @@
 class_name RewardTable
 extends Resource
-## What the player may pick from after clearing a room. Each item slot rolls
-## like a weapon roll (RarityPool): a rarity by its weight in data/rarities,
-## then an item of that rarity. A room cleared without losing health
+## What the player may pick from after clearing a room. Each item and weapon
+## slot rolls through RarityPool: a rarity by its weight in data/rarities,
+## then an item or weapon of that rarity. A room cleared without losing health
 ## ("flawless") scales the weights by `flawless_weight_factors`.
 ## See data/rewards.tres.
 
 @export var title := "Room cleared - pick a reward"
 ## Item slots per offer. Fewer if the pool runs out.
 @export_range(0, 9) var item_count := 2
+## Weapon slots per offer: weapons the player does not carry and whose
+## patterns their moves can walk (WeaponPool.obtainable).
+@export_range(0, 9) var weapon_count := 1
 ## Rarity id -> factor on its roll weight after a flawless room.
 @export var flawless_weight_factors: Dictionary = {&"rare": 2.0, &"legendary": 3.0}
 ## Ability upgrades: `upgrade_count` of them, picked at random among those
@@ -25,8 +28,8 @@ func factors_for(state: GameState) -> Dictionary:
 
 
 ## The reward choice for the room `state` has just cleared, drawing items
-## from `pool`. Null if there is nothing to offer.
-func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity]) -> Choice:
+## from `pool` and weapons from `weapons`. Null if there is nothing to offer.
+func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity], weapons: Array[WeaponDef] = []) -> Choice:
 	var options: Array[ChoiceOption] = []
 	var taken: Array[ItemDef] = []
 	var factors := factors_for(state)
@@ -38,6 +41,15 @@ func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity]
 		var option := GainItemOption.new()
 		option.item = drawn
 		options.append(option)
+	var weapon_pool := WeaponPool.obtainable(weapons, state)
+	for i in weapon_count:
+		var weapon := WeaponPool.roll(weapon_pool, rarities, state.rng, factors)
+		if weapon == null:
+			break
+		weapon_pool.erase(weapon)
+		var equip := EquipWeaponOption.new()
+		equip.weapon = weapon
+		options.append(equip)
 	options.append_array(pick_available(upgrades, upgrade_count, state))
 	for option in extra_options:
 		if option != null and option.is_available(state):

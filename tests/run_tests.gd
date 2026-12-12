@@ -2038,16 +2038,41 @@ func test_cleared_room_offers_rewards() -> void:
 	check(choice != null, "a reward choice opens")
 	if choice == null:
 		return
-	eq(choice.options.size(), 4, "two items, an upgrade and healing")
-	check(choice.options[0] is GainItemOption and choice.options[1] is GainItemOption, "items first")
+	var kinds := choice.options.map(func(o: ChoiceOption) -> String: return o.get_script().get_global_name())
+	eq(kinds, ["GainItemOption", "GainItemOption", "EquipWeaponOption", "UpgradeAbilityOption", "HealOption"], "two items, a weapon, an upgrade and healing")
 	check(choice.options[0].item != choice.options[1].item, "two different items")
-	check(choice.options[2] is UpgradeAbilityOption, "then an upgrade")
-	check(choice.options[3] is HealOption, "healing last")
 	eq(game.can_enter_next_room(), false, "the choice comes before the next room")
-	game.choose(3)
+	game.choose(4)
 	eq(game.state.player.hp, 3, "healed by 2")
 	eq(game.state.current_choice(), null, "offered only once")
 	eq(game.can_enter_next_room(), true, "then on")
+
+
+func test_reward_weapon_fits_the_class() -> void:
+	# The Fighter only steps: no Staff (needs standing still), no Bow
+	# (needs diagonals), and not the Spear already carried.
+	var seen := {}
+	for seed in 40:
+		var game := make("PE.....c", {"rooms_per_run": 3})
+		game.state.rng.seed = seed
+		moves(game, "R")
+		for o in game.state.current_choice().options:
+			if o is EquipWeaponOption:
+				seen[o.weapon.id] = true
+	check(not seen.has(&"staff") and not seen.has(&"bow") and not seen.has(&"spear"), "only weapons a Fighter can use (got %s)" % seen.keys())
+	check(seen.has(&"sword"), "the common one comes up")
+
+
+func test_picking_a_reward_weapon_swaps_the_weapon() -> void:
+	var game := make("PE.....c", {"rooms_per_run": 3})
+	moves(game, "R")
+	var choice := game.state.current_choice()
+	var index := choice.options.find(choice.options.filter(func(o: ChoiceOption) -> bool: return o is EquipWeaponOption)[0])
+	var weapon: WeaponDef = choice.options[index].weapon
+	game.choose(index)
+	eq(game.state.weapons, [weapon] as Array[WeaponDef], "carries the new weapon")
+	game.next_room()
+	eq(game.state.weapons, [weapon] as Array[WeaponDef], "and keeps it in the next room")
 
 
 func test_healing_is_not_offered_at_full_health() -> void:
