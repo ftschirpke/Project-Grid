@@ -17,6 +17,8 @@ enum Status { PLAYING, WON, LOST }
 const NO_TILE := Vector2i(-9999, -9999)
 
 var rules: GameRules
+## The run this room belongs to. Set by Game; null for a lone room.
+var run: RunState
 var width := 0
 var height := 0
 var tiles: Array[TileDef] = []
@@ -448,6 +450,15 @@ func resolve_choice(index: int) -> bool:
 
 
 # --- End of room -------------------------------------------------------------
+
+## Takes over what the player keeps from the room before: health (no
+## healing in between), abilities with their upgrades, and moves.
+func carry_over_from(previous: GameState) -> void:
+	player.max_hp = previous.player.max_hp
+	player.hp = previous.player.hp
+	abilities = previous.abilities
+	moves = previous.moves
+
 
 func win(reason: String) -> void:
 	if status != Status.PLAYING:

@@ -1,11 +1,13 @@
 class_name Game
 extends RefCounted
-## Entry point of the rules layer: owns the configuration and the current
-## GameState, turns a direction input into world steps, and answers preview
+## Entry point of the rules layer: owns the configuration, the run and the
+## GameState of its current room, turns a direction input into world steps, and answers preview
 ## queries. Usable without a scene tree (see tests/run_tests.gd).
 
 var config: GameConfig
 var state: GameState
+## The run of rooms `state` belongs to.
+var run: RunState
 var tile_types: Array[TileDef] = []
 var enemy_types: Array[EnemyDef] = []
 var _room_text := ""
@@ -33,11 +35,46 @@ func _init(game_config: GameConfig, room_text: String = "", tiles: Array[TileDef
 	restart()
 
 
-## Rebuilds the room from scratch. `state` is a new object afterwards.
+## Starts a new run in its first room. `state` is a new object afterwards.
 func restart() -> void:
+	run = RunState.new(config.rules.rooms_per_run)
+	_enter_room(null)
+
+
+## True once the room is won and nothing is left to pick, unless that was
+## the last room of the run.
+func can_enter_next_room() -> bool:
+	return state.status == GameState.Status.WON and state.current_choice() == null and not run.is_last_room()
+
+
+## True once the last room of a run of fixed length is won.
+func is_run_complete() -> bool:
+	return state.status == GameState.Status.WON and run.is_last_room()
+
+
+## Moves on to the next room of the run, keeping what the player carries.
+## `state` is a new object afterwards. Returns false if the room is not done.
+func next_room() -> bool:
+	if not can_enter_next_room():
+		return false
+	run.room_number += 1
+	_enter_room(state)
+	return true
+
+
+## The layout of the next room. For now every room of a run uses the same
+## one; a random pick from several rooms goes here.
+func _next_room_text() -> String:
+	return _room_text
+
+
+func _enter_room(previous: GameState) -> void:
 	_queue.clear()
 	_paused_at = -1
-	state = RoomLoader.build(config, _room_text, tile_types, enemy_types)
+	state = RoomLoader.build(config, _next_room_text(), tile_types, enemy_types)
+	state.run = run
+	if previous != null:
+		state.carry_over_from(previous)
 	state.update_vision()
 	state.update_activation()
 

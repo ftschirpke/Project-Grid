@@ -57,6 +57,11 @@ enum MoveIntoEnemy {
 @export var win_on_exit := true
 @export var win_on_all_enemies_dead := true
 
+@export_group("Run")
+## Rooms to clear to complete a run; 0 plays on forever. Health, abilities
+## and moves carry over from one room to the next.
+@export_range(0, 99) var rooms_per_run := 3
+
 @export_group("Testing aids")
 ## The player takes no damage. Switched from the sandbox layer.
 @export var player_invulnerable := false

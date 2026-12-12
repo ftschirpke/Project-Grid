@@ -271,8 +271,14 @@ func _draw_end_banner(s: GameState, font: Font) -> void:
 	var won := s.status == GameState.Status.WON
 	var band := Rect2(Vector2(0, size.y * 0.5 - 60), Vector2(size.x, 120))
 	draw_rect(band, Color(0, 0, 0, 0.82))
-	var title := "ROOM CLEARED" if won else "DEFEATED"
+	var title := "DEFEATED"
+	var hint := "press R for a new run"
+	if game.is_run_complete():
+		title = "RUN COMPLETE"
+	elif won:
+		title = "ROOM CLEARED"
+		hint = "press Enter for the next room"
 	var title_color := Color(0.4, 1.0, 0.6) if won else Color(1.0, 0.4, 0.4)
 	DrawUtil.text_centered(self, font, Rect2(band.position, Vector2(band.size.x, 70)), title, 40, title_color)
 	DrawUtil.text_centered(self, font, Rect2(band.position + Vector2(0, 62), Vector2(band.size.x, 40)),
-			"%s  -  press R to restart" % s.end_reason, 18, Color.WHITE)
+			"%s  -  %s" % [s.end_reason, hint], 18, Color.WHITE)

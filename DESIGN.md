@@ -56,6 +56,20 @@ beyond coloured boxes, sound, menus beyond restart.
 - **[Decided]** The player loses when their health reaches zero.
 - **[Decided]** In a simultaneous kill the player gets the advantage (see section 5).
 
+### 3.1 Runs (2026-12-12)
+
+First step towards the systems overview of session 3 (2026-11-29): rooms are played one after
+the other as a **run**.
+
+- **[Decided]** Winning a room no longer ends the game: Enter leads into the next room. R
+  starts a new run in room 1. Losing a room ends the run.
+- **[Decided]** Health, abilities (with their upgrades) and moves carry over from room to
+  room. Everything else (enemies, pickups, turn counter, move history) belongs to the room.
+- **[Default]** No healing between rooms; healing is meant to come from end of room rewards.
+- **[Default]** A run is 3 rooms long (`rooms_per_run`, 0 = endless). Until there are more
+  rooms, every room of a run is `room_01`; a random pick from several fixed rooms is next on
+  the TODO list.
+
 ## 4. Movement and time
 
 - **[Decided]** Lock-step time. The world advances only when the player makes a valid move.
