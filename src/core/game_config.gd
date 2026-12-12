@@ -4,6 +4,8 @@ extends Resource
 
 @export var rules: GameRules
 @export var player: PlayerConfig
+## Offered after each cleared room except the last of a run. None: no rewards.
+@export var rewards: RewardTable
 @export_file("*.txt") var room_file := "res://data/rooms/room_01.txt"
 ## Every TileDef / EnemyDef resource in these folders is loaded automatically
 ## and placed in rooms through its `symbol`.

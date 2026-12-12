@@ -53,6 +53,10 @@ var status: Status = Status.PLAYING
 var end_reason := ""
 var exit_reached := false
 var step_count := 0
+## Health the player lost in this room (shield-blocked damage not counted).
+var health_lost := 0
+## The end of room rewards have been offered.
+var rewards_offered := false
 ## Completed turns, steps already taken in the current turn, and the history
 ## index of the current turn's first move.
 var turn_count := 0
@@ -265,6 +269,8 @@ func damage_unit(unit: Unit, amount: int, source: Unit = null) -> void:
 		if amount <= 0:
 			return
 	unit.hp -= amount
+	if unit.is_player:
+		health_lost += amount
 	if not unit.is_player and rules.damage_activates_enemies:
 		unit.active = true
 	emit_event(&"damaged", {"unit": unit, "amount": amount, "pos": unit.pos, "source": source})
@@ -477,6 +483,11 @@ func start_room_items() -> void:
 
 
 # --- End of room -------------------------------------------------------------
+
+## The room went by without losing health.
+func is_flawless() -> bool:
+	return health_lost == 0
+
 
 ## Takes over what the player keeps from the room before: health (no
 ## healing in between), abilities with their upgrades, and moves.

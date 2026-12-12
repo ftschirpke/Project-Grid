@@ -220,6 +220,19 @@ func _run_queue() -> void:
 			return
 		_queue.pop_front()
 	state.reserved_tile = GameState.NO_TILE
+	_offer_rewards()
+
+
+## After a won room, except the last of the run: the reward choice, once.
+func _offer_rewards() -> void:
+	if state.status != GameState.Status.WON or state.rewards_offered or run.is_last_room():
+		return
+	state.rewards_offered = true
+	if config.rewards == null:
+		return
+	var choice := config.rewards.make_choice(state, item_types, rarities)
+	if choice != null:
+		state.offer_choice(choice)
 
 
 ## Runs one world step from phase `from`. Returns false if it paused before

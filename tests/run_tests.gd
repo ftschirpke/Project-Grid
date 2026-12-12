@@ -1583,12 +1583,19 @@ func test_moves_limit_the_ability_pool() -> void:
 
 # --- runs --------------------------------------------------------------------
 
+## Walks onto the exit of a "PE..." room and takes the first reward offered.
+func clear_room(game: Game) -> void:
+	moves(game, "R")
+	while game.state.current_choice() != null:
+		game.choose(0)
+
+
 func test_run_moves_on_to_the_next_room() -> void:
 	var game := classic("PE.....c", {"rooms_per_run": 3})
 	eq(game.run.room_number, 1, "a run starts in room 1")
 	eq(game.state.run, game.run, "the room knows its run")
 	eq(game.next_room(), false, "no next room while the room is played")
-	moves(game, "R")
+	clear_room(game)
 	eq(game.can_enter_next_room(), true, "a cleared room opens the next")
 	eq(game.is_run_complete(), false, "not the last room yet")
 	var cleared := game.state
@@ -1603,6 +1610,7 @@ func test_run_carries_health_and_abilities_over() -> void:
 	game.state.player.max_hp = 5
 	game.state.player.hp = 2
 	var upgraded := game.state.abilities[0]
+	game.config.rewards = null
 	moves(game, "R")
 	game.next_room()
 	eq([game.state.player.hp, game.state.player.max_hp], [2, 5], "health is kept, not healed")
@@ -1613,6 +1621,7 @@ func test_run_carries_health_and_abilities_over() -> void:
 
 func test_run_waits_for_open_choices() -> void:
 	var game := classic("PE.....c", {"rooms_per_run": 3})
+	game.config.rewards = null
 	moves(game, "R")
 	game.state.offer_choice(Choice.new("Test", [ChoiceOption.new()] as Array[ChoiceOption]))
 	eq(game.next_room(), false, "a choice still open blocks the next room")
@@ -1622,7 +1631,7 @@ func test_run_waits_for_open_choices() -> void:
 
 func test_run_completes_after_its_last_room() -> void:
 	var game := classic("PE.....c", {"rooms_per_run": 2})
-	moves(game, "R")
+	clear_room(game)
 	game.next_room()
 	moves(game, "R")
 	eq(game.is_run_complete(), true, "the last room completes the run")
@@ -1632,7 +1641,7 @@ func test_run_completes_after_its_last_room() -> void:
 func test_endless_run_never_completes() -> void:
 	var game := classic("PE.....c", {"rooms_per_run": 0})
 	for i in 5:
-		moves(game, "R")
+		clear_room(game)
 		eq(game.next_room(), true, "room %d leads on" % (i + 1))
 	eq(game.run.room_number, 6, "room counter")
 
@@ -1640,7 +1649,7 @@ func test_endless_run_never_completes() -> void:
 func test_restart_begins_a_new_run() -> void:
 	var game := classic("PE.....c", {"rooms_per_run": 3})
 	game.state.player.hp = 1
-	moves(game, "R")
+	clear_room(game)
 	game.next_room()
 	game.restart()
 	eq([game.run.room_number, game.state.player.hp], [1, game.state.player.max_hp], "room 1 at full health")
@@ -1698,6 +1707,7 @@ func test_max_health_item_lasts_the_run() -> void:
 	var game := classic("PE.....c", {"rooms_per_run": 3})
 	var before := game.state.player.max_hp
 	game.state.gain_item(item(max_health(1)))
+	game.config.rewards = null
 	moves(game, "R")
 	game.next_room()
 	eq(game.state.player.max_hp, before + 1, "still there in the next room, and not applied twice")
@@ -1720,6 +1730,7 @@ func test_shield_refills_in_every_room() -> void:
 	game.state.gain_item(item(shield(1)))
 	game.state.damage_unit(game.state.player, 1)
 	eq(game.state.player.shield, 0, "used up")
+	game.config.rewards = null
 	moves(game, "R")
 	game.next_room()
 	eq(game.state.player.shield, 1, "back in the next room, not stacked")
@@ -1748,6 +1759,117 @@ func test_shipped_items_load() -> void:
 	eq(ids, [&"buckler", &"giants_heart", &"heart_charm"], "all items in data/items")
 	for def: ItemDef in game.item_types:
 		check(def.describe() != "", "%s has a description" % def.id)
+
+
+# --- end of room rewards -----------------------------------------------------
+
+func rarity_item(id: StringName, rarity: StringName) -> ItemDef:
+	var def := item(max_health(1), id)
+	def.rarity = rarity
+	return def
+
+
+func tiers(weights: Dictionary) -> Array[Rarity]:
+	var out: Array[Rarity] = []
+	for id: StringName in weights:
+		var rarity := Rarity.new()
+		rarity.id = id
+		rarity.roll_weight = weights[id]
+		out.append(rarity)
+	return out
+
+
+func test_draw_item_rolls_rarity_then_pool() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var common := rarity_item(&"c", &"common")
+	var rare := rarity_item(&"r", &"rare")
+	var pool: Array[ItemDef] = [common, rare]
+	var only_rare := tiers({&"common": 0.0, &"rare": 1.0})
+	eq(RewardTable.draw_item(pool, only_rare, rng), rare, "rare rolled, rare drawn")
+	eq(RewardTable.draw_item(pool, tiers({&"common": 1.0, &"rare": 0.0}), rng), common, "common rolled, common drawn")
+	eq(RewardTable.draw_item(pool, tiers({&"common": 1.0, &"legendary": 50.0}), rng), common, "a rarity with no item is left out")
+	eq(RewardTable.draw_item(pool, tiers({&"common": 1.0, &"rare": 1.0}), rng, [rare] as Array[ItemDef]), common, "taken items are skipped")
+	eq(RewardTable.draw_item(pool, only_rare, rng, pool), null, "nothing left")
+
+
+func test_rarity_pool_factors() -> void:
+	var common := rarity_item(&"c", &"common")
+	var rare := rarity_item(&"r", &"rare")
+	var rarities := tiers({&"common": 3.0, &"rare": 1.0})
+	eq(RarityPool.chances([common, rare], rarities), {common: 0.75, rare: 0.25}, "by roll weight")
+	eq(RarityPool.chances([common, rare], rarities, {&"rare": 3.0}), {common: 0.5, rare: 0.5}, "rare weighs three times as much")
+
+
+func test_cleared_room_offers_rewards() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 3})
+	game.state.player.hp = 1
+	moves(game, "R")
+	var choice := game.state.current_choice()
+	check(choice != null, "a reward choice opens")
+	if choice == null:
+		return
+	eq(choice.options.size(), 3, "two items and healing")
+	check(choice.options[0] is GainItemOption and choice.options[1] is GainItemOption, "items first")
+	check(choice.options[0].item != choice.options[1].item, "two different items")
+	check(choice.options[2] is HealOption, "healing last")
+	eq(game.can_enter_next_room(), false, "the choice comes before the next room")
+	game.choose(2)
+	eq(game.state.player.hp, 3, "healed by 2")
+	eq(game.state.current_choice(), null, "offered only once")
+	eq(game.can_enter_next_room(), true, "then on")
+
+
+func test_healing_is_not_offered_at_full_health() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 3})
+	moves(game, "R")
+	var choice := game.state.current_choice()
+	check(choice != null and choice.options.all(func(o: ChoiceOption) -> bool: return o is GainItemOption), "items only")
+
+
+func test_last_room_offers_no_reward() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 1})
+	moves(game, "R")
+	eq([game.is_run_complete(), game.state.current_choice()], [true, null], "the run is over, nothing to pick")
+
+
+func test_lost_room_offers_no_reward() -> void:
+	var game := classic("P..", {"rooms_per_run": 3})
+	game.state.lose("test")
+	game.try_move(R)
+	eq(game.state.current_choice(), null, "no reward")
+
+
+func test_flawless_means_no_health_lost() -> void:
+	var game := classic("P..")
+	eq(game.state.is_flawless(), true, "a fresh room")
+	game.state.gain_item(item(shield(1)))
+	game.state.damage_unit(game.state.player, 1)
+	eq(game.state.is_flawless(), true, "a blocked hit keeps it")
+	game.state.damage_unit(game.state.player, 1)
+	eq(game.state.is_flawless(), false, "lost health ends it")
+
+
+func test_flawless_rolls_on_better_odds() -> void:
+	var game := classic("P..")
+	var table := RewardTable.new()
+	table.flawless_weight_factors = {&"rare": 2.0}
+	eq(table.factors_for(game.state), {&"rare": 2.0}, "flawless")
+	game.state.damage_unit(game.state.player, 1)
+	eq(table.factors_for(game.state), {}, "not flawless")
+
+
+func test_shipped_rewards() -> void:
+	var rewards: RewardTable = _base.rewards
+	check(rewards != null, "the game has a reward table")
+	if rewards == null:
+		return
+	var game := Game.new(_base)
+	for item_def: ItemDef in game.item_types:
+		check(game.rarity_by_id(item_def.rarity) != null, "%s has a known rarity" % item_def.id)
+	for id: StringName in rewards.flawless_weight_factors:
+		check(game.rarity_by_id(id) != null, "flawless factor for a known rarity: %s" % id)
+	check(rewards.extra_options.any(func(o: ChoiceOption) -> bool: return o is HealOption), "healing on offer")
 
 
 # --- shipped content ---------------------------------------------------------
