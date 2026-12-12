@@ -1802,19 +1802,20 @@ func test_rarity_pool_factors() -> void:
 
 
 func test_cleared_room_offers_rewards() -> void:
-	var game := classic("PE.....c", {"rooms_per_run": 3})
+	var game := make("PE.....c", {"rooms_per_run": 3})
 	game.state.player.hp = 1
 	moves(game, "R")
 	var choice := game.state.current_choice()
 	check(choice != null, "a reward choice opens")
 	if choice == null:
 		return
-	eq(choice.options.size(), 3, "two items and healing")
+	eq(choice.options.size(), 4, "two items, an upgrade and healing")
 	check(choice.options[0] is GainItemOption and choice.options[1] is GainItemOption, "items first")
 	check(choice.options[0].item != choice.options[1].item, "two different items")
-	check(choice.options[2] is HealOption, "healing last")
+	check(choice.options[2] is UpgradeAbilityOption, "then an upgrade")
+	check(choice.options[3] is HealOption, "healing last")
 	eq(game.can_enter_next_room(), false, "the choice comes before the next room")
-	game.choose(2)
+	game.choose(3)
 	eq(game.state.player.hp, 3, "healed by 2")
 	eq(game.state.current_choice(), null, "offered only once")
 	eq(game.can_enter_next_room(), true, "then on")
@@ -1824,7 +1825,7 @@ func test_healing_is_not_offered_at_full_health() -> void:
 	var game := classic("PE.....c", {"rooms_per_run": 3})
 	moves(game, "R")
 	var choice := game.state.current_choice()
-	check(choice != null and choice.options.all(func(o: ChoiceOption) -> bool: return o is GainItemOption), "items only")
+	check(choice != null and not choice.options.any(func(o: ChoiceOption) -> bool: return o is HealOption), "no healing")
 
 
 func test_last_room_offers_no_reward() -> void:
@@ -1857,6 +1858,34 @@ func test_flawless_rolls_on_better_odds() -> void:
 	eq(table.factors_for(game.state), {&"rare": 2.0}, "flawless")
 	game.state.damage_unit(game.state.player, 1)
 	eq(table.factors_for(game.state), {}, "not flawless")
+
+
+func test_reward_upgrade_fits_owned_abilities() -> void:
+	var game := make("PE.....c", {"rooms_per_run": 3})
+	moves(game, "R")
+	var choice := game.state.current_choice()
+	var upgrade: UpgradeAbilityOption = null
+	if choice != null:
+		for o in choice.options:
+			if o is UpgradeAbilityOption:
+				upgrade = o
+	check(upgrade != null, "one upgrade on offer")
+	if upgrade == null:
+		return
+	check(upgrade.ability_id in [&"spear_throw", &"spear_thrust"], "for a spear attack, not Lance or Zigzag")
+	var damage: Variant = game.state.find_ability(upgrade.ability_id).effects[0].amount
+	game.choose(choice.options.find(upgrade))
+	eq(game.state.find_ability(upgrade.ability_id).effects[0].amount, damage + 1, "one more damage")
+
+
+func test_pick_available_draws_without_repeats() -> void:
+	var game := classic("P..")
+	var a := ChoiceOption.new()
+	var b := ChoiceOption.new()
+	var heal := HealOption.new() # unavailable at full health
+	var picked := RewardTable.pick_available([a, b, heal] as Array[ChoiceOption], 5, game.state)
+	eq(picked.size(), 2, "only the available ones")
+	check(picked.has(a) and picked.has(b), "each once")
 
 
 func test_shipped_rewards() -> void:
