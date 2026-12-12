@@ -9,4 +9,5 @@
 script = ExtResource("1")
 id = &"staff"
 display_name = "Staff"
+rarity = &"rare"
 abilities = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4")])

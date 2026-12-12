@@ -274,9 +274,20 @@ func _run() -> void:
 	weapon_editor.refresh()
 	check(weapon_editor._warning.visible and weapon_editor._warning.text.contains("Arcane Bolt"), "a weapon the player cannot walk is flagged")
 	design.set_class_move(made_class, dash, true)
+	weapon_editor.refresh()
+	check(weapon_editor._chances.text.contains("Common") and weapon_editor._chances.text.contains("Sword"), "the weapons tab lists the roll chances: %s" % weapon_editor._chances.text)
+	design.rarity_by_id(&"common").roll_weight = 0.0
+	design.rarity_by_id(&"rare").roll_weight = 0.0
+	weapon_editor.refresh()
+	check(weapon_editor._chances.text == "Legendary 100%: Runeblade", "they follow the weights: %s" % weapon_editor._chances.text)
+	await _click_button(weapon_editor, "Roll and carry")
+	var rolled: WeaponDef = weapon_editor._selected
+	check(rolled.id == &"runeblade" and design.has_weapon(rolled), "clicking Roll and carry carries the rolled weapon")
+	check(weapon_editor._rolled.text == "Rolled: Runeblade (Legendary)", "and says what was rolled")
+	design.set_weapon(rolled, false)
 	await _click_button(weapon_editor, "New")
 	var made_weapon: WeaponDef = weapon_editor._selected
-	check(design.weapons.size() == 5 and not design.has_weapon(made_weapon), "clicking New adds a weapon the player does not carry")
+	check(design.weapons.size() == 7 and not design.has_weapon(made_weapon), "clicking New adds a weapon the player does not carry")
 	await _click_button(weapon_editor, "Player has it")
 	check(design.has_weapon(made_weapon) and design.player.weapons.size() == 2, "clicking Player has it carries it too")
 	await _click_button(weapon_editor, "Lance")

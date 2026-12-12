@@ -1172,7 +1172,8 @@ func test_design_from_before_move_types_is_upgraded() -> void:
 	eq(loaded.player.classes.map(func(c: ClassDef) -> StringName: return c.id), [&"fighter"], "a player who only steps is a fighter")
 	check(loaded.class_by_id(&"mage").moves.all(func(m: MoveDef) -> bool: return loaded.moves.has(m)), "class moves are entries of the list")
 	eq(loaded.player.moves.size(), 0, "the player owns no moves directly any more")
-	eq(loaded.weapons.map(func(w: WeaponDef) -> StringName: return w.id), [&"bow", &"spear", &"staff", &"sword", &"weapon_1"], "it gets the default weapons and one of its own")
+	eq(loaded.weapons.map(func(w: WeaponDef) -> StringName: return w.id), [&"bow", &"halberd", &"runeblade", &"spear", &"staff", &"sword", &"weapon_1"], "it gets the default weapons and one of its own")
+	eq([loaded.rarities.size(), loaded.player.weapons[0].rarity], [3, &"common"], "and the rarities, its own weapon being common")
 	eq(loaded.player.weapons.map(func(w: WeaponDef) -> String: return w.display_name), [Design.UPGRADED_WEAPON_NAME], "its loose abilities became a weapon the player carries")
 	eq(loaded.player.weapons[0].abilities, loaded.abilities.slice(0, 1), "holding exactly those abilities")
 	eq(loaded.player.starting_abilities.size(), 0, "the player has no abilities without a weapon any more")
@@ -1325,7 +1326,7 @@ func test_design_classes() -> void:
 
 func test_design_weapons() -> void:
 	var design := Design.from_defaults(_base)
-	eq(design.weapons.map(func(w: WeaponDef) -> StringName: return w.id), [&"bow", &"spear", &"staff", &"sword"], "the shipped weapons")
+	eq(design.weapons.map(func(w: WeaponDef) -> StringName: return w.id), [&"bow", &"halberd", &"runeblade", &"spear", &"staff", &"sword"], "the shipped weapons")
 	var spear := design.weapon_by_id(&"spear")
 	var sword := design.weapon_by_id(&"sword")
 	var bow := design.weapon_by_id(&"bow")
@@ -1403,6 +1404,127 @@ func test_moves_limit_the_weapon_pool() -> void:
 	offer.apply(game.state)
 	eq(game.state.weapons, [staff] as Array[WeaponDef], "taking the offer equips it")
 	eq(offer.get_description(game.state), "Arcane Bolt, Nova", "described by its abilities")
+
+
+func shipped_weapons() -> Array[WeaponDef]:
+	var out: Array[WeaponDef] = []
+	out.assign(ContentLoader.load_dir(_base.weapons_dir, WeaponDef))
+	return out
+
+
+func shipped_rarities() -> Array[Rarity]:
+	var out: Array[Rarity] = []
+	for res in ContentLoader.load_dir(_base.rarities_dir, Rarity):
+		out.append(res.duplicate())
+	return out
+
+
+func rarity(id: StringName, roll_weight: float) -> Rarity:
+	var out := Rarity.new()
+	out.id = id
+	out.roll_weight = roll_weight
+	return out
+
+
+func weapon_ids(weapons: Array) -> Array:
+	var out := weapons.map(func(w: WeaponDef) -> String: return w.id)
+	out.sort()
+	return out
+
+
+func test_shipped_rarities() -> void:
+	var rarities := shipped_rarities()
+	eq(rarities.map(func(r: Rarity) -> StringName: return r.id), [&"common", &"rare", &"legendary"], "three rarities, most common first")
+	check(rarities[0].roll_weight > rarities[1].roll_weight and rarities[1].roll_weight > rarities[2].roll_weight, "rarer rolls less often")
+	var known := rarities.map(func(r: Rarity) -> StringName: return r.id)
+	check(shipped_weapons().all(func(w: WeaponDef) -> bool: return known.has(w.rarity)), "every shipped weapon has one of them")
+	eq(WeaponDef.new().rarity, &"common", "a weapon is common unless it says otherwise")
+
+
+func test_weapon_roll_picks_rarity_then_weapon() -> void:
+	var game := make(OPEN_ROOM, NO_KILL_WIN)
+	var weapons := shipped_weapons()
+	var by_id := func(id: StringName) -> WeaponDef: return Design._by_id(weapons, id)
+	eq(weapon_ids(WeaponPool.obtainable(weapons, game.state)), ["halberd", "runeblade", "sword"],
+			"a fighter with the spear can get the weapons they can walk and do not carry")
+	var only := func(id: StringName) -> Array[Rarity]:
+		return [rarity(&"common", float(id == &"common")), rarity(&"rare", float(id == &"rare")), rarity(&"legendary", float(id == &"legendary"))] as Array[Rarity]
+	eq(WeaponPool.roll_for(game.state, weapons, only.call(&"common")).id, &"sword", "common rolled: the common weapon")
+	eq(WeaponPool.roll_for(game.state, weapons, only.call(&"rare")).id, &"halberd", "rare rolled: the rare one, not the staff a fighter cannot walk")
+	eq(WeaponPool.roll_for(game.state, weapons, only.call(&"legendary")).id, &"runeblade", "legendary rolled: the legendary one")
+
+	game.state.equip(by_id.call(&"halberd"))
+	eq(WeaponPool.roll_for(game.state, weapons, [rarity(&"common", 1.0), rarity(&"rare", 1000000.0)] as Array[Rarity]).rarity, &"common",
+			"a rarity with nothing left to get is not rolled, however heavy")
+	eq(WeaponPool.roll_for(game.state, weapons, [rarity(&"rare", 1.0)] as Array[Rarity]), null, "nothing to get: no weapon")
+	eq(WeaponPool.roll_for(game.state, weapons, [] as Array[Rarity]), null, "no rarities: no weapon")
+	eq(WeaponPool.roll([] as Array[WeaponDef], shipped_rarities(), game.state.rng), null, "no weapons: no weapon")
+
+	var stray := WeaponDef.new()
+	stray.rarity = &"mythic"
+	eq(WeaponPool.roll([stray] as Array[WeaponDef], shipped_rarities(), game.state.rng), null, "a weapon of an unknown rarity is never rolled")
+
+	game.state.moves = (load("res://data/classes/mage.tres") as ClassDef).moves.duplicate()
+	eq(WeaponPool.roll_for(game.state, weapons, only.call(&"rare")).id, &"staff", "a mage carrying the halberd rolls the staff as rare")
+
+
+func test_weapon_roll_chances() -> void:
+	var sword := WeaponDef.new()
+	var axe := WeaponDef.new()
+	var staff := WeaponDef.new()
+	staff.rarity = &"rare"
+	var weapons: Array[WeaponDef] = [sword, axe, staff]
+	var rarities: Array[Rarity] = [rarity(&"common", 3.0), rarity(&"rare", 1.0), rarity(&"legendary", 4.0)]
+	var chances := WeaponPool.chances(weapons, rarities)
+	eq([chances[sword], chances[axe], chances[staff]], [0.375, 0.375, 0.25],
+			"rarity by weight among rarities with a weapon, then evenly within it")
+	eq(WeaponPool.chances([] as Array[WeaponDef], rarities), {}, "nothing to roll, no chances")
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261212
+	var rolled_rare := 0
+	const ROLLS := 4000
+	for i in ROLLS:
+		if WeaponPool.roll(weapons, rarities, rng) == staff:
+			rolled_rare += 1
+	check(absf(float(rolled_rare) / ROLLS - 0.25) < 0.03, "rolls follow the chances (rare in %d of %d)" % [rolled_rare, ROLLS])
+
+
+func test_design_rarities() -> void:
+	var design := Design.from_defaults(_base)
+	eq(design.rarities.map(func(r: Rarity) -> StringName: return r.id), [&"common", &"rare", &"legendary"], "the shipped rarities")
+	check(design.rarities[0] != ContentLoader.load_dir(_base.rarities_dir, Rarity)[0], "as the design's own copies")
+	eq(weapon_ids(design.rollable_weapons()), ["halberd", "runeblade", "sword"], "what the design's player can roll")
+	var chances := design.weapon_roll_chances()
+	eq(roundi(chances[design.weapon_by_id(&"sword")] * 100.0), 70, "the sword at the common weight")
+	design.rarity_by_id(&"common").roll_weight = 0.0
+	design.rarity_by_id(&"legendary").roll_weight = 0.0
+	var rng := RandomNumberGenerator.new()
+	eq(design.roll_weapon(rng).id, &"halberd", "the design rolls with its own weights")
+	design.weapon_by_id(&"halberd").rarity = &"common"
+	eq(design.roll_weapon(rng), null, "and its own rarities per weapon")
+
+
+func test_design_from_before_rarities_is_upgraded() -> void:
+	var path := "user://_test_design_v5.tres"
+	var old := Design.from_defaults(_base)
+	old.version = 5
+	old.rarities.clear()
+	old.remove_weapon(old.weapon_by_id(&"halberd"))
+	old.remove_weapon(old.weapon_by_id(&"runeblade"))
+	old.weapon_by_id(&"staff").rarity = &"common"
+	old.weapon_by_id(&"sword").display_name = "My Sword"
+	eq(old.save(path), OK, "saved as it was before rarities")
+	var loaded := Design.load_saved(path, _base)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(loaded != null, "it loads")
+	if loaded == null:
+		return
+	eq([loaded.version, loaded.rarities.size()], [Design.VERSION, 3], "current, with the default rarities")
+	eq(weapon_ids(loaded.weapons), ["bow", "halberd", "runeblade", "spear", "staff", "sword"], "the new default weapons are added")
+	eq([loaded.weapon_by_id(&"staff").rarity, loaded.weapon_by_id(&"sword").display_name], [&"rare", "My Sword"], "known weapons get their rarity and keep their edits")
+	check(loaded.weapon_by_id(&"halberd").abilities.all(func(a: AbilityDef) -> bool: return loaded.abilities.has(a)), "new weapons use the design's own abilities")
+	eq(weapon_ids(loaded.rollable_weapons()), ["halberd", "runeblade", "sword"], "and it rolls")
 
 
 func test_shipped_weapons_play() -> void:

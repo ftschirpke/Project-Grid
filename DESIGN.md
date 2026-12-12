@@ -393,7 +393,8 @@ document left a detail open. All of it is data or a switch unless stated otherwi
 |---|---|
 | Rule switches, order of step phases | `data/rules.tres` |
 | Player health, vision radius, classes, weapons | `data/player.tres` |
-| Weapons (which abilities each has) | `data/weapons/*.tres` |
+| Weapons (which abilities each has, rarity) | `data/weapons/*.tres` |
+| Rarities (roll weight) | `data/rarities/*.tres` |
 | Classes (which moves each has) | `data/classes/*.tres` |
 | Abilities (pattern, rotatable, area, effects) | `data/abilities/*.tres` |
 | Enemy types and their behaviour parameters | `data/enemies/*.tres` |
@@ -482,6 +483,11 @@ the room with the edits; switching only a testing aid does not restart.
   to the weapon carried longest **[Default]**; it leaves with that weapon.
 - **[Default]** A weapon is only offered if the player's moves can walk all its patterns
   (same switch as in 15), so the Staff needs a Mage and the Bow a Ranger.
+- **[Decided]** Weapons have a rarity. A roll picks the rarity first, by weight, then a
+  weapon of that rarity (`WeaponPool`). **[Default]** `data/rarities`: Common 70, Rare 25,
+  Legendary 5; rarities with no weapon the player can get are left out of the roll.
+  Halberd (rare) and Runeblade (legendary) are placeholders. Who rolls and when is part of
+  the end-of-room rewards, not built here.
 
 ## 17. Decision log
 

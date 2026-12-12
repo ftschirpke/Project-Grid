@@ -3,6 +3,7 @@ extends Resource
 
 @export var id: StringName
 @export var display_name := ""
+@export var rarity: StringName = &"common"
 ## Order matters: abilities triggered by the same move resolve in this order.
 @export var abilities: Array[AbilityDef] = []
 

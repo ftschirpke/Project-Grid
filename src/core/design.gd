@@ -8,9 +8,9 @@ extends Resource
 const MIN_SIZE := 3
 const MAX_SIZE := 40
 ## Format of a saved design. 2 added move types, 3 classes, 4 weapons, 5 made
-## weapons the only source of abilities; older files are upgraded when they
-## are loaded (see upgrade()).
-const VERSION := 5
+## weapons the only source of abilities, 6 added rarities; older files are
+## upgraded when they are loaded (see upgrade()).
+const VERSION := 6
 const UPGRADED_CLASS_NAME := "Custom"
 const UPGRADED_WEAPON_NAME := "Custom"
 
@@ -27,6 +27,7 @@ const UPGRADED_WEAPON_NAME := "Custom"
 ## Every weapon that exists in this design; their abilities are entries of
 ## `abilities`.
 @export var weapons: Array[WeaponDef] = []
+@export var rarities: Array[Rarity] = []
 ## `player.classes` holds entries of `classes`, `player.weapons` entries of
 ## `weapons`.
 @export var player: PlayerConfig
@@ -57,7 +58,9 @@ static func from_defaults(base: GameConfig) -> Design:
 		design.classes.append(deep_copy(res, memo))
 	for res in ContentLoader.load_dir(base.weapons_dir, WeaponDef):
 		design.weapons.append(deep_copy(res, memo))
-	design.player = deep_copy(base.player, memo) as PlayerConfig
+	for res in ContentLoader.load_dir(base.rarities_dir, Rarity):
+		design.rarities.append(deep_copy(res, memo))
+	design.player =deep_copy(base.player, memo) as PlayerConfig
 	_list_missing(design.classes, design.player.classes)
 	_list_missing(design.weapons, design.player.weapons)
 	for listed_class in design.classes:
@@ -130,6 +133,9 @@ static func load_saved(path: String, base: GameConfig = null) -> Design:
 ## Before version 4 there were no weapons: the default ones are added.
 ## Before version 5 the player could have abilities without a weapon: they
 ## become a weapon the player carries.
+## Before version 6 there were no rarities: the default ones are added, with
+## the default weapons that are new, and weapons known by id get their
+## default rarity.
 func upgrade(base: GameConfig = null) -> void:
 	if version >= VERSION:
 		return
@@ -169,6 +175,13 @@ func upgrade(base: GameConfig = null) -> void:
 			player.weapons.append(loose)
 			player.max_weapons = maxi(player.max_weapons, player.weapons.size())
 		player.starting_abilities.clear()
+	if version < 6 and base != null:
+		for res in ContentLoader.load_dir(base.rarities_dir, Rarity):
+			if rarity_by_id(res.id) == null:
+				rarities.append(deep_copy(res))
+		_adopt_defaults(base.weapons_dir, WeaponDef, weapons, &"abilities", abilities)
+		for res in ContentLoader.load_dir(base.weapons_dir, WeaponDef):
+			weapon_by_id(res.id).rarity = res.rarity
 	version = VERSION
 
 
@@ -222,7 +235,7 @@ func is_usable() -> bool:
 		return false
 	if moves.has(null) or classes.has(null) or player.classes.has(null):
 		return false
-	if weapons.has(null) or player.weapons.has(null):
+	if weapons.has(null) or player.weapons.has(null) or rarities.has(null):
 		return false
 	return (classes.all(func(listed: ClassDef) -> bool: return not listed.moves.has(null))
 			and weapons.all(func(listed: WeaponDef) -> bool: return not listed.abilities.has(null)))
@@ -485,6 +498,27 @@ func weapon_by_id(id: StringName) -> WeaponDef:
 
 func free_weapon_id(prefix := "weapon") -> StringName:
 	return _free_id(weapons, prefix)
+
+
+func rarity_by_id(id: StringName) -> Rarity:
+	return _by_id(rarities, id)
+
+
+func rollable_weapons() -> Array[WeaponDef]:
+	var offered := player_move_offsets()
+	var out: Array[WeaponDef] = []
+	for listed in weapons:
+		if not has_weapon(listed) and listed.is_walkable_with(offered):
+			out.append(listed)
+	return out
+
+
+func weapon_roll_chances() -> Dictionary:
+	return WeaponPool.chances(rollable_weapons(), rarities)
+
+
+func roll_weapon(rng: RandomNumberGenerator) -> WeaponDef:
+	return WeaponPool.roll(rollable_weapons(), rarities, rng)
 
 
 static func _by_id(list: Array, id: StringName) -> Resource:
