@@ -653,12 +653,17 @@ func is_flawless() -> bool:
 
 
 ## Takes over what the player keeps from the room before: health (no
-## healing in between), abilities with their upgrades, and moves.
+## healing in between) and the loadout: classes, moves, weapons and their
+## abilities with the upgrades (the same objects, not copies).
 func carry_over_from(previous: GameState) -> void:
 	player.max_hp = previous.player.max_hp
 	player.hp = previous.player.hp
-	abilities = previous.abilities
+	classes = previous.classes
 	moves = previous.moves
+	max_weapons = previous.max_weapons
+	weapons = previous.weapons
+	abilities = previous.abilities
+	weapon_abilities = previous.weapon_abilities
 
 
 func win(reason: String) -> void:
