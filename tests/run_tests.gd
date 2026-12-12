@@ -1619,6 +1619,26 @@ func test_run_carries_health_and_abilities_over() -> void:
 	check(not game.state.moves.is_empty(), "moves are kept")
 
 
+func test_run_carries_weapons_and_classes_over() -> void:
+	var game := make("PE.....c", {"rooms_per_run": 3})
+	game.config.rewards = null
+	var sword: WeaponDef = load("res://data/weapons/sword.tres")
+	var ranger: ClassDef = load("res://data/classes/ranger.tres")
+	game.state.equip(sword)
+	game.state.classes.append(ranger)
+	game.state.moves.append_array(ranger.moves)
+	game.state.abilities[0].effects[0].amount += 1
+	var upgraded := game.state.abilities[0]
+	moves(game, "R")
+	game.next_room()
+	eq(game.state.weapons, [sword] as Array[WeaponDef], "the weapon picked up, not the starting one")
+	check(game.state.classes.has(ranger) and game.state.moves.has(ranger.moves[0]), "the class and its moves")
+	eq(game.state.abilities[0], upgraded, "the upgraded ability")
+	check(game.state.weapon_abilities[sword].all(func(a: AbilityDef) -> bool: return game.state.abilities.has(a)), "the abilities still belong to the weapon")
+	game.state.unequip(sword)
+	eq(game.state.abilities.size(), 0, "so dropping it takes them along")
+
+
 func test_run_waits_for_open_choices() -> void:
 	var game := classic("PE.....c", {"rooms_per_run": 3})
 	game.config.rewards = null
@@ -1905,6 +1925,8 @@ func test_hourglass_restarts_the_room_as_entered() -> void:
 	check(game.state != old, "a new room state")
 	eq([game.state.player.pos, game.state.player.hp, game.state.history.size()], [Vector2i(0, 0), start_hp, 0], "back to the start")
 	eq(game.state.abilities[0].effects[0].amount, damage, "the upgrade is undone")
+	var weapon: WeaponDef = game.state.weapons[0]
+	check(game.state.weapon_abilities[weapon].all(func(a: AbilityDef) -> bool: return game.state.abilities.has(a)), "the abilities still belong to the weapon")
 	eq(game.run.items.has(potion), true, "the potion is back")
 	eq(game.run.items.has(glass), false, "the hourglass is gone")
 	game.state.player.hp = 1
