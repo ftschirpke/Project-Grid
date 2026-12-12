@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="RewardTable" load_steps=10 format=3]
+[gd_resource type="Resource" script_class="RewardTable" load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://src/core/rewards/reward_table.gd" id="1"]
 [ext_resource type="Script" path="res://src/core/choices/choice_option.gd" id="2"]
@@ -9,7 +9,7 @@
 script = ExtResource("3")
 amount = 2
 
-[sub_resource type="Resource" id="throw"]
+[sub_resource type="Resource" id="spear_throw"]
 script = ExtResource("4")
 label = "Spear Throw: +1 damage"
 description = "Spear Throw deals 1 more damage."
@@ -18,11 +18,29 @@ effect_kind = &"damage"
 property = &"amount"
 delta = 1
 
-[sub_resource type="Resource" id="thrust"]
+[sub_resource type="Resource" id="spear_thrust"]
 script = ExtResource("4")
 label = "Spear Thrust: +1 damage"
 description = "Spear Thrust deals 1 more damage."
 ability_id = &"spear_thrust"
+effect_kind = &"damage"
+property = &"amount"
+delta = 1
+
+[sub_resource type="Resource" id="l_strike"]
+script = ExtResource("4")
+label = "L-Strike: +1 damage"
+description = "L-Strike deals 1 more damage."
+ability_id = &"l_strike"
+effect_kind = &"damage"
+property = &"amount"
+delta = 1
+
+[sub_resource type="Resource" id="loop"]
+script = ExtResource("4")
+label = "Loop: +1 damage"
+description = "Loop deals 1 more damage."
+ability_id = &"loop"
 effect_kind = &"damage"
 property = &"amount"
 delta = 1
@@ -36,6 +54,15 @@ effect_kind = &"damage"
 property = &"amount"
 delta = 1
 
+[sub_resource type="Resource" id="recoil"]
+script = ExtResource("4")
+label = "Recoil: +1 damage"
+description = "Recoil deals 1 more damage."
+ability_id = &"recoil"
+effect_kind = &"damage"
+property = &"amount"
+delta = 1
+
 [sub_resource type="Resource" id="zigzag"]
 script = ExtResource("4")
 label = "Zigzag: +1 damage"
@@ -45,14 +72,51 @@ effect_kind = &"damage"
 property = &"amount"
 delta = 1
 
+[sub_resource type="Resource" id="arcane_bolt"]
+script = ExtResource("4")
+label = "Arcane Bolt: +1 damage"
+description = "Arcane Bolt deals 1 more damage."
+ability_id = &"arcane_bolt"
+effect_kind = &"damage"
+property = &"amount"
+delta = 1
+
+[sub_resource type="Resource" id="nova"]
+script = ExtResource("4")
+label = "Nova: +1 damage"
+description = "Nova deals 1 more damage."
+ability_id = &"nova"
+effect_kind = &"damage"
+property = &"amount"
+delta = 1
+
+[sub_resource type="Resource" id="piercing_shot"]
+script = ExtResource("4")
+label = "Piercing Shot: +1 damage"
+description = "Piercing Shot deals 1 more damage."
+ability_id = &"piercing_shot"
+effect_kind = &"damage"
+property = &"amount"
+delta = 1
+
+[sub_resource type="Resource" id="volley"]
+script = ExtResource("4")
+label = "Volley: +1 damage"
+description = "Volley deals 1 more damage."
+ability_id = &"volley"
+effect_kind = &"damage"
+property = &"amount"
+delta = 1
+
 [resource]
 script = ExtResource("1")
 title = "Room cleared - pick a reward"
 item_count = 2
+weapon_count = 1
 flawless_weight_factors = {
 &"legendary": 3.0,
 &"rare": 2.0
 }
-upgrades = Array[ExtResource("2")]([SubResource("throw"), SubResource("thrust"), SubResource("lance"), SubResource("zigzag")])
+upgrades = Array[ExtResource("2")]([SubResource("spear_throw"), SubResource("spear_thrust"), SubResource("l_strike"), SubResource("loop"), SubResource("lance"), SubResource("recoil"), SubResource("zigzag"), SubResource("arcane_bolt"), SubResource("nova"), SubResource("piercing_shot"), SubResource("volley")])
 upgrade_count = 1
 extra_options = Array[ExtResource("2")]([SubResource("heal")])

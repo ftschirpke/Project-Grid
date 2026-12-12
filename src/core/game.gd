@@ -12,9 +12,11 @@ var tile_types: Array[TileDef] = []
 var enemy_types: Array[EnemyDef] = []
 ## Every item in the content folder: the pool rewards are drawn from.
 var item_types: Array[ItemDef] = []
-## The rarity tiers (data/rarities), most common first. The sandbox
-## replaces them with its edited copies.
+## The rarity tiers (data/rarities), most common first.
 var rarities: Array[Rarity] = []
+## Every weapon (data/weapons): the pool weapon rewards are rolled from.
+## The sandbox replaces this and `rarities` with its edited copies.
+var weapon_types: Array[WeaponDef] = []
 var _room_text := ""
 ## Stop before the enemy phase of each turn until resume_enemy_phase() is
 ## called. Presentation only: the outcome is identical either way.
@@ -41,6 +43,7 @@ func _init(game_config: GameConfig, room_text: String = "", tiles: Array[TileDef
 		enemy_types = enemies
 	item_types.assign(ContentLoader.load_dir(config.items_dir, ItemDef))
 	rarities.assign(ContentLoader.load_dir(config.rarities_dir, Rarity))
+	weapon_types.assign(ContentLoader.load_dir(config.weapons_dir, WeaponDef))
 	_room_text = room_text if room_text != "" else FileAccess.get_file_as_string(config.room_file)
 	restart()
 
@@ -294,7 +297,7 @@ func _offer_rewards() -> void:
 	state.rewards_offered = true
 	if config.rewards == null:
 		return
-	var choice := config.rewards.make_choice(state, item_types, rarities)
+	var choice := config.rewards.make_choice(state, item_types, rarities, weapon_types)
 	if choice != null:
 		state.offer_choice(choice)
 

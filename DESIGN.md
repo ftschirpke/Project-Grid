@@ -135,9 +135,14 @@ Decided by Jakob on 2026-12-12 (session interview):
   **[Default]** Damage the shield blocks does not count as lost health. After a flawless
   room the weight of Rare counts double and that of Legendary triple (with 70/25/5 the
   chances go from 70/25/5 to about 52/37/11 percent).
-- **[Default]** Offer: 2 items, 1 ability upgrade (+1 damage, picked at random among the
-  abilities the player has) and "Heal 2" (only offered when health is not full). All of it
-  is in `data/rewards.tres`.
+- **[Default]** Offer: 2 items, 1 weapon, 1 ability upgrade (+1 damage, picked at random
+  among the abilities the player has) and "Heal 2" (only offered when health is not full).
+  All of it is in `data/rewards.tres`.
+- **[Decided]** The weapon slot is the weapon roll of section 16: only weapons the player
+  does not carry and whose patterns their moves can walk. Picking one drops the weapon
+  carried longest, as for any weapon.
+- **[Decided]** The run carries the whole loadout into the next room: classes, moves,
+  weapons and their abilities with the upgrades.
 - Not yet from the overview: money, levels and class changes as rewards. Each is
   one more `ChoiceOption` in `extra_options` once the system behind it exists.
 
@@ -571,8 +576,8 @@ the room with the edits; switching only a testing aid does not restart.
 - **[Decided]** Weapons have a rarity. A roll picks the rarity first, by weight, then a
   weapon of that rarity (`WeaponPool`). **[Default]** `data/rarities`: Common 70, Rare 25,
   Legendary 5; rarities with no weapon the player can get are left out of the roll.
-  Halberd (rare) and Runeblade (legendary) are placeholders. Who rolls and when is part of
-  the end-of-room rewards, not built here.
+  Halberd (rare) and Runeblade (legendary) are placeholders. The end of room rewards offer
+  one rolled weapon (see 3.3).
 
 ## 17. Decision log
 
