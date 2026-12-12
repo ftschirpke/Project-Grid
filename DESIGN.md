@@ -99,9 +99,10 @@ the other as a **run**.
   **[Default]** Damage the shield blocks does not count as lost health. After a flawless
   room the weight of Rare counts double and that of Legendary triple (with 70/25/5 the
   chances go from 70/25/5 to about 52/37/11 percent).
-- **[Default]** Offer: 2 items plus "Heal 2" (only offered when health is not full). All of
-  it is in `data/rewards.tres`.
-- Not yet from the overview: money, levels, upgrades and class changes as rewards. Each is
+- **[Default]** Offer: 2 items, 1 ability upgrade (+1 damage, picked at random among the
+  abilities the player has) and "Heal 2" (only offered when health is not full). All of it
+  is in `data/rewards.tres`.
+- Not yet from the overview: money, levels and class changes as rewards. Each is
   one more `ChoiceOption` in `extra_options` once the system behind it exists.
 
 ## 4. Movement and time

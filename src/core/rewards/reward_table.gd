@@ -11,7 +11,11 @@ extends Resource
 @export_range(0, 9) var item_count := 2
 ## Rarity id -> factor on its roll weight after a flawless room.
 @export var flawless_weight_factors: Dictionary = {&"rare": 2.0, &"legendary": 3.0}
-## Offered after the items whenever available (healing, for example).
+## Ability upgrades: `upgrade_count` of them, picked at random among those
+## that fit abilities the player has, follow the items.
+@export var upgrades: Array[ChoiceOption] = []
+@export_range(0, 9) var upgrade_count := 1
+## Offered last whenever available (healing, for example).
 @export var extra_options: Array[ChoiceOption] = []
 
 
@@ -34,6 +38,7 @@ func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity]
 		var option := GainItemOption.new()
 		option.item = drawn
 		options.append(option)
+	options.append_array(pick_available(upgrades, upgrade_count, state))
 	for option in extra_options:
 		if option != null and option.is_available(state):
 			options.append(option)
@@ -47,3 +52,15 @@ func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity]
 static func draw_item(pool: Array[ItemDef], rarities: Array[Rarity], rng: RandomNumberGenerator, taken: Array[ItemDef] = [], factors: Dictionary = {}) -> ItemDef:
 	var left := pool.filter(func(def: ItemDef) -> bool: return def != null and not taken.has(def))
 	return RarityPool.roll(left, rarities, rng, factors) as ItemDef
+
+
+## Up to `count` options from `list` that are available, in random order.
+static func pick_available(list: Array[ChoiceOption], count: int, state: GameState) -> Array[ChoiceOption]:
+	var available: Array[ChoiceOption] = []
+	for option in list:
+		if option != null and option.is_available(state):
+			available.append(option)
+	var picked: Array[ChoiceOption] = []
+	while picked.size() < count and not available.is_empty():
+		picked.append(available.pop_at(state.rng.randi_range(0, available.size() - 1)))
+	return picked
