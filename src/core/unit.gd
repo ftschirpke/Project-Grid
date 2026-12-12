@@ -8,6 +8,8 @@ var pos := Vector2i.ZERO
 var prev_pos := Vector2i.ZERO ## position at the start of the current step
 var hp := 1
 var max_hp := 1
+## Blocks this many points of damage before health is lost.
+var shield := 0
 var stun := 0 ## number of actions this unit will skip
 var active := false ## enemies idle until activated
 ## Free per-unit storage for behaviours (cooldowns, timers).

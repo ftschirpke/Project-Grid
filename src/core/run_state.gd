@@ -9,6 +9,8 @@ extends RefCounted
 var room_number := 1
 ## Rooms to clear to complete the run; 0 means the run never ends.
 var rooms_per_run := 0
+## The player's inventory, in the order the items were gained.
+var items: Array[ItemDef] = []
 
 
 func _init(length := 0) -> void:

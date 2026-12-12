@@ -9,6 +9,7 @@ extends RefCounted
 ## died {unit, pos} · attack {unit, tiles} · activated {unit}
 ## projectile_spawned {projectile} · projectile_hit {projectile, unit}
 ## choice_opened {choice} · choice_resolved {option} · weapon_equipped {weapon}
+## item_gained {item} · shield_blocked {unit, amount, pos}
 ## won {reason} · lost {reason} · step_finished {}
 signal event(type: StringName, data: Dictionary)
 
@@ -17,8 +18,8 @@ enum Status { PLAYING, WON, LOST }
 const NO_TILE := Vector2i(-9999, -9999)
 
 var rules: GameRules
-## The run this room belongs to. Set by Game; null for a lone room.
-var run: RunState
+## The run this room belongs to. Game replaces it with the run's own.
+var run := RunState.new()
 var width := 0
 var height := 0
 var tiles: Array[TileDef] = []
@@ -256,6 +257,13 @@ func damage_unit(unit: Unit, amount: int, source: Unit = null) -> void:
 		return
 	if unit.is_player and rules.player_invulnerable:
 		return
+	if unit.shield > 0:
+		var blocked := mini(unit.shield, amount)
+		unit.shield -= blocked
+		amount -= blocked
+		emit_event(&"shield_blocked", {"unit": unit, "amount": blocked, "pos": unit.pos})
+		if amount <= 0:
+			return
 	unit.hp -= amount
 	if not unit.is_player and rules.damage_activates_enemies:
 		unit.active = true
@@ -447,6 +455,25 @@ func resolve_choice(index: int) -> bool:
 	option.apply(self)
 	emit_event(&"choice_resolved", {"option": option})
 	return true
+
+
+# --- Items -------------------------------------------------------------------
+
+## Puts `item` into the inventory and applies its gain effects.
+func gain_item(item: ItemDef) -> void:
+	run.items.append(item)
+	for effect in item.effects:
+		if effect != null:
+			effect.on_gain(self)
+	emit_event(&"item_gained", {"item": item})
+
+
+## Runs the room start effects of every item in the inventory.
+func start_room_items() -> void:
+	for item in run.items:
+		for effect in item.effects:
+			if effect != null:
+				effect.on_room_start(self)
 
 
 # --- End of room -------------------------------------------------------------

@@ -6,6 +6,7 @@ extends Control
 const HISTORY_SHOWN := 8
 ## Four lines, as for the four steps: the column is laid out for that height.
 const MAX_PREVIEW_LINES := 4
+const SHIELD_COLOR := Color(0.55, 0.75, 0.95)
 
 var game: Game
 ## Results of Game.preview_offset() for every move the player could make.
@@ -41,7 +42,25 @@ func _draw() -> void:
 		if i < s.player.hp:
 			draw_rect(pip, s.player_color)
 		draw_rect(pip, Color.BLACK, false, 1.5)
-	y += 26
+	# Shield points follow the health pips, as outlined diamonds.
+	for i in s.player.shield:
+		var center := Vector2(74 + (s.player.max_hp + i) * 24 + 9, y - 6)
+		var diamond := PackedVector2Array([center + Vector2(0, -10), center + Vector2(9, 0), center + Vector2(0, 10), center + Vector2(-9, 0)])
+		draw_colored_polygon(diamond, SHIELD_COLOR)
+		draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color.BLACK, 1.5)
+	y += 24
+	var items := game.run.items
+	if items.is_empty():
+		DrawUtil.text(self, font, Vector2(0, y), "Items: none", 13, DrawUtil.MUTED)
+	else:
+		DrawUtil.text(self, font, Vector2(0, y), "Items:", 13)
+		var x := 46.0
+		for item in items:
+			draw_rect(Rect2(x, y - 11, 12, 12), item.color)
+			draw_rect(Rect2(x, y - 11, 12, 12), game.rarity_color(item.rarity), false, 2.0)
+			DrawUtil.text(self, font, Vector2(x + 16, y), item.display_name, 13)
+			x += 28 + font.get_string_size(item.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	y += 24
 	var per_turn := maxi(1, s.rules.player_moves_per_turn)
 	var phase := "enemy turn" if game.is_enemy_phase_pending() else "move %d/%d" % [s.turn_step + 1, per_turn]
 	DrawUtil.text(self, font, Vector2(0, y), "Turn %d, %s      Enemies left: %d" % [s.turn_count + 1, phase, s.enemies.size()], 14)
