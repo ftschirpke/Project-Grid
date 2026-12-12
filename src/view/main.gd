@@ -414,6 +414,11 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 				_add_log("You take %d damage" % data.amount)
 			elif state.is_visible(data.pos):
 				_add_log("%s takes %d damage" % [unit.display_name(), data.amount])
+		&"shield_blocked":
+			if data.unit.is_player:
+				_add_log("Your shield blocks %d damage" % data.amount)
+		&"item_gained":
+			_add_log("Gained %s" % data.item.display_name)
 		&"died":
 			_add_log("%s destroyed" % data.unit.display_name())
 		&"activated":

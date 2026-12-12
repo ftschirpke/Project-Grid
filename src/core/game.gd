@@ -10,6 +10,11 @@ var state: GameState
 var run: RunState
 var tile_types: Array[TileDef] = []
 var enemy_types: Array[EnemyDef] = []
+## Every item in the content folder: the pool rewards are drawn from.
+var item_types: Array[ItemDef] = []
+## The rarity tiers (data/rarities), most common first. The sandbox
+## replaces them with its edited copies.
+var rarities: Array[Rarity] = []
 var _room_text := ""
 ## Stop before the enemy phase of each turn until resume_enemy_phase() is
 ## called. Presentation only: the outcome is identical either way.
@@ -31,6 +36,8 @@ func _init(game_config: GameConfig, room_text: String = "", tiles: Array[TileDef
 	else:
 		tile_types = tiles
 		enemy_types = enemies
+	item_types.assign(ContentLoader.load_dir(config.items_dir, ItemDef))
+	rarities.assign(ContentLoader.load_dir(config.rarities_dir, Rarity))
 	_room_text = room_text if room_text != "" else FileAccess.get_file_as_string(config.room_file)
 	restart()
 
@@ -75,6 +82,7 @@ func _enter_room(previous: GameState) -> void:
 	state.run = run
 	if previous != null:
 		state.carry_over_from(previous)
+	state.start_room_items()
 	state.update_vision()
 	state.update_activation()
 
@@ -256,3 +264,16 @@ func _finish_step(ctx: StepContext) -> void:
 	else:
 		state.turn_step += 1
 	state.emit_event(&"step_finished")
+
+
+func rarity_by_id(id: StringName) -> Rarity:
+	for rarity in rarities:
+		if rarity != null and rarity.id == id:
+			return rarity
+	return null
+
+
+## The colour of the rarity `id`, grey if there is no such rarity.
+func rarity_color(id: StringName) -> Color:
+	var rarity := rarity_by_id(id)
+	return rarity.color if rarity != null else Color(0.5, 0.5, 0.5)

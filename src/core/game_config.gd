@@ -16,6 +16,8 @@ extends Resource
 @export_dir var classes_dir := "res://data/classes"
 @export_dir var tiles_dir := "res://data/tiles"
 @export_dir var enemies_dir := "res://data/enemies"
+## Every ItemDef in this folder can be offered as a reward.
+@export_dir var items_dir := "res://data/items"
 ## Tile placed under the player start, under enemies and for unknown symbols.
 @export var default_tile_symbol := "."
 @export var player_symbol := "P"

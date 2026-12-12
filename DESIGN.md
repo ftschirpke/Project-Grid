@@ -70,6 +70,23 @@ the other as a **run**.
   rooms, every room of a run is `room_01`; a random pick from several fixed rooms is next on
   the TODO list.
 
+### 3.2 Items and inventory (2026-12-12)
+
+- **[Decided]** Items are data like abilities: one `.tres` per item in `data/items` with a
+  name, a rarity and a list of effects (`ItemEffect`). A new effect kind is one new script.
+- **[Decided]** The player keeps items for the whole run (inventory in `RunState`). A new run
+  starts without items.
+- **[Decided]** Items use the same rarities as weapons (`data/rarities`, see 16), so
+  rewards of every kind roll on the same tiers.
+- Passive effects for now:
+  - **Max health**: more maximum health; the new points arrive filled.
+  - **Shield**: shield points at the start of every room, each blocks one point of damage
+    before health. **[Default]** Shield does not carry over to the next room.
+- Placeholder items: Heart Charm (common, +1 max health), Buckler (rare, 1 shield per
+  room), Giant's Heart (legendary, +3 max health).
+- Not yet: active items with cooldowns, consumables, a limit on the inventory. Open
+  question: does activating an item cost one of the moves of a turn?
+
 ## 4. Movement and time
 
 - **[Decided]** Lock-step time. The world advances only when the player makes a valid move.
