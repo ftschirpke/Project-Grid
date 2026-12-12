@@ -30,6 +30,11 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var y := 22.0
 
+	var run := game.run
+	var room := "Room %d" % run.room_number
+	if run.rooms_per_run > 0:
+		room += " of %d" % run.rooms_per_run
+	DrawUtil.text(self, font, Vector2(size.x - font.get_string_size(room, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, y), room, 14, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, y), "Health", 18)
 	for i in s.player.max_hp:
 		var pip := Rect2(74 + i * 24, y - 15, 18, 18)
@@ -107,7 +112,7 @@ func _draw() -> void:
 
 	DrawUtil.text(self, font, Vector2(0, size.y - 54), "Ctrl+D: sandbox (%s)" % sandbox_note, 12, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, size.y - 38), move_hint, 12, DrawUtil.MUTED)
-	DrawUtil.text(self, font, Vector2(0, size.y - 22), "Click a tile: move there    1-3: choose    R: restart", 12, DrawUtil.MUTED)
+	DrawUtil.text(self, font, Vector2(0, size.y - 22), "Click a tile: move there    1-3: choose    R: new run", 12, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, size.y - 6), "P: show enemy phase (%s)" % ("on" if show_enemy_phase else "off"), 12, DrawUtil.MUTED)
 
 

@@ -221,6 +221,14 @@ func _restart() -> void:
 	_bind_state()
 
 
+func _next_room() -> void:
+	if _busy or not game.next_room():
+		return
+	_add_log("Entered room %d" % game.run.room_number)
+	_shown_choice = null
+	_bind_state()
+
+
 ## The GameState object is replaced on restart, so (re)connect to it here.
 func _bind_state() -> void:
 	game.state.event.connect(_on_event)
@@ -241,6 +249,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var position_code := key.physical_keycode if key.physical_keycode != KEY_NONE else key.keycode
 	if key.keycode == KEY_R:
 		_restart()
+	elif key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
+		_next_room()
 	elif key.keycode == KEY_P:
 		_toggle_enemy_phase()
 	elif key.keycode >= KEY_1 and key.keycode <= KEY_9:

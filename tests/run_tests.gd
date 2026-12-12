@@ -1581,6 +1581,77 @@ func test_moves_limit_the_ability_pool() -> void:
 	eq(offer.is_available(game.state), true, "unless the rule is switched off")
 
 
+# --- runs --------------------------------------------------------------------
+
+func test_run_moves_on_to_the_next_room() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 3})
+	eq(game.run.room_number, 1, "a run starts in room 1")
+	eq(game.state.run, game.run, "the room knows its run")
+	eq(game.next_room(), false, "no next room while the room is played")
+	moves(game, "R")
+	eq(game.can_enter_next_room(), true, "a cleared room opens the next")
+	eq(game.is_run_complete(), false, "not the last room yet")
+	var cleared := game.state
+	eq(game.next_room(), true, "next room")
+	check(game.state != cleared, "with a new state")
+	eq([game.run.room_number, game.state.status, game.state.player.pos], [2, GameState.Status.PLAYING, Vector2i(0, 0)], "room 2 from its start")
+	eq(game.state.run, game.run, "the same run")
+
+
+func test_run_carries_health_and_abilities_over() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 0})
+	game.state.player.max_hp = 5
+	game.state.player.hp = 2
+	var upgraded := game.state.abilities[0]
+	moves(game, "R")
+	game.next_room()
+	eq([game.state.player.hp, game.state.player.max_hp], [2, 5], "health is kept, not healed")
+	eq(game.state.abilities[0], upgraded, "the same ability instances")
+	eq(game.state.abilities.size(), 2, "all abilities")
+	check(not game.state.moves.is_empty(), "moves are kept")
+
+
+func test_run_waits_for_open_choices() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 3})
+	moves(game, "R")
+	game.state.offer_choice(Choice.new("Test", [ChoiceOption.new()] as Array[ChoiceOption]))
+	eq(game.next_room(), false, "a choice still open blocks the next room")
+	game.choose(0)
+	eq(game.next_room(), true, "free once it is picked")
+
+
+func test_run_completes_after_its_last_room() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 2})
+	moves(game, "R")
+	game.next_room()
+	moves(game, "R")
+	eq(game.is_run_complete(), true, "the last room completes the run")
+	eq(game.next_room(), false, "there is no room after it")
+
+
+func test_endless_run_never_completes() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 0})
+	for i in 5:
+		moves(game, "R")
+		eq(game.next_room(), true, "room %d leads on" % (i + 1))
+	eq(game.run.room_number, 6, "room counter")
+
+
+func test_restart_begins_a_new_run() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 3})
+	game.state.player.hp = 1
+	moves(game, "R")
+	game.next_room()
+	game.restart()
+	eq([game.run.room_number, game.state.player.hp], [1, game.state.player.max_hp], "room 1 at full health")
+
+
+func test_lost_room_does_not_lead_on() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 3})
+	game.state.lose("test")
+	eq(game.can_enter_next_room(), false, "a lost room ends the run")
+
+
 # --- shipped content ---------------------------------------------------------
 
 func test_shipped_room_loads() -> void:
