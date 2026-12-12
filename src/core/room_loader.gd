@@ -23,12 +23,8 @@ static func build(config: GameConfig, text: String, tile_types: Array[TileDef], 
 	var floor_tile: TileDef = state.tile_types.get(config.default_tile_symbol)
 	assert(floor_tile != null, "No tile type uses the default tile symbol")
 
-	var rows: Array[String] = []
-	for raw in text.split("\n"):
-		var row := raw.strip_edges(false, true)
-		if row == "" or row.begins_with(";"):
-			continue
-		rows.append(row)
+	var rows := parse_rows(text)
+	for row in rows:
 		state.width = maxi(state.width, row.length())
 	state.height = rows.size()
 
@@ -65,6 +61,15 @@ static func build(config: GameConfig, text: String, tile_types: Array[TileDef], 
 		if ability != null:
 			state.abilities.append(ability.instantiate())
 	return state
+
+
+static func parse_rows(text: String) -> PackedStringArray:
+	var rows: PackedStringArray = []
+	for raw in text.split("\n"):
+		var row := raw.strip_edges(false, true)
+		if row != "" and not row.begins_with(";"):
+			rows.append(row)
+	return rows
 
 
 static func _make_enemy(def: EnemyDef, pos: Vector2i) -> Unit:

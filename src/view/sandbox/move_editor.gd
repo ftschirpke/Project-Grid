@@ -26,10 +26,10 @@ func _init() -> void:
 	side.add_child(_list)
 	var buttons := HBoxContainer.new()
 	side.add_child(buttons)
-	buttons.add_child(_button("New", _new_move))
-	buttons.add_child(_button("Duplicate", _duplicate_move))
-	buttons.add_child(_button("Delete", _delete_move))
-	side.add_child(_note("[x] marks the moves the player has."))
+	buttons.add_child(Ui.button("New", _new_move))
+	buttons.add_child(Ui.button("Duplicate", _duplicate_move))
+	buttons.add_child(Ui.button("Delete", _delete_move))
+	side.add_child(Ui.note("[x] marks the moves the player has."))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -97,14 +97,12 @@ func _delete_move() -> void:
 # --- Detail ------------------------------------------------------------------
 
 func _rebuild_detail() -> void:
-	for child in _detail.get_children():
-		_detail.remove_child(child)
-		child.queue_free()
+	Ui.clear(_detail)
 	_grid = null
-	_warning = _note("")
+	_warning = Ui.note("")
 	_warning.modulate = Color(1.0, 0.6, 0.4)
 	if _selected == null:
-		_detail.add_child(_note("No move selected. Create one with New."))
+		_detail.add_child(Ui.note("No move selected. Create one with New."))
 		_detail.add_child(_warning)
 		_update_warning()
 		return
@@ -130,7 +128,7 @@ func _rebuild_detail() -> void:
 	_detail.add_child(_warning)
 
 	_detail.add_child(HSeparator.new())
-	_detail.add_child(_heading("Tiles the move reaches"))
+	_detail.add_child(Ui.heading("Tiles the move reaches"))
 	_grid = OffsetGrid.new(3, 40.0)
 	_grid.offsets = move.offsets
 	_grid.player_color = design.player.color
@@ -138,7 +136,7 @@ func _rebuild_detail() -> void:
 		_update_warning()
 		changed.emit())
 	_detail.add_child(_grid)
-	_detail.add_child(_note("Click tiles to add or remove them. The square is the player; clicking it makes standing still part of the move. Every move takes one of the turn's moves.\n\nIn the game: arrows or WASD step, Space stands still, Q E Z C step diagonally, and any move can be made by clicking its tile on the board."))
+	_detail.add_child(Ui.note("Click tiles to add or remove them. The square is the player; clicking it makes standing still part of the move. Every move takes one of the turn's moves.\n\nIn the game: arrows or WASD step, Space stands still, Q E Z C step diagonally, and any move can be made by clicking its tile on the board."))
 	_update_warning()
 
 
@@ -152,40 +150,7 @@ func _update_warning() -> void:
 	_warning.visible = _warning.text != ""
 
 
-# --- Small builders ----------------------------------------------------------
-
-func _button(text: String, pressed: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(pressed)
-	return button
-
-
-## Checkbox that reports a change after running `toggled`.
 func _check(text: String, on: bool, toggled: Callable) -> CheckBox:
-	var box := CheckBox.new()
-	box.text = text
-	box.button_pressed = on
-	box.focus_mode = Control.FOCUS_NONE
-	box.toggled.connect(func(value: bool) -> void:
+	return Ui.check(text, on, func(value: bool) -> void:
 		toggled.call(value)
 		changed.emit())
-	return box
-
-
-func _heading(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 18)
-	return label
-
-
-func _note(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 12)
-	label.modulate = Color(1, 1, 1, 0.6)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size.x = 240
-	return label

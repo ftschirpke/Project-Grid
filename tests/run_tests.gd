@@ -945,6 +945,26 @@ func test_move_names() -> void:
 	eq(Grid.offset_name(Vector2i(-1, 2)), "1 left, 2 up", "knight jump")
 
 
+func test_pattern_walkable_with_moves() -> void:
+	var steps := MoveDef.step().offsets
+	var diagonals: Array[Vector2i] = [Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, -1), Vector2i(-1, 1)]
+	var up_only: Array[Vector2i] = [Vector2i(0, 1)]
+	var right_only: Array[Vector2i] = [Vector2i(1, 0)]
+	var ability := AbilityDef.new()
+	ability.sequence = pat([U, U])
+	eq(ability.is_walkable_with(steps), true, "steps walk a straight pattern")
+	eq(ability.is_walkable_with(diagonals), false, "diagonals do not")
+	eq(ability.is_walkable_with(right_only), true, "a rotation is enough")
+	ability.rotatable = false
+	eq(ability.is_walkable_with(right_only), false, "unless the ability cannot rotate")
+	ability.sequence = [Vector2i(0, 1), Vector2i(1, 1)] as Array[Vector2i]
+	var up_and_left_diagonal: Array[Vector2i] = [Vector2i(0, 1), Vector2i(-1, 1)]
+	eq(ability.is_walkable_with(up_and_left_diagonal), false, "the mirror image does not count")
+	ability.mirrorable = true
+	eq(ability.is_walkable_with(up_and_left_diagonal), true, "unless the ability can mirror")
+	eq(ability.is_walkable_with(up_only), false, "every move of the pattern is needed")
+
+
 # --- sandbox -----------------------------------------------------------------
 
 func test_invulnerable_player_takes_no_damage() -> void:

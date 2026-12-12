@@ -36,10 +36,8 @@ func _init() -> void:
 	background.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
 
-	var margin := MarginContainer.new()
+	var margin := Ui.margin(16)
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 16)
 	add_child(margin)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10)
@@ -89,9 +87,7 @@ func _init() -> void:
 		if tab == 1:
 			_abilities.refresh())
 	for i in editors.size():
-		var pad := MarginContainer.new()
-		for side in ["left", "right", "top", "bottom"]:
-			pad.add_theme_constant_override("margin_" + side, 12)
+		var pad := Ui.margin(12)
 		pad.add_child(editors[i])
 		tabs.add_child(pad)
 		tabs.set_tab_title(i, titles[i])

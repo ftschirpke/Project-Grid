@@ -41,12 +41,10 @@ static func from_defaults(base: GameConfig) -> Design:
 	# One memo for everything, so references between the parts (a starting
 	# ability, an ability offered by a pickup tile) point at the design's copy.
 	var memo := {}
-	for res in ContentLoader.load_dir(base.abilities_dir):
-		if res is AbilityDef:
-			design.abilities.append(deep_copy(res, memo) as AbilityDef)
-	for res in ContentLoader.load_dir(base.moves_dir):
-		if res is MoveDef:
-			design.moves.append(deep_copy(res, memo) as MoveDef)
+	for res in ContentLoader.load_dir(base.abilities_dir, AbilityDef):
+		design.abilities.append(deep_copy(res, memo))
+	for res in ContentLoader.load_dir(base.moves_dir, MoveDef):
+		design.moves.append(deep_copy(res, memo))
 	design.player = deep_copy(base.player, memo) as PlayerConfig
 	for ability in design.player.starting_abilities:
 		if ability != null and not design.abilities.has(ability):
@@ -55,12 +53,10 @@ static func from_defaults(base: GameConfig) -> Design:
 		if move != null and not design.moves.has(move):
 			design.moves.append(move)
 	design.version = VERSION
-	for res in ContentLoader.load_dir(base.tiles_dir):
-		if res is TileDef:
-			design.tiles.append(deep_copy(res, memo) as TileDef)
-	for res in ContentLoader.load_dir(base.enemies_dir):
-		if res is EnemyDef:
-			design.enemies.append(deep_copy(res, memo) as EnemyDef)
+	for res in ContentLoader.load_dir(base.tiles_dir, TileDef):
+		design.tiles.append(deep_copy(res, memo))
+	for res in ContentLoader.load_dir(base.enemies_dir, EnemyDef):
+		design.enemies.append(deep_copy(res, memo))
 	design.floor_symbol = base.default_tile_symbol
 	design.player_symbol = base.player_symbol
 	design.set_room_text(FileAccess.get_file_as_string(base.room_file))
@@ -117,9 +113,8 @@ func upgrade(base: GameConfig = null) -> void:
 		return
 	if version < 2:
 		if moves.is_empty() and base != null:
-			for res in ContentLoader.load_dir(base.moves_dir):
-				if res is MoveDef:
-					moves.append(deep_copy(res) as MoveDef)
+			for res in ContentLoader.load_dir(base.moves_dir, MoveDef):
+				moves.append(deep_copy(res))
 		var step := move_by_id(&"step")
 		if step == null:
 			step = MoveDef.step()
@@ -228,13 +223,9 @@ func room_text() -> String:
 
 ## Reads a room file: comment and empty lines are dropped, short rows padded.
 func set_room_text(text: String) -> void:
-	var out: PackedStringArray = []
+	var out := RoomLoader.parse_rows(text)
 	var widest := 0
-	for raw in text.split("\n"):
-		var row := raw.strip_edges(false, true)
-		if row == "" or row.begins_with(";"):
-			continue
-		out.append(row)
+	for row in out:
 		widest = maxi(widest, row.length())
 	for y in out.size():
 		out[y] = out[y].rpad(widest, floor_symbol)
@@ -332,12 +323,16 @@ func free_move_id(prefix := "move") -> StringName:
 	return _free_id(moves, prefix)
 
 
-## True if the player's moves offer this offset (as written in the data, y up).
-func player_can_move_by(offset: Vector2i) -> bool:
+## Every offset the player's moves offer (as written in the data, y up).
+func player_move_offsets() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
 	for move in player.moves:
-		if move.offsets.has(offset):
-			return true
-	return false
+		out.append_array(move.offsets)
+	return out
+
+
+func player_can_move_by(offset: Vector2i) -> bool:
+	return player_move_offsets().has(offset)
 
 
 func _free_id(list: Array, prefix: String) -> StringName:

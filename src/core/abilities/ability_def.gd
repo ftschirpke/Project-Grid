@@ -72,6 +72,18 @@ func sequence_offsets() -> Array[Vector2i]:
 	return out
 
 
+## True if moves by `move_offsets` (y up) can walk the pattern in at least
+## one orientation the ability allows.
+func is_walkable_with(move_offsets: Array[Vector2i]) -> bool:
+	for mirrored: bool in ([false, true] if mirrorable else [false]):
+		for rotation in rotation_count():
+			var oriented := func(offset: Vector2i) -> bool:
+				return move_offsets.has(Grid.design_to_grid(Grid.orient(offset, rotation, mirrored)))
+			if sequence.all(oriented):
+				return true
+	return false
+
+
 ## The pattern in words: "Up, Up-Right, Stay".
 func sequence_text() -> String:
 	var names: PackedStringArray = []

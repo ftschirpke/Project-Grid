@@ -18,9 +18,7 @@ func _init() -> void:
 
 func bind(new_design: Design) -> void:
 	design = new_design
-	for child in _columns.get_children():
-		_columns.remove_child(child)
-		child.queue_free()
+	Ui.clear(_columns)
 
 	var player := _column("Player")
 	_add_section(player, design.player, "Player", design.player.color)

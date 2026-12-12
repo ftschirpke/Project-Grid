@@ -94,10 +94,8 @@ func _build_ui() -> void:
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 
-	var margin := MarginContainer.new()
+	var margin := Ui.margin(20)
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 20)
 	add_child(margin)
 
 	var row := HBoxContainer.new()
@@ -129,9 +127,7 @@ func _build_ui() -> void:
 	_choice_layer.add_child(center)
 	var panel := PanelContainer.new()
 	center.add_child(panel)
-	var panel_margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		panel_margin.add_theme_constant_override("margin_" + side, 18)
+	var panel_margin := Ui.margin(18)
 	panel.add_child(panel_margin)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 12)

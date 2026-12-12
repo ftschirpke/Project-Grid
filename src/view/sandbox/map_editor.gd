@@ -21,7 +21,7 @@ func _init() -> void:
 	side.add_theme_constant_override("separation", 8)
 	add_child(side)
 
-	side.add_child(_heading("Room size"))
+	side.add_child(Ui.heading("Room size"))
 	var size_row := HBoxContainer.new()
 	_width = _size_box()
 	_height = _size_box()
@@ -31,9 +31,9 @@ func _init() -> void:
 	size_row.add_child(by)
 	size_row.add_child(_height)
 	side.add_child(size_row)
-	side.add_child(_note("Grows and shrinks at the right and bottom edge."))
+	side.add_child(Ui.note("Grows and shrinks at the right and bottom edge.", 0))
 
-	side.add_child(_heading("Brush"))
+	side.add_child(Ui.heading("Brush"))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -41,7 +41,7 @@ func _init() -> void:
 	_palette = VBoxContainer.new()
 	_palette.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_palette)
-	side.add_child(_note("Left mouse button paints the brush.\nRight mouse button paints floor.\nPaint a tile over an enemy to remove it."))
+	side.add_child(Ui.note("Left mouse button paints the brush.\nRight mouse button paints floor.\nPaint a tile over an enemy to remove it.", 0))
 
 	_canvas = MapCanvas.new()
 	_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -60,9 +60,7 @@ func bind(new_design: Design) -> void:
 
 
 func _build_palette() -> void:
-	for child in _palette.get_children():
-		_palette.remove_child(child)
-		child.queue_free()
+	Ui.clear(_palette)
 	var first: Button = null
 	for tile in design.tiles:
 		var button := _brush_button(tile.symbol, tile.display_name, tile.color)
@@ -115,19 +113,3 @@ func _on_size_changed(_value: float) -> void:
 	design.resize(int(_width.value), int(_height.value))
 	_canvas.queue_redraw()
 	changed.emit()
-
-
-func _heading(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 18)
-	return label
-
-
-func _note(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 12)
-	label.modulate = Color(1, 1, 1, 0.6)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return label
