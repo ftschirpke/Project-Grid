@@ -43,7 +43,7 @@ func _init() -> void:
 	buttons.add_child(Ui.button("New", _new_ability))
 	buttons.add_child(Ui.button("Duplicate", _duplicate_ability))
 	buttons.add_child(Ui.button("Delete", _delete_ability))
-	side.add_child(Ui.note("[w] marks abilities of a weapon the player carries, [x] abilities the player has without a weapon. When one move triggers several, the weapons' resolve first."))
+	side.add_child(Ui.note("[x] marks the abilities of the weapons the player carries. The player has no abilities without a weapon. A new ability joins the carried weapons."))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -72,7 +72,7 @@ func _select(ability: AbilityDef) -> void:
 func _refresh_list() -> void:
 	_list.clear()
 	for ability in design.abilities:
-		var mark := "[x]" if design.is_starting(ability) else "[w]" if design.player_has_ability(ability) else "[  ]"
+		var mark := "[x]" if design.player_has_ability(ability) else "[  ]"
 		var index := _list.add_item("%s  %s" % [mark, ability.display_name])
 		_list.set_item_custom_fg_color(index, ability.color.lerp(Color.WHITE, 0.55))
 	var selected := design.abilities.find(_selected)
@@ -87,7 +87,7 @@ func _new_ability() -> void:
 	ability.color = NEW_COLORS[design.abilities.size() % NEW_COLORS.size()]
 	ability.area = [Vector2i(0, 1)] as Array[Vector2i]
 	ability.effects = [DamageEffect.new()] as Array[AbilityEffect]
-	design.add_ability(ability)
+	design.add_ability(ability, design.player.weapons)
 	_select(ability)
 	changed.emit()
 
@@ -98,7 +98,7 @@ func _duplicate_ability() -> void:
 	var copy := Design.deep_copy(_selected) as AbilityDef
 	copy.id = design.free_ability_id(String(_selected.id))
 	copy.display_name = "%s Copy" % _selected.display_name
-	design.add_ability(copy, design.is_starting(_selected))
+	design.add_ability(copy, design.weapons_with(_selected))
 	_select(copy)
 	changed.emit()
 
@@ -157,9 +157,18 @@ func _build_identity(ability: AbilityDef) -> void:
 			_grid.queue_redraw()
 		changed.emit())
 	row.add_child(color)
-	row.add_child(_check("Player has it without a weapon",design.is_starting(ability), func(on: bool) -> void:
-		design.set_starting(ability, on)
-		_refresh_list()))
+
+	var owners := HFlowContainer.new()
+	owners.add_theme_constant_override("h_separation", 12)
+	_detail.add_child(owners)
+	var owners_label := Label.new()
+	owners_label.text = "Weapons with it:" if not design.weapons.is_empty() else "No weapons exist yet: create one in the Weapons tab."
+	owners.add_child(owners_label)
+	for weapon in design.weapons:
+		var title := "%s (carried)" % weapon.display_name if design.has_weapon(weapon) else weapon.display_name
+		owners.add_child(_check(title, weapon.abilities.has(ability), func(on: bool) -> void:
+			design.set_weapon_ability(weapon, ability, on)
+			_refresh_list()))
 
 	var switches := HBoxContainer.new()
 	switches.add_theme_constant_override("separation", 12)

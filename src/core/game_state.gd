@@ -28,7 +28,8 @@ var vision_radius := 6.0
 var enemies: Array[Unit] = []
 var projectiles: Array[Projectile] = []
 
-## Runtime copies of the player's abilities; upgrades modify these.
+## Runtime copies of the abilities of the carried weapons; upgrades modify
+## these.
 var abilities: Array[AbilityDef] = []
 var classes: Array[ClassDef] = []
 var weapons: Array[WeaponDef] = []
@@ -335,6 +336,20 @@ func equip(weapon: WeaponDef) -> void:
 	weapons.append(weapon)
 	weapon_abilities[weapon] = brought
 	emit_event(&"weapon_equipped", {"weapon": weapon})
+
+
+## The weapon carried longest gains `ability`, and takes it along when it is
+## dropped. Without a weapon there is nothing to learn it with.
+func learn(ability: AbilityDef) -> void:
+	if not can_learn(ability):
+		return
+	var learned := ability.instantiate()
+	weapon_abilities[weapons[0]].append(learned)
+	abilities.append(learned)
+
+
+func can_learn(ability: AbilityDef) -> bool:
+	return ability != null and not weapons.is_empty() and find_ability(ability.id) == null
 
 
 func unequip(weapon: WeaponDef) -> void:

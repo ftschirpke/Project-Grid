@@ -1046,19 +1046,24 @@ func test_design_ability_list() -> void:
 	for a in design.abilities:
 		if a.id == &"lance":
 			lance = a
-	design.set_starting(design.abilities[-1], true)
-	design.set_starting(lance, true)
-	eq(design.player.starting_abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"lance", design.abilities[-1].id], "starting abilities keep list order")
-	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
-	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust", &"lance", design.abilities[-1].id], "played after the weapon's abilities")
+	eq(design.player_has_ability(lance), false, "an ability in no carried weapon is not the player's")
+	var spear := design.weapon_by_id(&"spear")
+	var sword := design.weapon_by_id(&"sword")
 	var fresh := AbilityDef.new()
 	fresh.id = design.free_ability_id()
 	eq(fresh.id, &"custom_1", "first free id")
 	design.add_ability(fresh)
 	eq(design.free_ability_id(), &"custom_2", "next free id")
-	check(design.is_starting(fresh), "a new ability is a starting ability")
-	design.remove_ability(fresh)
-	check(not design.abilities.has(fresh) and not design.is_starting(fresh), "removed everywhere")
+	eq(design.weapons_with(fresh).size(), 0, "a new ability is in no weapon unless asked")
+	var joined := AbilityDef.new()
+	joined.id = design.free_ability_id()
+	design.add_ability(joined, [spear, sword] as Array[WeaponDef])
+	eq(design.weapons_with(joined), [spear, sword] as Array[WeaponDef], "or in the weapons named")
+	eq([design.player_has_ability(joined), design.player_has_ability(fresh)], [true, false], "the player has it through the carried spear")
+	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
+	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust", joined.id], "and plays it")
+	design.remove_ability(joined)
+	check(not design.abilities.has(joined) and not spear.abilities.has(joined) and not sword.abilities.has(joined), "removed everywhere")
 
 
 func test_design_testing_aids() -> void:
@@ -1085,7 +1090,7 @@ func test_design_survives_saving_and_loading() -> void:
 	stun.turns = 3
 	stun.area = [Vector2i(1, 1)] as Array[Vector2i]
 	added.effects = [stun] as Array[AbilityEffect]
-	design.add_ability(added)
+	design.add_ability(added, design.player.weapons)
 	eq(design.save(path), OK, "saved")
 	var loaded := Design.load_saved(path)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -1100,8 +1105,8 @@ func test_design_survives_saving_and_loading() -> void:
 	var again := loaded.abilities[11]
 	eq([again.id, again.sequence], [&"custom_1", pat([U, L, U])], "its id and pattern")
 	eq([(again.effects[0] as StunEffect).turns, again.effects[0].area], [3, [Vector2i(1, 1)]], "its effect with its own area")
-	check(loaded.abilities.has(loaded.player.starting_abilities[0]), "starting abilities are still entries of the list")
-	eq(loaded.player.starting_abilities.size(), 1, "one starting ability")
+	eq(loaded.player.weapons[0].abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust", &"custom_1"], "the carried weapon has the added ability")
+	check(loaded.player.weapons[0].abilities[2] == again, "as the same entry of the ability list")
 	eq(loaded.player.weapons.map(func(w: WeaponDef) -> StringName: return w.id), [&"spear"], "the carried weapon")
 	check(loaded.weapons.has(loaded.player.weapons[0]), "which is still an entry of the weapon list")
 	check(loaded.abilities.has(loaded.player.weapons[0].abilities[0]), "with abilities that are entries of the ability list")
@@ -1167,8 +1172,10 @@ func test_design_from_before_move_types_is_upgraded() -> void:
 	eq(loaded.player.classes.map(func(c: ClassDef) -> StringName: return c.id), [&"fighter"], "a player who only steps is a fighter")
 	check(loaded.class_by_id(&"mage").moves.all(func(m: MoveDef) -> bool: return loaded.moves.has(m)), "class moves are entries of the list")
 	eq(loaded.player.moves.size(), 0, "the player owns no moves directly any more")
-	eq(loaded.weapons.map(func(w: WeaponDef) -> StringName: return w.id), [&"bow", &"spear", &"staff", &"sword"], "it gets the default weapons")
-	eq(loaded.player.weapons.size(), 0, "but carries none")
+	eq(loaded.weapons.map(func(w: WeaponDef) -> StringName: return w.id), [&"bow", &"spear", &"staff", &"sword", &"weapon_1"], "it gets the default weapons and one of its own")
+	eq(loaded.player.weapons.map(func(w: WeaponDef) -> String: return w.display_name), [Design.UPGRADED_WEAPON_NAME], "its loose abilities became a weapon the player carries")
+	eq(loaded.player.weapons[0].abilities, loaded.abilities.slice(0, 1), "holding exactly those abilities")
+	eq(loaded.player.starting_abilities.size(), 0, "the player has no abilities without a weapon any more")
 	check(loaded.weapon_by_id(&"staff").abilities.all(func(a: AbilityDef) -> bool: return loaded.abilities.has(a)), "weapon abilities are entries of the list")
 	eq(loaded.version, Design.VERSION, "marked as current")
 	var game := Game.new(loaded.make_config(_base), loaded.room_text(), loaded.tiles, loaded.enemies)
@@ -1324,7 +1331,7 @@ func test_design_weapons() -> void:
 	var bow := design.weapon_by_id(&"bow")
 	eq(design.player.weapons, [spear] as Array[WeaponDef], "the player carries the spear, the design's own copy")
 	check(spear != _base.player.weapons[0], "not the data file's")
-	check(design.player_has_ability(spear.abilities[0]) and not design.is_starting(spear.abilities[0]), "its abilities are the player's, through the weapon")
+	check(design.player_has_ability(spear.abilities[0]), "its abilities are the player's, through the weapon")
 	design.set_weapon(sword, true)
 	eq(design.player.weapons, [sword] as Array[WeaponDef], "with room for one, taking another swaps")
 	design.player.max_weapons = 2
@@ -1354,19 +1361,23 @@ func test_equipping_weapons() -> void:
 	var staff := load("res://data/weapons/staff.tres") as WeaponDef
 	var extra := AbilityDef.new()
 	extra.id = &"extra"
-	game.state.abilities.append(extra)
+	game.state.learn(extra)
+	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust", &"extra"], "the spear learns an ability")
 	moves(game, "UU")
 	check(game.state.last_trigger.has(&"spear_throw"), "the spear throw fired")
 	game.state.equip(sword)
 	eq(game.state.weapons, [sword] as Array[WeaponDef], "the sword replaces the spear")
-	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"extra", &"l_strike", &"loop"], "and so do its abilities; others stay")
+	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"l_strike", &"loop"], "and so do its abilities; what the spear learned leaves with it")
+	game.state.unequip(sword)
+	eq([game.state.abilities.size(), game.state.can_learn(extra)], [0, false], "without a weapon there are no abilities and none can be learned")
+	game.state.equip(sword)
 	check(not game.state.last_trigger.has(&"spear_throw"), "the dropped weapon's triggers are forgotten")
-	check(game.state.abilities[1] != sword.abilities[0], "the abilities are runtime copies")
+	check(game.state.abilities[0] != sword.abilities[0], "the abilities are runtime copies")
 	game.state.max_weapons = 2
 	game.state.equip(spear)
 	game.state.equip(sword)
 	eq(game.state.weapons, [sword, spear] as Array[WeaponDef], "two fit; carrying one twice changes nothing")
-	eq(game.state.abilities.size(), 5, "abilities of both")
+	eq(game.state.abilities.size(), 4, "abilities of both")
 	game.state.equip(staff)
 	eq(game.state.weapons, [spear, staff] as Array[WeaponDef], "a third drops the one carried longest")
 

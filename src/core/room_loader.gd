@@ -59,9 +59,6 @@ static func build(config: GameConfig, text: String, tile_types: Array[TileDef], 
 	state.max_weapons = config.player.max_weapons
 	for weapon in config.player.weapons:
 		state.equip(weapon)
-	for ability in config.player.starting_abilities:
-		if ability != null and state.find_ability(ability.id) == null:
-			state.abilities.append(ability.instantiate())
 	return state
 
 

@@ -392,7 +392,7 @@ document left a detail open. All of it is data or a switch unless stated otherwi
 | To change | Edit |
 |---|---|
 | Rule switches, order of step phases | `data/rules.tres` |
-| Player health, vision radius, starting abilities, classes, weapons | `data/player.tres` |
+| Player health, vision radius, classes, weapons | `data/player.tres` |
 | Weapons (which abilities each has) | `data/weapons/*.tres` |
 | Classes (which moves each has) | `data/classes/*.tres` |
 | Abilities (pattern, rotatable, area, effects) | `data/abilities/*.tres` |
@@ -478,7 +478,8 @@ the room with the edits; switching only a testing aid does not restart.
 - **[Default]** A weapon is a named set of abilities (`data/weapons`: Spear, Sword, Staff,
   Bow). The player has the abilities of the weapons they carry, at most `max_weapons` (1),
   and starts with the Spear. Picking up another when full drops the one carried longest.
-- **[Default]** Abilities can also be had without a weapon (`starting_abilities`, pickups).
+- **[Decided]** Abilities only come from weapons. The new-ability pickup adds the ability
+  to the weapon carried longest **[Default]**; it leaves with that weapon.
 - **[Default]** A weapon is only offered if the player's moves can walk all its patterns
   (same switch as in 15), so the Staff needs a Mage and the Bow a Ranger.
 

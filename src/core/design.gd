@@ -7,10 +7,12 @@ extends Resource
 
 const MIN_SIZE := 3
 const MAX_SIZE := 40
-## Format of a saved design. 2 added move types, 3 classes, 4 weapons; older
-## files are upgraded when they are loaded (see upgrade()).
-const VERSION := 4
+## Format of a saved design. 2 added move types, 3 classes, 4 weapons, 5 made
+## weapons the only source of abilities; older files are upgraded when they
+## are loaded (see upgrade()).
+const VERSION := 5
 const UPGRADED_CLASS_NAME := "Custom"
+const UPGRADED_WEAPON_NAME := "Custom"
 
 ## The room, one string per row and one character per tile, in the format of
 ## the room files (symbols of tiles and enemies, plus the player symbol).
@@ -25,8 +27,8 @@ const UPGRADED_CLASS_NAME := "Custom"
 ## Every weapon that exists in this design; their abilities are entries of
 ## `abilities`.
 @export var weapons: Array[WeaponDef] = []
-## `player.starting_abilities` holds entries of `abilities`, `player.classes`
-## entries of `classes`, `player.weapons` entries of `weapons`.
+## `player.classes` holds entries of `classes`, `player.weapons` entries of
+## `weapons`.
 @export var player: PlayerConfig
 @export var version := 0
 @export var enemies: Array[EnemyDef] = []
@@ -58,7 +60,6 @@ static func from_defaults(base: GameConfig) -> Design:
 	design.player = deep_copy(base.player, memo) as PlayerConfig
 	_list_missing(design.classes, design.player.classes)
 	_list_missing(design.weapons, design.player.weapons)
-	_list_missing(design.abilities, design.player.starting_abilities)
 	for listed_class in design.classes:
 		_list_missing(design.moves, listed_class.moves)
 	for listed_weapon in design.weapons:
@@ -126,8 +127,9 @@ static func load_saved(path: String, base: GameConfig = null) -> Design:
 ## ones and a player who can step, as before. (Its ability patterns, stored
 ## as directions, are converted by AbilityDef itself.)
 ## Before version 3 the player owned moves directly: they become a class.
-## Before version 4 there were no weapons: the default ones are added and the
-## player keeps their abilities without carrying one.
+## Before version 4 there were no weapons: the default ones are added.
+## Before version 5 the player could have abilities without a weapon: they
+## become a weapon the player carries.
 func upgrade(base: GameConfig = null) -> void:
 	if version >= VERSION:
 		return
@@ -155,7 +157,26 @@ func upgrade(base: GameConfig = null) -> void:
 		player.moves.clear()
 	if version < 4 and base != null:
 		_adopt_defaults(base.weapons_dir, WeaponDef, weapons, &"abilities", abilities)
+	if version < 5 and not player.starting_abilities.is_empty():
+		var loose := _weapon_with_abilities(player.starting_abilities)
+		if loose == null:
+			loose = WeaponDef.new()
+			loose.id = free_weapon_id()
+			loose.display_name = UPGRADED_WEAPON_NAME
+			loose.abilities = player.starting_abilities.duplicate()
+			weapons.append(loose)
+		if not has_weapon(loose):
+			player.weapons.append(loose)
+			player.max_weapons = maxi(player.max_weapons, player.weapons.size())
+		player.starting_abilities.clear()
 	version = VERSION
+
+
+func _weapon_with_abilities(wanted: Array[AbilityDef]) -> WeaponDef:
+	for candidate in weapons:
+		if candidate.abilities == wanted:
+			return candidate
+	return null
 
 
 ## Adds the default groups (classes, weapons) of `dir_path` to `groups`.
@@ -320,32 +341,29 @@ func _write(pos: Vector2i, symbol: String) -> void:
 
 # --- Abilities ---------------------------------------------------------------
 
-func is_starting(ability: AbilityDef) -> bool:
-	return player.starting_abilities.has(ability)
+## True if a weapon the player carries has the ability.
+func player_has_ability(ability: AbilityDef) -> bool:
+	return player.weapons.any(func(carried: WeaponDef) -> bool: return carried.abilities.has(ability))
 
 
-## Starting abilities keep the order of the ability list, which is the order
-## they resolve in when one move triggers several.
-func set_starting(ability: AbilityDef, starting: bool) -> void:
-	player.starting_abilities.assign(_toggled(ability, starting, player.starting_abilities, abilities))
+func weapons_with(ability: AbilityDef) -> Array[WeaponDef]:
+	var out: Array[WeaponDef] = []
+	for listed in weapons:
+		if listed.abilities.has(ability):
+			out.append(listed)
+	return out
 
 
-func add_ability(ability: AbilityDef, starting := true) -> void:
+func add_ability(ability: AbilityDef, to_weapons: Array[WeaponDef] = []) -> void:
 	abilities.append(ability)
-	if starting:
-		set_starting(ability, true)
+	for weapon in to_weapons:
+		set_weapon_ability(weapon, ability, true)
 
 
 func remove_ability(ability: AbilityDef) -> void:
-	set_starting(ability, false)
 	for listed in weapons:
 		listed.abilities.erase(ability)
 	abilities.erase(ability)
-
-
-## True if the player starts with the ability, with or without a weapon.
-func player_has_ability(ability: AbilityDef) -> bool:
-	return is_starting(ability) or player.weapons.any(func(carried: WeaponDef) -> bool: return carried.abilities.has(ability))
 
 
 ## An id no ability of this design uses yet, e.g. &"custom_3".

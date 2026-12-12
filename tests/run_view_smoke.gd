@@ -152,7 +152,7 @@ func _run() -> void:
 	var before := design.abilities.size()
 	editor._new_ability()
 	var made: AbilityDef = editor._selected
-	check(design.abilities.size() == before + 1 and design.is_starting(made), "new ability, starting")
+	check(design.abilities.size() == before + 1 and design.player_has_ability(made), "new ability, in the carried weapon")
 	made.sequence.append(Vector2i(0, 1))
 	made.sequence.append(Vector2i(-1, 0))
 	editor._pattern_changed()
@@ -313,7 +313,7 @@ func _run() -> void:
 	check(state.tile_at(Vector2i(0, 0)).id == &"wall", "edited tile is played")
 	check(state.player.max_hp == 8, "edited health is played")
 	check(state.weapons.size() == 2 and state.weapons[1] == made_weapon, "both weapons are carried in the game")
-	check(state.abilities.size() == 4 and state.abilities[2].id == &"lance" and state.abilities[3].id == made.id, "weapon abilities and the new ability are played")
+	check(state.abilities.size() == 4 and state.abilities[2].id == made.id and state.abilities[3].id == &"lance", "the abilities of both weapons are played")
 	check(main.game.config.rules.player_invulnerable, "testing aid is on")
 	check(FileAccess.file_exists(DESIGN), "the design was saved")
 
