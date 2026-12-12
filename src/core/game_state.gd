@@ -9,7 +9,8 @@ extends RefCounted
 ## died {unit, pos} · attack {unit, tiles} · activated {unit}
 ## projectile_spawned {projectile} · projectile_hit {projectile, unit}
 ## choice_opened {choice} · choice_resolved {option} · weapon_equipped {weapon}
-## item_gained {item} · shield_blocked {unit, amount, pos}
+## item_gained {item} · item_used {item} · healed {unit, amount}
+## shield_blocked {unit, amount, pos} · area_hit {tiles, color} · teleported {from, to}
 ## won {reason} · lost {reason} · step_finished {}
 signal event(type: StringName, data: Dictionary)
 
@@ -57,6 +58,10 @@ var step_count := 0
 var health_lost := 0
 ## The end of room rewards have been offered.
 var rewards_offered := false
+## Active items cooling down: ItemDef -> turns left. Empty at room start.
+var cooldowns: Dictionary = {}
+## Set by an item that restarts the room; Game carries it out.
+var restart_requested := false
 ## Completed turns, steps already taken in the current turn, and the history
 ## index of the current turn's first move.
 var turn_count := 0
@@ -376,6 +381,50 @@ func unequip(weapon: WeaponDef) -> void:
 	weapons.erase(weapon)
 
 
+## The player's loadout: classes, moves, carried weapons and their
+## abilities. The abilities are own copies, so later upgrades do not change
+## the saved ones. See load_loadout().
+func save_loadout() -> Dictionary:
+	var copy := _copy_abilities(abilities, weapon_abilities)
+	return {
+		"classes": classes.duplicate(),
+		"moves": moves.duplicate(),
+		"max_weapons": max_weapons,
+		"weapons": weapons.duplicate(),
+		"abilities": copy.abilities,
+		"weapon_abilities": copy.weapon_abilities,
+	}
+
+
+## Puts back a loadout from save_loadout(), again as own copies, so it can be
+## loaded more than once.
+func load_loadout(saved: Dictionary) -> void:
+	classes.assign(saved.classes)
+	moves.assign(saved.moves)
+	max_weapons = saved.max_weapons
+	weapons.assign(saved.weapons)
+	var copy := _copy_abilities(saved.abilities, saved.weapon_abilities)
+	abilities.assign(copy.abilities)
+	weapon_abilities = copy.weapon_abilities
+	last_trigger.clear()
+
+
+## Copies of `list`, and the weapon -> abilities map pointing at the copies.
+static func _copy_abilities(list: Array, by_weapon: Dictionary) -> Dictionary:
+	var copies := {}
+	var out: Array[AbilityDef] = []
+	for ability: AbilityDef in list:
+		copies[ability] = ability.instantiate()
+		out.append(copies[ability])
+	var out_by_weapon := {}
+	for weapon in by_weapon:
+		var brought: Array[AbilityDef] = []
+		for ability: AbilityDef in by_weapon[weapon]:
+			brought.append(copies.get(ability, ability.instantiate()))
+		out_by_weapon[weapon] = brought
+	return {"abilities": out, "weapon_abilities": out_by_weapon}
+
+
 func find_ability(id: StringName) -> AbilityDef:
 	for a in abilities:
 		if a.id == id:
@@ -465,13 +514,40 @@ func resolve_choice(index: int) -> bool:
 
 # --- Items -------------------------------------------------------------------
 
-## Puts `item` into the inventory and applies its gain effects.
+## Puts `item` into the inventory and applies its gain effects. If its slots
+## are full, asks first which item to replace (or to leave the new one).
 func gain_item(item: ItemDef) -> void:
+	var owned := run.items_of(item.kind)
+	var slots := item_slots(item.kind)
+	if slots >= 0 and owned.size() >= slots:
+		var options: Array[ChoiceOption] = []
+		for old in owned:
+			options.append(ReplaceItemOption.make(old, item))
+		options.append(ReplaceItemOption.make(null, item))
+		offer_choice(Choice.new("No room for %s - replace an item?" % item.display_name, options))
+		return
 	run.items.append(item)
 	for effect in item.effects:
 		if effect != null:
 			effect.on_gain(self)
 	emit_event(&"item_gained", {"item": item})
+
+
+## Swaps `old` (one copy) for `item`.
+func replace_item(old: ItemDef, item: ItemDef) -> void:
+	run.items.erase(old)
+	cooldowns.erase(old)
+	gain_item(item)
+
+
+## Slots for items of `kind`; -1 means no limit.
+func item_slots(kind: ItemDef.Kind) -> int:
+	match kind:
+		ItemDef.Kind.ACTIVE:
+			return rules.active_item_slots
+		ItemDef.Kind.CONSUMABLE:
+			return rules.consumable_slots
+	return -1
 
 
 ## Runs the room start effects of every item in the inventory.
@@ -480,6 +556,93 @@ func start_room_items() -> void:
 		for effect in item.effects:
 			if effect != null:
 				effect.on_room_start(self)
+
+
+## Turns until an active item can be used again; 0 when ready.
+func cooldown_left(item: ItemDef) -> int:
+	return cooldowns.get(item, 0)
+
+
+## The player owns `item`, it is an active item or a consumable, it is not
+## cooling down, and every effect makes sense right now.
+func can_use_item(item: ItemDef) -> bool:
+	if item == null or not item.is_usable() or not run.items.has(item) or cooldown_left(item) > 0:
+		return false
+	for effect in item.effects:
+		if effect != null and not effect.can_use(self):
+			return false
+	return true
+
+
+## Applies the item's use effects: an active item starts its cooldown, a
+## consumable is used up. Checks nothing; see can_use_item().
+func use_item(item: ItemDef) -> void:
+	if item.kind == ItemDef.Kind.CONSUMABLE:
+		run.items.erase(item)
+	elif item.cooldown > 0:
+		# Counted down at every turn end: used in turn 1 with cooldown 4,
+		# it is ready again in turn 5.
+		cooldowns[item] = item.cooldown
+	emit_event(&"item_used", {"item": item})
+	for effect in item.effects:
+		if effect != null:
+			effect.on_use(self)
+
+
+## One turn passed: every cooldown runs down by one.
+func tick_cooldowns() -> void:
+	for item in cooldowns.keys():
+		cooldowns[item] -= 1
+		if cooldowns[item] <= 0:
+			cooldowns.erase(item)
+
+
+## Restores up to `amount` health. Returns how much it restored.
+func heal_player(amount: int) -> int:
+	var healed := clampi(amount, 0, player.max_hp - player.hp)
+	player.hp += healed
+	if healed > 0:
+		emit_event(&"healed", {"unit": player, "amount": healed})
+	return healed
+
+
+## Enemies within `radius` tiles of `center`, diagonals included.
+func enemies_around(center: Vector2i, radius: int) -> Array[Unit]:
+	var out: Array[Unit] = []
+	for e in enemies:
+		if e.is_alive() and Grid.within(center, e.pos, radius, Grid.Metric.CHEBYSHEV):
+			out.append(e)
+	return out
+
+
+## Tiles within `radius` of `center`, diagonals included, without `center`.
+func tiles_around(center: Vector2i, radius: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y in range(center.y - radius, center.y + radius + 1):
+		for x in range(center.x - radius, center.x + radius + 1):
+			var pos := Vector2i(x, y)
+			if pos != center and in_bounds(pos):
+				out.append(pos)
+	return out
+
+
+## A random tile the player could stand on safely: walkable, with no tile
+## effect (no hazard, pickup or exit), no unit and no projectile. NO_TILE if
+## there is none.
+func random_free_tile() -> Vector2i:
+	var free: Array[Vector2i] = []
+	for y in height:
+		for x in width:
+			var pos := Vector2i(x, y)
+			var tile := tile_at(pos)
+			if tile.blocks_movement or not tile.on_enter.is_empty() or not tile.on_end_step.is_empty():
+				continue
+			if unit_at(pos) != null or projectiles.any(func(p: Projectile) -> bool: return p.pos == pos):
+				continue
+			free.append(pos)
+	if free.is_empty():
+		return NO_TILE
+	return free[rng.randi_range(0, free.size() - 1)]
 
 
 # --- End of room -------------------------------------------------------------

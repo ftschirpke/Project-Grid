@@ -17,6 +17,15 @@ func _init(length := 0) -> void:
 	rooms_per_run = maxi(0, length)
 
 
+## Owned items of one kind, in inventory order.
+func items_of(kind: ItemDef.Kind) -> Array[ItemDef]:
+	var out: Array[ItemDef] = []
+	for item in items:
+		if item.kind == kind:
+			out.append(item)
+	return out
+
+
 ## True for the last room of a run of fixed length.
 func is_last_room() -> bool:
 	return rooms_per_run > 0 and room_number >= rooms_per_run

@@ -432,6 +432,36 @@ func _run() -> void:
 	check(main.game.state.player.pos == at, "and the default keys still work")
 	check(not main._move_keys.has(KEY_SPACE), "a key set to false is freed")
 
+	# Items: F uses the active item, number keys the consumables, and a click
+	# on an item in the status column uses it too.
+	var room: GameState = main.game.state
+	var amulet: ItemDef = load("res://data/items/shockwave_amulet.tres")
+	var potion: ItemDef = load("res://data/items/healing_potion.tres")
+	room.gain_item(amulet)
+	room.gain_item(potion)
+	room.gain_item(potion)
+	room.player.hp = 1
+	main._refresh()
+	await process_frame
+	_key(KEY_F)
+	await process_frame
+	check(room.cooldown_left(amulet) > 0, "F uses the active item")
+	_key(KEY_1)
+	await process_frame
+	check(room.player.hp == 3 and main.game.run.items_of(ItemDef.Kind.CONSUMABLE).size() == 1, "1 uses the first consumable")
+	room.player.hp = 1
+	main._refresh()
+	await process_frame
+	var side: SidePanel = main._side
+	var potion_rect: Rect2 = Rect2()
+	for entry: Dictionary in side._item_rects:
+		if entry.item == potion:
+			potion_rect = entry.rect
+	check(potion_rect.size != Vector2.ZERO, "the consumable is drawn as a clickable item")
+	_click(side.get_global_transform() * potion_rect.get_center())
+	await process_frame
+	check(room.player.hp == 3 and main.game.run.items_of(ItemDef.Kind.CONSUMABLE).is_empty(), "clicking it uses it")
+
 	main.queue_free()
 	await process_frame
 	_cleanup()

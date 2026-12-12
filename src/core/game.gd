@@ -23,6 +23,9 @@ var pause_before_enemies := false
 var _queue: Array[StepContext] = []
 ## Index of the phase the paused step continues with, or -1.
 var _paused_at := -1
+## The room as the player entered it, for items that restart the room:
+## { text, hp, max_hp, loadout (GameState.save_loadout), items }.
+var _room_entry: Dictionary = {}
 
 
 ## `room_text` overrides the configured room file (used by tests). `tiles`
@@ -76,15 +79,76 @@ func _next_room_text() -> String:
 
 
 func _enter_room(previous: GameState) -> void:
-	_queue.clear()
-	_paused_at = -1
-	state = RoomLoader.build(config, _next_room_text(), tile_types, enemy_types)
-	state.run = run
+	var text := _next_room_text()
+	_build_room(text)
 	if previous != null:
 		state.carry_over_from(previous)
+	_room_entry = {
+		"text": text,
+		"hp": state.player.hp,
+		"max_hp": state.player.max_hp,
+		"loadout": state.save_loadout(),
+		"items": run.items.duplicate(),
+	}
+	_open_room()
+
+
+## Rebuilds the room as the player entered it, inventory included, minus
+## `used` (the item that restarts it, so it cannot be used again).
+func _restart_room(used: ItemDef) -> void:
+	_room_entry.items.erase(used)
+	_build_room(_room_entry.text)
+	state.player.max_hp = _room_entry.max_hp
+	state.player.hp = _room_entry.hp
+	state.load_loadout(_room_entry.loadout)
+	run.items = _room_entry.items.duplicate()
+	_open_room()
+	state.emit_event(&"room_restarted")
+
+
+func _build_room(text: String) -> void:
+	_queue.clear()
+	_paused_at = -1
+	state = RoomLoader.build(config, text, tile_types, enemy_types)
+	state.run = run
+
+
+func _open_room() -> void:
 	state.start_room_items()
 	state.update_vision()
 	state.update_activation()
+
+
+## True if the player can use `item` right now (see GameState.can_use_item):
+## during their turn, with no choice open.
+func can_use_item(item: ItemDef) -> bool:
+	if state.status != GameState.Status.PLAYING or state.current_choice() != null or is_enemy_phase_pending():
+		return false
+	return state.can_use_item(item)
+
+
+## Uses an active item or a consumable. Free, unless the rule
+## `item_use_costs_a_move` makes it a step without moving. `state` is a new
+## object afterwards if the item restarted the room. Returns true if used.
+func use_item(item: ItemDef) -> bool:
+	if not can_use_item(item):
+		return false
+	state.use_item(item)
+	if state.restart_requested:
+		_restart_room(item)
+		return true
+	if config.rules.item_use_costs_a_move:
+		_queue.append(StepContext.new())
+		_run_queue()
+		return true
+	# Outside the step pipeline: settle what the item changed by hand.
+	state.remove_dead_enemies()
+	if state.rules.win_on_all_enemies_dead and state.enemies.is_empty():
+		state.win("All enemies defeated")
+	state.update_vision()
+	state.update_activation()
+	_offer_rewards()
+	return true
 
 
 ## A step in one of the four directions (Grid.Dir). See try_offset().
@@ -271,6 +335,7 @@ func _should_pause() -> bool:
 
 func _finish_step(ctx: StepContext) -> void:
 	if ctx.ends_turn:
+		state.tick_cooldowns()
 		state.turn_count += 1
 		state.turn_step = 0
 		state.turn_start_index = state.history.size()

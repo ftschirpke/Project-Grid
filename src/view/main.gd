@@ -114,6 +114,7 @@ func _build_ui() -> void:
 
 	_side = SidePanel.new()
 	_side.custom_minimum_size = Vector2(290, 0)
+	_side.item_clicked.connect(_use_item)
 	row.add_child(_side)
 
 	# Pick-one-of-N overlay.
@@ -221,6 +222,34 @@ func _restart() -> void:
 	_bind_state()
 
 
+## Uses the item in slot `index` (from 0) of the given kind, if any.
+func _use_slot(kind: ItemDef.Kind, index: int) -> void:
+	var items := game.run.items_of(kind)
+	if index < items.size():
+		_use_item(items[index])
+
+
+func _use_item(item: ItemDef) -> void:
+	if _busy:
+		return
+	var before := game.state
+	if not game.use_item(item):
+		if game.state.status == GameState.Status.PLAYING:
+			_add_log("%s can't be used now" % item.display_name)
+			_refresh()
+		return
+	if game.state != before:
+		# The room was restarted: a new state to show.
+		_shown_choice = null
+		_bind_state()
+		_add_log("%s: the room starts over" % item.display_name)
+		_refresh()
+		return
+	_refresh()
+	if game.is_enemy_phase_pending():
+		_play_enemy_phase()
+
+
 func _next_room() -> void:
 	if _busy or not game.next_room():
 		return
@@ -254,7 +283,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif key.keycode == KEY_P:
 		_toggle_enemy_phase()
 	elif key.keycode >= KEY_1 and key.keycode <= KEY_9:
-		_choose(key.keycode - KEY_1)
+		# Number keys pick in an open choice, and use a consumable otherwise.
+		if game.state.current_choice() != null:
+			_choose(key.keycode - KEY_1)
+		else:
+			_use_slot(ItemDef.Kind.CONSUMABLE, key.keycode - KEY_1)
+	elif key.keycode == KEY_F:
+		_use_slot(ItemDef.Kind.ACTIVE, 0)
 	elif _move_keys.has(position_code):
 		_move(_move_keys[position_code])
 	else:
@@ -419,6 +454,14 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 				_add_log("Your shield blocks %d damage" % data.amount)
 		&"item_gained":
 			_add_log("Gained %s" % data.item.display_name)
+		&"item_used":
+			_add_log("Used %s" % data.item.display_name)
+		&"healed":
+			_add_log("You heal %d" % data.amount)
+		&"area_hit":
+			_board.flash(data.tiles, data.color)
+		&"teleported":
+			_board.flash([data.from, data.to], Color(0.6, 0.4, 0.95))
 		&"died":
 			_add_log("%s destroyed" % data.unit.display_name())
 		&"activated":

@@ -84,8 +84,44 @@ the other as a **run**.
     before health. **[Default]** Shield does not carry over to the next room.
 - Placeholder items: Heart Charm (common, +1 max health), Buckler (rare, 1 shield per
   room), Giant's Heart (legendary, +3 max health).
-- Not yet: active items with cooldowns, consumables, a limit on the inventory. Open
-  question: does activating an item cost one of the moves of a turn?
+- Active items and consumables: see 3.4.
+
+### 3.4 Active items and consumables (2026-12-12)
+
+Decided by Jakob on 2026-12-12 (session interview):
+
+- **[Decided]** Items come in three kinds (`ItemDef.kind`): **passive** (work on their own),
+  **active** (used by the player, then a cooldown) and **consumable** (used once, then gone).
+- **[Decided]** Using an item is **free**: it costs no move and the world does not react.
+  Rule switch `item_use_costs_a_move` turns it into a step without moving (like a pass) to
+  compare; the move history is untouched either way, so patterns are neither completed nor
+  broken.
+- **[Decided]** Items can be used at any time during the player's turn (before, between or
+  after the moves), not during the enemy phase or while a choice is open.
+- **[Decided]** Input: **F** uses the active item, **1-3** the consumables (while a choice is
+  open the number keys pick instead). Clicking an item in the status column uses it too.
+- **[Decided]** Slots: **1 active item, 3 consumables**, passive items unlimited (rule
+  switches `active_item_slots`, `consumable_slots`). A new item beyond that opens a choice:
+  give up one of the old ones or leave the new one behind.
+- **[Decided]** Cooldowns are counted in **turns** and reset at the start of every room.
+  Cooldown N: used in turn 1, ready again in turn N + 1.
+- **[Decided]** Active items and consumables come from the end of room rewards, rolled with
+  rarity like passive items. Pickups inside rooms may follow later.
+- **[Decided]** "Restart room" puts back **everything** as it was when the player entered the
+  room: enemies, tiles, health, upgrades and the whole inventory, except the item used for
+  it.
+- **[Decided]** Teleport moves the player to a random free tile (walkable, no tile effect,
+  no unit, no projectile).
+- Placeholder content:
+
+| Item | Kind | Rarity | Effect |
+|---|---|---|---|
+| Shockwave Amulet | active, every 4 turns | Rare | 1 damage to every enemy next to you (diagonals too) |
+| Thunder Horn | active, every 6 turns | Rare | stuns every enemy within 2 tiles for 2 turns |
+| Healing Potion | consumable | Common | restores 2 health (not at full health) |
+| Bomb | consumable | Rare | 2 damage to every enemy within 2 tiles |
+| Teleport Scroll | consumable | Common | teleports you to a random free tile |
+| Hourglass | consumable | Legendary | restarts the room as you entered it |
 
 ### 3.3 End of room rewards (2026-12-12)
 

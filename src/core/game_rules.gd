@@ -62,6 +62,15 @@ enum MoveIntoEnemy {
 ## and moves carry over from one room to the next.
 @export_range(0, 99) var rooms_per_run := 3
 
+@export_group("Items")
+## How many active items and consumables the player can hold. A new one
+## beyond that asks which to replace. Passive items have no limit.
+@export_range(0, 9) var active_item_slots := 1
+@export_range(0, 9) var consumable_slots := 3
+## Off: using an item is free. On: it takes a step without moving, like a
+## pass, so the world moves on.
+@export var item_use_costs_a_move := false
+
 @export_group("Testing aids")
 ## The player takes no damage. Switched from the sandbox layer.
 @export var player_invulnerable := false
