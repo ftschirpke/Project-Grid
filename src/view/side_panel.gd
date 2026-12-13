@@ -17,11 +17,6 @@ var log_lines: Array[String] = []
 var show_enemy_phase := true
 ## State of the sandbox, e.g. "edited design, fog off".
 var sandbox_note := ""
-## Usable items drawn last frame: [{rect, item}], for clicks.
-var _item_rects: Array = []
-
-## An active item or consumable was clicked.
-signal item_clicked(item: ItemDef)
 
 
 func bind(new_game: Game) -> void:
@@ -53,14 +48,7 @@ func _draw() -> void:
 		var diamond := PackedVector2Array([center + Vector2(0, -10), center + Vector2(9, 0), center + Vector2(0, 10), center + Vector2(-9, 0)])
 		draw_colored_polygon(diamond, SHIELD_COLOR)
 		draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color.BLACK, 1.5)
-	y += 24
-	_item_rects.clear()
-	_draw_item_row(Vector2(0, y), "Passive", game.run.items_of(ItemDef.Kind.PASSIVE), false, font)
-	y += 20
-	_draw_item_row(Vector2(0, y), "Active (F)", game.run.items_of(ItemDef.Kind.ACTIVE), false, font)
-	y += 20
-	_draw_item_row(Vector2(0, y), "Use (1-%d)" % maxi(1, s.rules.consumable_slots), game.run.items_of(ItemDef.Kind.CONSUMABLE), true, font)
-	y += 26
+	y += 30
 	var per_turn := maxi(1, s.rules.player_moves_per_turn)
 	var phase := "enemy turn" if game.is_enemy_phase_pending() else "move %d/%d" % [s.turn_step + 1, per_turn]
 	DrawUtil.text(self, font, Vector2(0, y), "Turn %d, %s      Enemies left: %d" % [s.turn_count + 1, phase, s.enemies.size()], 14)
@@ -131,48 +119,8 @@ func _draw() -> void:
 
 	DrawUtil.text(self, font, Vector2(0, size.y - 54), "Ctrl+D: sandbox (%s)" % sandbox_note, 12, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, size.y - 38), move_hint, 12, DrawUtil.MUTED)
-	DrawUtil.text(self, font, Vector2(0, size.y - 22), "Click a tile: move    F / 1-3 / click: use item    R: new run", 12, DrawUtil.MUTED)
+	DrawUtil.text(self, font, Vector2(0, size.y - 22), "Click a tile: move    F / 1-3: use item    R: new run", 12, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, size.y - 6), "P: show enemy phase (%s)" % ("on" if show_enemy_phase else "off"), 12, DrawUtil.MUTED)
-
-
-func _gui_input(event: InputEvent) -> void:
-	var click := event as InputEventMouseButton
-	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT:
-		return
-	for entry in _item_rects:
-		if entry.rect.has_point(click.position):
-			item_clicked.emit(entry.item)
-			accept_event()
-			return
-
-
-## One line of the inventory: a heading, then each item as a colour box
-## framed in its rarity colour and its name. Usable items show whether they
-## are ready and can be clicked; `numbered` puts the slot key in front.
-func _draw_item_row(pos: Vector2, heading: String, items: Array[ItemDef], numbered: bool, font: Font) -> void:
-	DrawUtil.text(self, font, pos, heading + ":", 13)
-	var x := pos.x + 84
-	if items.is_empty():
-		DrawUtil.text(self, font, Vector2(x, pos.y), "none", 13, DrawUtil.MUTED)
-		return
-	for i in items.size():
-		var item := items[i]
-		var start := x
-		var label := item.display_name
-		if numbered:
-			label = "%d %s" % [i + 1, label]
-		var usable := item.is_usable()
-		var can_use := game.can_use_item(item)
-		var left := game.state.cooldown_left(item)
-		if left > 0:
-			label += " (%d)" % left
-		var ink := DrawUtil.INK if (can_use or not usable) else DrawUtil.MUTED
-		draw_rect(Rect2(x, pos.y - 11, 12, 12), item.color)
-		draw_rect(Rect2(x, pos.y - 11, 12, 12), game.rarity_color(item.rarity), false, 2.0)
-		DrawUtil.text(self, font, Vector2(x + 16, pos.y), label, 13, ink)
-		x += 28 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		if usable:
-			_item_rects.append({"rect": Rect2(start - 2, pos.y - 15, x - start - 8, 20), "item": item})
 
 
 func _draw_preview_line(preview: Dictionary, pos: Vector2, font: Font) -> void:
