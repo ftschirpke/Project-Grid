@@ -540,6 +540,35 @@ func test_boss_telegraphs_then_slams() -> void:
 	check(cleared_after, "telegraph resolved on a later step")
 
 
+
+func test_telegraph_tells_the_damage_and_who_attacks() -> void:
+	var game := classic(".......\nP.....B\n.......")
+	var boss := game.state.enemies[0]
+	boss.active = true
+	for i in 8:
+		moves(game, "U" if i % 2 == 0 else "D")
+		if not boss.telegraph.is_empty():
+			break
+	check(not boss.telegraph.is_empty(), "the boss telegraphs")
+	if boss.telegraph.is_empty():
+		return
+	var marked := boss.telegraph[0]
+	eq(boss.telegraph_damage, 2, "the telegraph carries the slam damage")
+	eq(game.state.attackers_of(marked), [boss] as Array[Unit], "the boss attacks the marked tile")
+	eq(game.state.threat_at(marked), 2, "two damage land there")
+	eq(game.state.threat_at(Vector2i(0, 0)), 0, "nothing on unmarked tiles")
+	var player := game.state.player
+	player.pos = marked
+	player.hp = 3
+	eq(game.state.threatened_health(), 2, "standing there costs two health")
+	player.shield = 1
+	eq(game.state.threatened_health(), 1, "the shield takes one")
+	player.shield = 0
+	player.hp = 1
+	eq(game.state.threatened_health(), 1, "never more than the health left")
+	UnitActions.Attack.new(boss.telegraph.duplicate(), 2).execute(boss, game.state)
+	eq([boss.telegraph.size(), boss.telegraph_damage], [0, 0], "the attack clears the telegraph and its damage")
+
 # --- win and lose ------------------------------------------------------------
 
 func test_exit_wins() -> void:

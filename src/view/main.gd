@@ -459,15 +459,22 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 			_add_log("%s fired" % ability.display_name)
 		&"attack":
 			_board.flash(data.tiles.filter(state.is_visible), Color(0.8, 0.0, 0.0))
+			var attacker: Unit = data.unit
+			if not attacker.is_player and state.is_visible(attacker.pos):
+				_board.lunge(attacker, data.tiles)
 		&"damaged":
 			var unit: Unit = data.unit
 			if unit.is_player:
 				_board.flash([data.pos], Color(1.0, 0.0, 0.0))
+				_board.float_text(data.pos, "-%d" % data.amount, BoardView.HIT_RED)
+				_board.shake()
 				_add_log("You take %d damage" % data.amount)
 			elif state.is_visible(data.pos):
+				_board.float_text(data.pos, "-%d" % data.amount, DrawUtil.INK)
 				_add_log("%s takes %d damage" % [unit.display_name(), data.amount])
 		&"shield_blocked":
 			if data.unit.is_player:
+				_board.float_text(data.pos, "blocked", BoardView.BLOCK_BLUE)
 				_add_log("Your shield blocks %d damage" % data.amount)
 		&"item_gained":
 			_add_log("Gained %s" % data.item.display_name)

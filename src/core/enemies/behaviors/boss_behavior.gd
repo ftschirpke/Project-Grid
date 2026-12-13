@@ -28,7 +28,7 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 				var pos := unit.pos + Vector2i(dx, dy)
 				if state.in_bounds(pos) and not state.tile_at(pos).blocks_movement:
 					tiles.append(pos)
-		return UnitActions.Telegraph.new(tiles)
+		return UnitActions.Telegraph.new(tiles, slam_damage)
 
 	unit.memory["slam_timer"] = timer
 	return base.decide(unit, state) if base != null else null

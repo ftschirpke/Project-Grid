@@ -7,6 +7,9 @@ const HISTORY_SHOWN := 8
 ## Four lines, as for the four steps: the column is laid out for that height.
 const MAX_PREVIEW_LINES := 4
 const SHIELD_COLOR := Color(0.55, 0.75, 0.95)
+const THREAT_COLOR := Color(0.92, 0.15, 0.2)
+## One on-off cycle of the threatened health pips.
+const BLINK_MS := 900
 
 var game: Game
 ## Results of Game.preview_offset() for every move the player could make.
@@ -24,6 +27,12 @@ func bind(new_game: Game) -> void:
 	queue_redraw()
 
 
+func _process(_delta: float) -> void:
+	# Only the blinking health needs redrawing on its own.
+	if game != null and game.state.threatened_health() > 0:
+		queue_redraw()
+
+
 func _draw() -> void:
 	if game == null:
 		return
@@ -37,10 +46,16 @@ func _draw() -> void:
 		room += " of %d" % run.rooms_per_run
 	DrawUtil.text(self, font, Vector2(size.x - font.get_string_size(room, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, y), room, 14, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, y), "Health", 18)
+	# Health the telegraphed attacks would take if you stay blinks red.
+	var threatened := s.threatened_health()
+	var blink_on := Time.get_ticks_msec() % BLINK_MS < BLINK_MS / 2
 	for i in s.player.max_hp:
 		var pip := Rect2(74 + i * 24, y - 15, 18, 18)
 		if i < s.player.hp:
-			draw_rect(pip, s.player_color)
+			var at_risk := i >= s.player.hp - threatened
+			draw_rect(pip, THREAT_COLOR if at_risk and blink_on else s.player_color)
+			if at_risk:
+				draw_rect(pip.grow(2.0), THREAT_COLOR, false, 2.0)
 		draw_rect(pip, Color.BLACK, false, 1.5)
 	# Shield points follow the health pips, as outlined diamonds.
 	for i in s.player.shield:
@@ -109,7 +124,7 @@ func _draw() -> void:
 	y += 20
 	DrawUtil.text(self, font, Vector2(0, y), "Pale enemy = idle.  Yellow frame = stunned.", 11, DrawUtil.MUTED)
 	y += 15
-	DrawUtil.text(self, font, Vector2(0, y), "Red crossed tiles = attack lands next step.", 11, DrawUtil.MUTED)
+	DrawUtil.text(self, font, Vector2(0, y), "Tinted tiles = attack lands next step. Hover: who.", 11, DrawUtil.MUTED)
 
 	y += 32
 	DrawUtil.text(self, font, Vector2(0, y), "Log", 16)

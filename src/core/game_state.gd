@@ -607,6 +607,29 @@ func heal_player(amount: int) -> int:
 
 
 ## Enemies within `radius` tiles of `center`, diagonals included.
+## Living enemies whose telegraphed attack covers `pos`.
+func attackers_of(pos: Vector2i) -> Array[Unit]:
+	var out: Array[Unit] = []
+	for e in enemies:
+		if e.is_alive() and e.telegraph.has(pos):
+			out.append(e)
+	return out
+
+
+## Damage the telegraphed attacks will deal on `pos`, added up.
+func threat_at(pos: Vector2i) -> int:
+	var total := 0
+	for e in attackers_of(pos):
+		total += e.telegraph_damage
+	return total
+
+
+## Health the player loses if they stay where they are and the telegraphed
+## attacks land (after the shield).
+func threatened_health() -> int:
+	return clampi(threat_at(player.pos) - player.shield, 0, maxi(player.hp, 0))
+
+
 func enemies_around(center: Vector2i, radius: int) -> Array[Unit]:
 	var out: Array[Unit] = []
 	for e in enemies:
