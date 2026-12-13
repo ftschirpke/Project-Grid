@@ -15,6 +15,22 @@ func get_description(_state: GameState) -> String:
 	return description
 
 
+## How the choice view shows the option: what kind of reward it is
+## (&"item_passive", &"item_active", &"item_consumable", &"weapon",
+## &"ability", &"upgrade", &"heal" or &"other").
+func get_kind() -> StringName:
+	return &"other"
+
+
+## Id of the option's Rarity (data/rarities), or &"" if it has none.
+func get_rarity() -> StringName:
+	return &""
+
+
+func get_color(_state: GameState) -> Color:
+	return Color(0.7, 0.7, 0.72)
+
+
 ## Options that make no sense right now are not offered.
 func is_available(_state: GameState) -> bool:
 	return true

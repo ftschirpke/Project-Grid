@@ -8,7 +8,8 @@ extends ChoiceOption
 func get_label(_state: GameState) -> String:
 	if label != "":
 		return label
-	return "%s (%s)" % [item.display_name, String(item.rarity).capitalize()]
+	# The rarity shows on the card.
+	return item.display_name
 
 
 func get_description(_state: GameState) -> String:
@@ -21,3 +22,15 @@ func is_available(_state: GameState) -> bool:
 
 func apply(state: GameState) -> void:
 	state.gain_item(item)
+
+
+func get_kind() -> StringName:
+	return ItemDef.kind_id(item.kind)
+
+
+func get_rarity() -> StringName:
+	return item.rarity
+
+
+func get_color(_state: GameState) -> Color:
+	return item.color

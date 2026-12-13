@@ -2039,14 +2039,47 @@ func test_cleared_room_offers_rewards() -> void:
 	if choice == null:
 		return
 	var kinds := choice.options.map(func(o: ChoiceOption) -> String: return o.get_script().get_global_name())
-	eq(kinds, ["GainItemOption", "GainItemOption", "EquipWeaponOption", "UpgradeAbilityOption", "HealOption"], "two items, a weapon, an upgrade and healing")
-	check(choice.options[0].item != choice.options[1].item, "two different items")
+	kinds.sort()
+	eq(kinds, ["EquipWeaponOption", "GainItemOption", "GainItemOption", "HealOption", "UpgradeAbilityOption"], "two items, a weapon, an upgrade and healing")
+	var items := choice.options.filter(func(o: ChoiceOption) -> bool: return o is GainItemOption)
+	check(items[0].item != items[1].item, "two different items")
 	eq(game.can_enter_next_room(), false, "the choice comes before the next room")
-	game.choose(4)
+	var heal := choice.options.find(choice.options.filter(func(o: ChoiceOption) -> bool: return o is HealOption)[0])
+	game.choose(heal)
 	eq(game.state.player.hp, 3, "healed by 2")
 	eq(game.state.current_choice(), null, "offered only once")
 	eq(game.can_enter_next_room(), true, "then on")
 
+
+func test_rewards_go_from_common_to_rare() -> void:
+	var rarities: Array[Rarity] = []
+	for id: StringName in [&"common", &"rare", &"legendary"]:
+		var rarity := Rarity.new()
+		rarity.id = id
+		rarities.append(rarity)
+	var options: Array[ChoiceOption] = []
+	for id: StringName in [&"legendary", &"common", &"", &"rare", &"common"]:
+		var item := ItemDef.new()
+		item.rarity = id
+		var option := GainItemOption.new()
+		option.item = item
+		options.append(option)
+	var heal := HealOption.new()
+	options.append(heal)
+	var sorted := RewardTable.sort_by_rarity(options, rarities)
+	eq(sorted.map(func(o: ChoiceOption) -> StringName: return o.get_rarity()), [&"", &"", &"common", &"common", &"rare", &"legendary"], "most common left, rarest right")
+	eq(sorted[1], heal, "options without a rarity keep their order")
+	check(sorted[2] == options[1] and sorted[3] == options[4], "ties keep their order")
+	for i in 5:
+		var game := make("PE.....c", {"rooms_per_run": 3})
+		game.state.rng.seed = i
+		moves(game, "R")
+		var ranks := game.state.current_choice().options.map(func(o: ChoiceOption) -> int:
+			var rarity := game.rarity_by_id(o.get_rarity())
+			return game.rarities.find(rarity) if rarity != null else -1)
+		var in_order := ranks.duplicate()
+		in_order.sort()
+		eq(ranks, in_order, "the offered rewards are sorted (seed %d)" % i)
 
 func test_reward_weapon_fits_the_class() -> void:
 	# The Fighter only steps: no Staff (needs standing still), no Bow

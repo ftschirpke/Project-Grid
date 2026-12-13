@@ -41,3 +41,47 @@ static func text(ci: CanvasItem, font: Font, pos: Vector2, string: String, size:
 static func text_centered(ci: CanvasItem, font: Font, rect: Rect2, string: String, size: int, color: Color = INK) -> void:
 	var baseline := rect.position.y + rect.size.y * 0.5 + size * 0.36
 	ci.draw_string(font, Vector2(rect.position.x, baseline), string, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, size, color)
+
+
+## Small sign for a kind of reward or item (ChoiceOption.get_kind()) inside
+## `rect`, drawn in dark ink over the item's colour.
+static func kind_glyph(ci: CanvasItem, rect: Rect2, kind: StringName) -> void:
+	var ink := Color(0, 0, 0, 0.6)
+	var c := rect.get_center()
+	var r := minf(rect.size.x, rect.size.y) * 0.32
+	var w := maxf(1.5, r * 0.28)
+	match kind:
+		&"item_passive":
+			ci.draw_arc(c, r * 0.75, 0.0, TAU, 24, ink, w, true)
+		&"item_active":
+			var bolt := PackedVector2Array([
+				c + Vector2(0.1, -1.0) * r, c + Vector2(-0.6, 0.15) * r, c + Vector2(-0.05, 0.15) * r,
+				c + Vector2(-0.15, 1.0) * r, c + Vector2(0.6, -0.15) * r, c + Vector2(0.05, -0.15) * r])
+			ci.draw_colored_polygon(bolt, ink)
+		&"item_consumable":
+			var flask := PackedVector2Array([
+				c + Vector2(-0.25, -1.0) * r, c + Vector2(-0.25, -0.35) * r, c + Vector2(-0.8, 0.85) * r,
+				c + Vector2(0.8, 0.85) * r, c + Vector2(0.25, -0.35) * r, c + Vector2(0.25, -1.0) * r])
+			ci.draw_polyline(flask, ink, w, true)
+			ci.draw_line(c + Vector2(-0.45, -1.0) * r, c + Vector2(0.45, -1.0) * r, ink, w, true)
+		&"weapon":
+			ci.draw_line(c + Vector2(-0.85, 0.85) * r, c + Vector2(0.8, -0.8) * r, ink, w * 1.2, true)
+			ci.draw_line(c + Vector2(-0.55, 0.1) * r, c + Vector2(-0.1, 0.55) * r, ink, w * 1.2, true)
+		&"upgrade":
+			for dy: float in [-0.35, 0.45]:
+				ci.draw_polyline(PackedVector2Array([c + Vector2(-0.75, dy + 0.35) * r, c + Vector2(0, dy - 0.4) * r, c + Vector2(0.75, dy + 0.35) * r]), ink, w, true)
+		&"ability":
+			var diamond := PackedVector2Array([c + Vector2(0, -0.9) * r, c + Vector2(0.9, 0) * r, c + Vector2(0, 0.9) * r, c + Vector2(-0.9, 0) * r, c + Vector2(0, -0.9) * r])
+			ci.draw_polyline(diamond, ink, w, true)
+		&"heal":
+			ci.draw_line(c + Vector2(0, -0.85) * r, c + Vector2(0, 0.85) * r, ink, w * 1.4)
+			ci.draw_line(c + Vector2(-0.85, 0) * r, c + Vector2(0.85, 0) * r, ink, w * 1.4)
+		_:
+			ci.draw_circle(c, r * 0.3, ink)
+
+
+## An item's colour box with its kind sign and a black frame.
+static func item_tile(ci: CanvasItem, rect: Rect2, color: Color, kind: StringName) -> void:
+	ci.draw_rect(rect, color)
+	kind_glyph(ci, rect, kind)
+	ci.draw_rect(rect, Color.BLACK, false, 1.5)

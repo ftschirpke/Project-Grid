@@ -1,6 +1,7 @@
 class_name RewardTable
 extends Resource
-## What the player may pick from after clearing a room. Each item and weapon
+## What the player may pick from after clearing a room, sorted from the most
+## common option to the rarest. Each item and weapon
 ## slot rolls through RarityPool: a rarity by its weight in data/rarities,
 ## then an item or weapon of that rarity. A room cleared without losing health
 ## ("flawless") scales the weights by `flawless_weight_factors`.
@@ -56,8 +57,29 @@ func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity]
 			options.append(option)
 	if options.is_empty():
 		return null
+	options = sort_by_rarity(options, rarities)
 	var heading := title + ("  (flawless: better odds)" if state.is_flawless() else "")
 	return Choice.new(heading, options)
+
+
+## `options` from the most common to the rarest, in the order of `rarities`
+## (most common first). Options without a rarity come first; ties keep their
+## order.
+static func sort_by_rarity(options: Array[ChoiceOption], rarities: Array[Rarity]) -> Array[ChoiceOption]:
+	var ranks: Array[StringName] = [&""]
+	for rarity in rarities:
+		if rarity != null:
+			ranks.append(rarity.id)
+	var sorted: Array[ChoiceOption] = []
+	for id in ranks:
+		for option in options:
+			if option.get_rarity() == id:
+				sorted.append(option)
+	# Rarities that are not in the list go last.
+	for option in options:
+		if not sorted.has(option):
+			sorted.append(option)
+	return sorted
 
 
 ## One item of `pool` that is not in `taken`, rolled by rarity.

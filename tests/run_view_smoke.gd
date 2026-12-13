@@ -462,6 +462,24 @@ func _run() -> void:
 	await process_frame
 	check(room.player.hp == 3 and main.game.run.items_of(ItemDef.Kind.CONSUMABLE).is_empty(), "clicking it uses it")
 
+	# A choice shows one card per option, all the same size; a click picks.
+	var charm: ItemDef = load("res://data/items/heart_charm.tres")
+	var gain := GainItemOption.new()
+	gain.item = charm
+	var heal := HealOption.new()
+	room.player.hp = 1
+	room.offer_choice(Choice.new("Pick", [heal, gain] as Array[ChoiceOption]))
+	main._refresh()
+	await process_frame
+	await process_frame
+	var cards: Array = main._choice_cards.get_children()
+	check(cards.size() == 2, "a card per option")
+	check(cards.size() == 2 and cards[0].size == cards[1].size and cards[0].size == ItemCard.SIZE, "cards keep one size")
+	if cards.size() == 2:
+		_click(cards[1].get_global_rect().get_center())
+		await process_frame
+	check(main.game.run.items.has(charm) and room.current_choice() == null, "clicking a card picks it")
+
 	main.queue_free()
 	await process_frame
 	_cleanup()

@@ -21,3 +21,11 @@ func is_available(state: GameState) -> bool:
 
 func apply(state: GameState) -> void:
 	state.learn(ability)
+
+
+func get_kind() -> StringName:
+	return &"ability"
+
+
+func get_color(_state: GameState) -> Color:
+	return ability.color
