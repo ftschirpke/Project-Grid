@@ -99,7 +99,7 @@ Decided by Jakob on 2026-12-12 (session interview):
 - **[Decided]** Items can be used at any time during the player's turn (before, between or
   after the moves), not during the enemy phase or while a choice is open.
 - **[Decided]** Input: **F** uses the active item, **1-3** the consumables (while a choice is
-  open the number keys pick instead). Clicking an item in the status column uses it too.
+  open the number keys pick instead). Clicking its slot in the hotbar (see 12) uses it too.
 - **[Decided]** Slots: **1 active item, 3 consumables**, passive items unlimited (rule
   switches `active_item_slots`, `consumable_slots`). A new item beyond that opens a choice:
   give up one of the old ones or leave the new one behind.
@@ -135,6 +135,9 @@ Decided by Jakob on 2026-12-12 (session interview):
   **[Default]** Damage the shield blocks does not count as lost health. After a flawless
   room the weight of Rare counts double and that of Legendary triple (with 70/25/5 the
   chances go from 70/25/5 to about 52/37/11 percent).
+- **[Decided] (2026-12-13)** The offer is sorted from the most common option to the rarest
+  (order of `data/rarities`), so the rarest sits on the right. Options without a rarity
+  (upgrade, healing) come first.
 - **[Default]** Offer: 2 items, 1 weapon, 1 ability upgrade (+1 damage, picked at random
   among the abilities the player has) and "Heal 2" (only offered when health is not full).
   All of it is in `data/rewards.tres`.
@@ -454,6 +457,29 @@ able to see what a step will do. Suggested for the prototype:
   projectiles act at once. Only when something active is on the board; the outcome is the
   same either way. Toggle with P (stored in `local/settings.cfg`); off means seamless as
   before. Core: `Game.pause_before_enemies`, the phase flagged `opens_enemy_phase`.
+
+### 12.1 Cards, hotbar and attack feedback (2026-12-13)
+
+Picked by the team from a page of mockups (Session 4).
+
+- **[Decided]** Every choice shows its options as **cards** in a row: colour box with a sign
+  for the kind, rarity band, name, kind, description and the number key. All cards have
+  one size; long text is cut off. The rarest tier glows. (`ItemCard`; options report
+  `get_kind()`, `get_rarity()`, `get_color()`.) Turning the cards over one by one, from
+  left to right, is a later addition.
+- **[Decided]** A **hotbar under the board** holds passive items, the active item (F), the
+  consumables (1-3) and the weapons, one slot each. Empty slots are dashed so the limits
+  show; a cooldown shades its slot like a clock. Hovering a slot shows the item's card.
+- **[Decided]** Telegraphed attacks are drawn **in the attacker's colour**, each enemy with
+  its own inset, with an arrow from the enemy (left out when the attack surrounds it).
+  Hovering a marked tile shows who strikes it and the damage added up. Health that the
+  marked attacks would take if the player stays **blinks red** (after the shield).
+  Telegraphs carry their damage (`Unit.telegraph_damage`).
+- **[Decided]** Hit feedback: the attacker **lunges** towards its target, damage **rises as
+  a number** from the unit hit ("blocked" for the shield), and a hit on the player **shakes
+  the board** and lets its edge glow red.
+- Not yet: the enemies act one after the other, so every lunge in an enemy phase plays at
+  the same moment.
 
 ## 13. Open questions for the designers
 
