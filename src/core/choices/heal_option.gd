@@ -19,3 +19,11 @@ func is_available(state: GameState) -> bool:
 
 func apply(state: GameState) -> void:
 	state.player.hp = mini(state.player.max_hp, state.player.hp + amount)
+
+
+func get_kind() -> StringName:
+	return &"heal"
+
+
+func get_color(_state: GameState) -> Color:
+	return Color(0.95, 0.3, 0.4)

@@ -29,3 +29,20 @@ func get_description(_state: GameState) -> String:
 func apply(state: GameState) -> void:
 	if old != null:
 		state.replace_item(old, item)
+
+
+## Shown as the item that would be given up (or the new one, if none).
+func _shown() -> ItemDef:
+	return old if old != null else item
+
+
+func get_kind() -> StringName:
+	return ItemDef.kind_id(_shown().kind)
+
+
+func get_rarity() -> StringName:
+	return _shown().rarity
+
+
+func get_color(_state: GameState) -> Color:
+	return _shown().color

@@ -5,7 +5,8 @@ extends ChoiceOption
 
 
 func get_label(_state: GameState) -> String:
-	return label if label != "" else "Weapon: %s" % weapon.display_name
+	# The card says it is a weapon.
+	return label if label != "" else weapon.display_name
 
 
 func get_description(_state: GameState) -> String:
@@ -18,3 +19,15 @@ func is_available(state: GameState) -> bool:
 
 func apply(state: GameState) -> void:
 	state.equip(weapon)
+
+
+func get_kind() -> StringName:
+	return &"weapon"
+
+
+func get_rarity() -> StringName:
+	return weapon.rarity
+
+
+func get_color(_state: GameState) -> Color:
+	return weapon.color()

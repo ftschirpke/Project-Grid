@@ -22,6 +22,11 @@ enum Kind {
 @export var effects: Array[ItemEffect] = []
 
 
+## &"item_passive", &"item_active" or &"item_consumable".
+static func kind_id(item_kind: Kind) -> StringName:
+	return [&"item_passive", &"item_active", &"item_consumable"][item_kind]
+
+
 ## The player uses it (an active item or a consumable).
 func is_usable() -> bool:
 	return kind != Kind.PASSIVE

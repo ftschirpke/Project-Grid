@@ -9,6 +9,9 @@ const BACKGROUND := Color(0.95, 0.95, 0.96)
 const ENEMY_PHASE_DELAY := 0.35
 const ENEMY_PHASE_HOLD := 0.25
 const KEYS_SECTION := "move_keys"
+## Choice cards: space between them and how many fit in one row.
+const CARD_GAP := 16
+const CARDS_PER_ROW := 5
 ## Key (by its position on a US keyboard) -> the move it makes, as a grid
 ## offset (y down). Every other move is made by clicking its tile on the
 ## board. Can be replaced in settings.cfg, see _load_settings().
@@ -45,7 +48,7 @@ var _abilities: AbilityPanel
 var _side: SidePanel
 var _choice_layer: Control
 var _choice_title: Label
-var _choice_buttons: VBoxContainer
+var _choice_cards: HFlowContainer
 var _shown_choice: Choice
 var _log: Array[String] = []
 ## Show the enemy phase as a separate beat (toggle with P).
@@ -129,20 +132,25 @@ func _build_ui() -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_choice_layer.add_child(center)
-	var panel := PanelContainer.new()
-	center.add_child(panel)
-	var panel_margin := Ui.margin(18)
-	panel.add_child(panel_margin)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
-	panel_margin.add_child(column)
+	column.add_theme_constant_override("separation", 18)
+	center.add_child(column)
 	_choice_title = Label.new()
-	_choice_title.add_theme_font_size_override("font_size", 22)
+	_choice_title.add_theme_font_size_override("font_size", 24)
+	_choice_title.add_theme_color_override("font_color", Color.WHITE)
 	_choice_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_choice_title)
-	_choice_buttons = VBoxContainer.new()
-	_choice_buttons.add_theme_constant_override("separation", 8)
-	column.add_child(_choice_buttons)
+	_choice_cards = HFlowContainer.new()
+	_choice_cards.alignment = FlowContainer.ALIGNMENT_CENTER
+	_choice_cards.add_theme_constant_override("h_separation", CARD_GAP)
+	_choice_cards.add_theme_constant_override("v_separation", CARD_GAP)
+	column.add_child(_choice_cards)
+	var hint := Label.new()
+	hint.text = "Number keys or click to pick"
+	hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(hint)
 
 	# Debug and editing layer, above everything else.
 	_sandbox = SandboxLayer.new()
@@ -420,20 +428,16 @@ func _update_choice() -> void:
 	if choice == _shown_choice:
 		return
 	_shown_choice = choice
-	for child in _choice_buttons.get_children():
-		child.queue_free()
+	Ui.clear(_choice_cards)
 	if choice == null:
 		return
 	_choice_title.text = choice.title
+	var per_row := mini(choice.options.size(), CARDS_PER_ROW)
+	_choice_cards.custom_minimum_size.x = per_row * ItemCard.SIZE.x + (per_row - 1) * CARD_GAP
 	for i in choice.options.size():
-		var option := choice.options[i]
-		var button := Button.new()
-		button.text = "%d.  %s\n%s" % [i + 1, option.get_label(game.state), option.get_description(game.state)]
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(420, 0)
-		button.pressed.connect(_choose.bind(i))
-		_choice_buttons.add_child(button)
+		var card := ItemCard.for_option(choice.options[i], game, str(i + 1) if i < 9 else "")
+		card.pressed.connect(_choose.bind(i))
+		_choice_cards.add_child(card)
 
 
 func _on_event(type: StringName, data: Dictionary) -> void:

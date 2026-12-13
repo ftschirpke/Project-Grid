@@ -29,3 +29,12 @@ func _find_effect(state: GameState) -> AbilityEffect:
 		if effect.kind() == effect_kind and effect.get(property) != null:
 			return effect
 	return null
+
+
+func get_kind() -> StringName:
+	return &"upgrade"
+
+
+func get_color(state: GameState) -> Color:
+	var ability := state.find_ability(ability_id)
+	return ability.color if ability != null else super(state)
