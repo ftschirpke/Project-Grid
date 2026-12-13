@@ -46,6 +46,7 @@ class Attack extends UnitAction:
 
 	func execute(unit: Unit, state: GameState) -> void:
 		unit.telegraph = []
+		unit.telegraph_damage = 0
 		state.emit_event(&"attack", {"unit": unit, "tiles": tiles})
 		for target in state.targets_on(tiles, unit):
 			state.damage_unit(target, damage, unit)
@@ -66,12 +67,16 @@ class Shoot extends UnitAction:
 		state.spawn_projectile(unit.pos, dir, speed, damage, unit)
 
 
-## Mark tiles as a visible warning for an attack on a later step.
+## Mark tiles as a visible warning for an attack on a later step, and how
+## much damage it will deal there.
 class Telegraph extends UnitAction:
 	var tiles: Array[Vector2i]
+	var damage: int
 
-	func _init(marked_tiles: Array[Vector2i]) -> void:
+	func _init(marked_tiles: Array[Vector2i], amount := 0) -> void:
 		tiles = marked_tiles
+		damage = amount
 
 	func execute(unit: Unit, _state: GameState) -> void:
 		unit.telegraph = tiles
+		unit.telegraph_damage = damage

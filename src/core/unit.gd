@@ -16,6 +16,8 @@ var active := false ## enemies idle until activated
 var memory: Dictionary = {}
 ## Tiles this unit has marked for an attack on its next action.
 var telegraph: Array[Vector2i] = []
+## Damage the telegraphed attack will deal (0 if unknown).
+var telegraph_damage := 0
 ## Progress of a multi-step move into slow terrain.
 var wade_target := GameState.NO_TILE
 var wade_progress := 0

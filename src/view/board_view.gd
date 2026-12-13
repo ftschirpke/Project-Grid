@@ -7,6 +7,17 @@ const DIM := Color(0.24, 0.24, 0.3)
 const GRID_LINE := Color(0, 0, 0, 0.6)
 const FLASH_TIME := 0.5
 const TRAIL_LENGTH := 6
+## Hit feedback: an attacker's lunge, a damage number rising, the board
+## shaking and its edge glowing red when the player is hit.
+const LUNGE_TIME := 0.26
+const LUNGE_REACH := 0.32
+const FLOAT_TIME := 0.9
+const FLOAT_RISE := 0.8
+const SHAKE_TIME := 0.26
+const SHAKE_STRENGTH := 7.0
+const EDGE_TIME := 0.6
+const HIT_RED := Color(0.86, 0.08, 0.12)
+const BLOCK_BLUE := Color(0.3, 0.55, 0.9)
 
 ## A tile was clicked that one of the player's moves leads to.
 signal move_requested(offset: Vector2i)
@@ -17,6 +28,10 @@ var previews: Array = []
 ## Text shown across the top of the board, e.g. during the enemy phase.
 var phase_banner := ""
 var _flashes: Array = [] # { tiles, color, time }
+var _lunges: Dictionary = {} # Unit -> { dir: Vector2, time }
+var _floats: Array = [] # { pos: Vector2i, text, color, time }
+var _shake := 0.0
+var _edge := 0.0
 var _hover := GameState.NO_TILE
 
 
@@ -29,6 +44,10 @@ func _init() -> void:
 func bind(new_game: Game) -> void:
 	game = new_game
 	_flashes.clear()
+	_lunges.clear()
+	_floats.clear()
+	_shake = 0.0
+	_edge = 0.0
 	queue_redraw()
 
 
@@ -78,6 +97,37 @@ func flash(tiles: Array, color: Color) -> void:
 	queue_redraw()
 
 
+## The attacker jumps a little towards the tiles it strikes. An attack on
+## its own surroundings makes it hop up instead.
+func lunge(unit: Unit, tiles: Array) -> void:
+	if tiles.is_empty():
+		return
+	var target := Vector2.ZERO
+	for pos: Vector2i in tiles:
+		target += Vector2(pos)
+	var dir := target / tiles.size() - Vector2(unit.pos)
+	_lunges[unit] = {"dir": dir.normalized() if dir.length() > 0.5 else Vector2.UP, "time": LUNGE_TIME}
+	_animate()
+
+
+## A number (or word) rising from a tile and fading out.
+func float_text(pos: Vector2i, text: String, color: Color) -> void:
+	_floats.append({"pos": pos, "text": text, "color": color, "time": FLOAT_TIME})
+	_animate()
+
+
+## The player was hit: shake the board and let its edge glow red.
+func shake() -> void:
+	_shake = SHAKE_TIME
+	_edge = EDGE_TIME
+	_animate()
+
+
+func _animate() -> void:
+	set_process(true)
+	queue_redraw()
+
+
 func _ready() -> void:
 	set_process(false)
 
@@ -86,7 +136,16 @@ func _process(delta: float) -> void:
 	for f in _flashes:
 		f.time -= delta
 	_flashes = _flashes.filter(func(f: Dictionary) -> bool: return f.time > 0.0)
-	if _flashes.is_empty():
+	for unit: Unit in _lunges.keys():
+		_lunges[unit].time -= delta
+		if _lunges[unit].time <= 0.0:
+			_lunges.erase(unit)
+	for f in _floats:
+		f.time -= delta
+	_floats = _floats.filter(func(f: Dictionary) -> bool: return f.time > 0.0)
+	_shake = maxf(0.0, _shake - delta)
+	_edge = maxf(0.0, _edge - delta)
+	if _flashes.is_empty() and _lunges.is_empty() and _floats.is_empty() and _shake <= 0.0 and _edge <= 0.0:
 		set_process(false)
 	queue_redraw()
 
@@ -118,6 +177,9 @@ func _draw() -> void:
 	var ts := _tile_size()
 	var font := get_theme_default_font()
 
+	if _shake > 0.0:
+		var strength := SHAKE_STRENGTH * _shake / SHAKE_TIME
+		draw_set_transform(Vector2(randf_range(-1, 1), randf_range(-1, 1)) * strength)
 	_draw_tiles(s, ts, font)
 	_draw_trail(s, ts)
 	_draw_telegraphs(s)
@@ -125,7 +187,11 @@ func _draw() -> void:
 	_draw_previews(ts)
 	_draw_units(s, ts, font)
 	_draw_flashes()
+	_draw_attackers_of_hover(s, ts, font)
+	_draw_floats(ts, font)
 	draw_rect(Rect2(_origin(), Vector2(s.width, s.height) * ts), Color.BLACK, false, 2.0)
+	draw_set_transform(Vector2.ZERO)
+	_draw_red_edge(s, ts)
 	_draw_phase_banner(s, ts, font)
 	_draw_end_banner(s, font)
 
@@ -176,16 +242,93 @@ func _draw_trail(s: GameState, ts: float) -> void:
 		DrawUtil.arrow(self, _center(from), _center(to), color, maxf(2.0, ts * 0.08), ts * 0.22)
 
 
+## Tiles an enemy will strike on its next action, in that enemy's colour.
+## Each enemy gets its own inset so overlapping attacks stay readable, and an
+## arrow points from the enemy to its attack unless the attack surrounds it.
 func _draw_telegraphs(s: GameState) -> void:
+	var ts := _tile_size()
+	var slot := 0
 	for enemy in s.enemies:
+		if enemy.telegraph.is_empty() or not enemy.is_alive():
+			continue
+		var color := enemy.def.color if enemy.def != null else HIT_RED
+		var inset := 2.0 + (slot % 4) * maxf(3.0, ts * 0.08)
+		slot += 1
 		for pos in enemy.telegraph:
 			if not s.is_visible(pos):
 				continue
-			var rect := _rect(pos, 2.0)
-			draw_rect(rect, Color(1, 0, 0, 0.28))
-			draw_rect(rect, Color(0.85, 0, 0), false, 3.0)
-			draw_line(rect.position, rect.end, Color(0.85, 0, 0, 0.7), 2.0)
-			draw_line(Vector2(rect.end.x, rect.position.y), Vector2(rect.position.x, rect.end.y), Color(0.85, 0, 0, 0.7), 2.0)
+			var rect := _rect(pos, inset)
+			draw_rect(rect, Color(color, 0.2))
+			draw_rect(rect, color, false, 3.0)
+		if _surrounds(enemy.telegraph, enemy.pos) or not s.is_visible(enemy.pos):
+			continue
+		var nearest := enemy.telegraph[0]
+		for pos in enemy.telegraph:
+			if Vector2(pos - enemy.pos).length() < Vector2(nearest - enemy.pos).length():
+				nearest = pos
+		DrawUtil.arrow(self, _center(enemy.pos), _center(nearest), Color(color, 0.85), maxf(2.0, ts * 0.06), ts * 0.2)
+
+
+## `pos` lies inside the box around `tiles`.
+static func _surrounds(tiles: Array[Vector2i], pos: Vector2i) -> bool:
+	var box := Rect2i(tiles[0], Vector2i.ONE)
+	for tile in tiles:
+		box = box.expand(tile).expand(tile + Vector2i.ONE)
+	return box.has_point(pos)
+
+
+## With the mouse over a tile that will be struck: arrows from every
+## attacker, their frames, and the damage they deal there added up.
+func _draw_attackers_of_hover(s: GameState, ts: float, font: Font) -> void:
+	if _hover == GameState.NO_TILE or not s.is_visible(_hover):
+		return
+	var attackers := s.attackers_of(_hover)
+	if attackers.is_empty():
+		return
+	var parts: PackedStringArray = []
+	for enemy in attackers:
+		var color := enemy.def.color if enemy.def != null else HIT_RED
+		draw_rect(_rect(enemy.pos, 1.0), color, false, maxf(3.0, ts * 0.08))
+		if enemy.pos != _hover:
+			DrawUtil.arrow(self, _center(enemy.pos), _center(_hover), color, maxf(2.5, ts * 0.08), ts * 0.24)
+		parts.append("%s %d" % [enemy.display_name(), enemy.telegraph_damage])
+	var text := " + ".join(parts)
+	if attackers.size() > 1:
+		text += " = %d" % s.threat_at(_hover)
+	text += " damage"
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 14.0
+	var tile := _rect(_hover)
+	var box := Rect2(Vector2(tile.get_center().x - width * 0.5, tile.position.y - 26.0), Vector2(width, 22))
+	var board := Rect2(_origin(), Vector2(s.width, s.height) * ts)
+	box.position.x = clampf(box.position.x, board.position.x, board.end.x - width)
+	if box.position.y < board.position.y:
+		box.position.y = tile.end.y + 4.0
+	draw_rect(box, Color(0.1, 0.1, 0.12, 0.92))
+	DrawUtil.text_centered(self, font, box, text, 13, Color.WHITE)
+
+
+func _draw_floats(ts: float, font: Font) -> void:
+	var size_px := int(maxf(20.0, ts * 0.6))
+	for f in _floats:
+		var p: float = 1.0 - f.time / FLOAT_TIME
+		var center := _center(f.pos) - Vector2(0, ts * (0.2 + FLOAT_RISE * p))
+		var alpha := 1.0 - p * p
+		var rect := Rect2(center - Vector2(ts, size_px * 0.5), Vector2(ts * 2.0, size_px))
+		var color: Color = f.color
+		draw_string_outline(font, Vector2(rect.position.x, rect.position.y + rect.size.y * 0.5 + size_px * 0.36), f.text, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, size_px, 5, Color(1, 1, 1, alpha))
+		DrawUtil.text_centered(self, font, rect, f.text, size_px, Color(color, alpha))
+
+
+## Red glow along the inside of the board's edge after the player is hit.
+func _draw_red_edge(s: GameState, ts: float) -> void:
+	if _edge <= 0.0:
+		return
+	var board := Rect2(_origin(), Vector2(s.width, s.height) * ts)
+	var strength := _edge / EDGE_TIME
+	var bands := 8
+	for i in bands:
+		var alpha := 0.5 * strength * (1.0 - float(i) / bands)
+		draw_rect(board.grow(-i * 4.0 - 2.0), Color(HIT_RED, alpha), false, 4.0)
 
 
 ## Where the player's moves lead: a dot on every tile a move other than the
@@ -233,6 +376,10 @@ func _draw_units(s: GameState, ts: float, font: Font) -> void:
 		if not s.is_visible(enemy.pos):
 			continue
 		var rect := _rect(enemy.pos, ts * 0.16)
+		if _lunges.has(enemy):
+			var lunge: Dictionary = _lunges[enemy]
+			var p: float = 1.0 - lunge.time / LUNGE_TIME
+			rect.position += lunge.dir * sin(PI * p) * LUNGE_REACH * ts
 		var color := enemy.def.color
 		if not enemy.active:
 			color = color.lerp(Color(0.75, 0.75, 0.75), 0.55)
