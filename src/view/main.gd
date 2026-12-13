@@ -46,6 +46,7 @@ var _aids_dirty := false
 var _board: BoardView
 var _abilities: AbilityPanel
 var _side: SidePanel
+var _hotbar: HotBar
 var _choice_layer: Control
 var _choice_title: Label
 var _choice_cards: HFlowContainer
@@ -112,15 +113,22 @@ func _build_ui() -> void:
 	_abilities.custom_minimum_size = Vector2(250, 0)
 	row.add_child(_abilities)
 
+	# The board, with the hotbar of items and weapons under it.
+	var middle := VBoxContainer.new()
+	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	middle.add_theme_constant_override("separation", 10)
+	row.add_child(middle)
 	_board = BoardView.new()
 	_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_board.move_requested.connect(_move)
-	row.add_child(_board)
+	middle.add_child(_board)
+	_hotbar = HotBar.new()
+	_hotbar.item_clicked.connect(_use_item)
+	middle.add_child(_hotbar)
 
 	_side = SidePanel.new()
 	_side.custom_minimum_size = Vector2(290, 0)
-	_side.item_clicked.connect(_use_item)
 	row.add_child(_side)
 
 	# Pick-one-of-N overlay.
@@ -275,6 +283,7 @@ func _bind_state() -> void:
 	_board.bind(game)
 	_abilities.bind(game)
 	_side.bind(game)
+	_hotbar.bind(game)
 	_refresh()
 
 
@@ -408,6 +417,7 @@ func _refresh() -> void:
 	_board.queue_redraw()
 	_abilities.queue_redraw()
 	_side.queue_redraw()
+	_hotbar.queue_redraw()
 	_update_choice()
 
 
