@@ -7,6 +7,10 @@ const CELL := 20.0
 const AREA_X := 150.0
 const NO_CLASS_TITLE := "No Class"
 const NO_WEAPON_LINE := "no weapon"
+## Space between two abilities; less when the list would not fit otherwise
+## (a weapon with four abilities, like the Fan of Knives).
+const GAP := 18.0
+const MIN_GAP := 4.0
 
 var game: Game
 
@@ -24,8 +28,37 @@ func _draw() -> void:
 	draw_line(Vector2(0, 28), Vector2(168, 28), DrawUtil.INK, 1.5)
 	DrawUtil.text(self, font, Vector2(0, 44), _weapon_line(), 13, DrawUtil.MUTED)
 	var y := 60.0
+	var gap := _gap(y)
 	for ability in game.state.abilities:
-		y = _draw_ability(ability, y, font) + 18.0
+		y = _draw_ability(ability, y, font) + gap
+
+
+func _gap(top: float) -> float:
+	var count := game.state.abilities.size()
+	if count < 2:
+		return GAP
+	var bottom := top
+	for ability in game.state.abilities:
+		bottom += _ability_height(ability)
+	return clampf((size.y - bottom) / (count - 1), MIN_GAP, GAP)
+
+
+## Height _draw_ability() takes for `ability`, without drawing it.
+func _ability_height(ability: AbilityDef) -> float:
+	var y := 0
+	var lo_y := 0
+	var hi_y := 0
+	for offset in ability.sequence_offsets():
+		y += offset.y
+		lo_y = mini(lo_y, y)
+		hi_y = maxi(hi_y, y)
+	var pattern_height := (hi_y - lo_y) * CELL * 1.2 + 16.0
+	var area_lo := -1
+	var area_hi := 1
+	for o in ability.area_offsets(0):
+		area_lo = mini(area_lo, o.y)
+		area_hi = maxi(area_hi, o.y)
+	return 64.0 + maxf(pattern_height, (area_hi - area_lo + 1) * CELL)
 
 
 func _title() -> String:
@@ -46,7 +79,8 @@ func _draw_ability(ability: AbilityDef, top: float, font: Font) -> float:
 	draw_rect(Rect2(0, top + 2, 14, 14), ability.color)
 	DrawUtil.text(self, font, Vector2(22, top + 15), ability.display_name, 17)
 	DrawUtil.text(self, font, Vector2(0, top + 36), ability.describe(), 14)
-	var note := "any rotation" if ability.rotatable else "this direction only"
+	var note := "melee, " if ability.melee else "ranged, "
+	note += "any rotation" if ability.rotatable else "this direction only"
 	note += ", also mirrored" if ability.mirrorable else ", never mirrored"
 	DrawUtil.text(self, font, Vector2(0, top + 53), note, 11, DrawUtil.MUTED)
 	var diagram_top := top + 64.0

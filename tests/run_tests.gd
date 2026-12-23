@@ -614,6 +614,399 @@ func test_new_ability_pickup() -> void:
 	eq(fired.get(6), ["Spear Throw", "Lance"], "both again on move 6")
 
 
+# --- priority, the Fan of Knives weapon and its knives ---------------------
+
+const KNIVES := &"fan_of_knives"
+const ALL_KNIFE_MOVES: Array[String] = ["knife_stab", "knife_throw", "back_off", "twist_and_pull"]
+const FAN_PATH := "res://data/weapons/fan_of_knives.tres"
+
+
+## Game whose player carries only a Fan of Knives holding the named abilities
+## (data/abilities file names), with its 5 knives, and every enemy stunned so
+## it stays put.
+func knife_game(room: String, ids: Array[String], overrides: Dictionary = {}) -> Game:
+	var o := NO_KILL_WIN.duplicate()
+	o.merge(overrides, true)
+	var game := make(room, o)
+	var fan := (load(FAN_PATH) as WeaponDef).duplicate() as WeaponDef
+	var list: Array[AbilityDef] = []
+	for id in ids:
+		list.append(load("res://data/abilities/%s.tres" % id) as AbilityDef)
+	fan.abilities = list
+	for carried in game.state.weapons.duplicate():
+		game.state.unequip(carried)
+	game.state.equip(fan)
+	for e in game.state.enemies:
+		e.stun = 99
+	return game
+
+
+func ability_ids(weapon: WeaponDef) -> Array:
+	return weapon.abilities.map(func(a: AbilityDef) -> String: return String(a.id))
+
+
+func test_every_move_has_a_unique_priority() -> void:
+	var by_id := {}
+	for res in ContentLoader.load_dir(_base.abilities_dir):
+		by_id[(res as AbilityDef).id] = (res as AbilityDef).priority
+	var numbers: Array = by_id.values()
+	numbers.sort()
+	eq(numbers, range(1, by_id.size() + 1), "priorities are 1 to the number of moves")
+	for id in ALL_KNIFE_MOVES:
+		check(by_id[StringName(id)] > 7, "%s comes after every older move" % id)
+	for id in ["arcane_bolt", "nova", "piercing_shot", "volley"]:
+		check(by_id[StringName(id)] > 11, "%s comes after the knife moves" % id)
+
+
+func test_fan_of_knives_is_a_common_weapon_with_five_knives() -> void:
+	var fan := load(FAN_PATH) as WeaponDef
+	eq(ability_ids(fan), ALL_KNIFE_MOVES as Array, "the four knife moves")
+	eq([fan.display_name, fan.rarity, fan.ammo, fan.ammo_name], ["Fan of Knives", &"common", 5, "Knives"], "common, 5 knives")
+	eq(ability_ids(load("res://data/weapons/spear.tres")), ["spear_throw", "spear_thrust"], "the spear keeps the spear moves")
+	for weapon in _base.player.weapons:
+		check(weapon.ammo == 0, "the starting weapon has no ammo")
+		for ability in weapon.abilities:
+			check(not ALL_KNIFE_MOVES.has(String(ability.id)), "no knife move at the start")
+
+
+func test_priority_beats_list_order() -> void:
+	var game := knife_game("#......P.c", ["back_off", "spear_throw"] as Array[String])
+	var fired := record_abilities(game)
+	moves(game, "LRLL")
+	eq(fired.get(4), ["Spear Throw", "Back Off!"], "priority 1 first, although listed second")
+
+
+func test_knife_pool_comes_with_the_fan_of_knives() -> void:
+	var game := make(OPEN_ROOM, NO_KILL_WIN)
+	check(game.state.ammo_max.is_empty(), "no knives with the spear")
+	game.state.equip(load(FAN_PATH))
+	eq([game.state.ammo_in_hand(KNIVES), game.state.ammo_max.get(KNIVES)], [5, 5], "five knives come with the fan")
+	eq(game.state.ammo_name(KNIVES), "Knives", "called knives")
+	check(game.state.find_ability(&"knife_stab") != null, "with its moves")
+	check(game.state.find_ability(&"spear_throw") == null, "the spear was dropped (one weapon slot)")
+
+
+func test_knives_leave_with_the_fan_and_come_back_as_dropped() -> void:
+	var game := knife_game("P.B....", ["knife_stab"] as Array[String])
+	var boss := game.state.enemies[0]
+	moves(game, "R")
+	game.state.throw_ammo_to(Vector2i(5, 0), KNIVES)
+	eq([game.state.ammo_in_hand(KNIVES), boss.stuck_count(KNIVES), game.state.ground_count(Vector2i(5, 0), KNIVES)], [3, 1, 1], "3 in hand, 1 stuck, 1 on the ground")
+	var fan: WeaponDef = game.state.weapons[0]
+	var spear: WeaponDef = load("res://data/weapons/spear.tres")
+	game.state.equip(spear)
+	check(not game.state.weapons.has(fan), "taking the spear drops the fan (one weapon slot)")
+	check(game.state.ammo.is_empty() and game.state.ammo_max.is_empty(), "no knives without the fan")
+	eq(boss.stuck_count(KNIVES), 0, "the knife in the boss is gone")
+	check(game.state.ground.is_empty(), "and the one on the ground")
+	game.state.equip(fan)
+	eq([game.state.ammo_in_hand(KNIVES), game.state.ammo_max.get(KNIVES)], [3, 5], "back with the 3 knives it was dropped with, not refilled")
+	game.state.equip(spear)
+	game.state.equip(fan)
+	eq(game.state.ammo_in_hand(KNIVES), 3, "dropping and taking it again never refills")
+
+
+func knife_weapon(id: StringName, ability_names: Array[String]) -> WeaponDef:
+	var weapon := WeaponDef.new()
+	weapon.id = id
+	weapon.display_name = String(id)
+	for name in ability_names:
+		weapon.abilities.append(load("res://data/abilities/%s.tres" % name) as AbilityDef)
+	return weapon
+
+
+func test_any_knife_move_brings_the_knives() -> void:
+	eq((load("res://data/abilities/knife_throw.tres") as AbilityDef).ammo_pools(), [KNIVES], "knife throw uses the knives")
+	eq((load("res://data/abilities/twist_and_pull.tres") as AbilityDef).ammo_pools(), [KNIVES], "twist and pull too (it pulls them)")
+	eq((load("res://data/abilities/spear_throw.tres") as AbilityDef).ammo_pools(), [], "spear throw does not")
+	var game := make(OPEN_ROOM, NO_KILL_WIN)
+	game.state.equip(knife_weapon(&"custom", ["spear_throw", "knife_throw"] as Array[String]))
+	eq([game.state.ammo_in_hand(KNIVES), game.state.ammo_max.get(KNIVES)], [5, 5], "a custom weapon with a knife move: the fan's five knives")
+	eq(game.state.ammo_name(KNIVES), "Knives", "called knives, as on the fan")
+	game.state.equip(knife_weapon(&"plain", ["spear_throw"] as Array[String]))
+	check(game.state.ammo_max.is_empty(), "a weapon without knife moves: no knives")
+	var learned := make(OPEN_ROOM, NO_KILL_WIN)
+	learned.state.learn(load("res://data/abilities/knife_stab.tres"))
+	eq(learned.state.ammo_in_hand(KNIVES), 5, "a knife move learned onto the spear brings them")
+	var next := make("PE.....c", {"rooms_per_run": 3})
+	next.config.rewards = null
+	next.state.equip(knife_weapon(&"custom", ["knife_throw"] as Array[String]))
+	next.state.ammo[KNIVES] = 1
+	moves(next, "R")
+	next.next_room()
+	eq(next.state.ammo_in_hand(KNIVES), 5, "refilled in the next room like the fan's")
+
+
+func test_swapping_knife_weapons_keeps_the_knives() -> void:
+	var game := knife_game("P.B....", ["knife_stab"] as Array[String])
+	var boss := game.state.enemies[0]
+	moves(game, "R")
+	game.state.throw_ammo_to(Vector2i(5, 0), KNIVES)
+	game.state.equip(knife_weapon(&"custom", ["knife_throw"] as Array[String]))
+	check(not game.state.weapons.any(func(w: WeaponDef) -> bool: return w.id == KNIVES), "the fan was dropped")
+	eq([game.state.ammo_in_hand(KNIVES), boss.stuck_count(KNIVES), game.state.ground_count(Vector2i(5, 0), KNIVES)], [3, 1, 1], "the knives stay: in hand, stuck and on the ground")
+	game.state.equip(load("res://data/weapons/spear.tres"))
+	check(game.state.ammo_max.is_empty() and boss.stuck.is_empty() and game.state.ground.is_empty(), "no knife move left: the knives go")
+	game.state.equip(knife_weapon(&"custom", ["knife_stab"] as Array[String]))
+	eq(game.state.ammo_in_hand(KNIVES), 3, "back with the 3 that were in hand, not refilled")
+
+
+func test_sandbox_weapons_define_the_knives() -> void:
+	var game := make(OPEN_ROOM, NO_KILL_WIN)
+	var fan := (load(FAN_PATH) as WeaponDef).duplicate() as WeaponDef
+	fan.ammo = 3
+	game.weapon_types = [fan] as Array[WeaponDef]
+	game.state.equip(knife_weapon(&"custom", ["knife_throw"] as Array[String]))
+	eq(game.state.ammo_max.get(KNIVES), 3, "the pool size comes from the weapons the game was given")
+	game.weapon_types = [] as Array[WeaponDef]
+	game.state.unequip(game.state.weapons[0])
+	game.state.equip(knife_weapon(&"custom", ["knife_throw"] as Array[String]))
+	check(game.state.ammo_max.is_empty(), "with no fan of knives anywhere there is no pool to take knives from")
+
+
+func test_knives_refill_in_every_room() -> void:
+	var game := make("PE.....c", {"rooms_per_run": 4})
+	game.config.rewards = null
+	var fan: WeaponDef = load(FAN_PATH)
+	game.state.equip(fan)
+	game.state.ammo[KNIVES] = 1
+	game.state.throw_ammo_to(Vector2i(4, 0), KNIVES)
+	game.state.stick_ammo(game.state.enemies[0], KNIVES)
+	moves(game, "R")
+	game.next_room()
+	eq([game.state.ammo_in_hand(KNIVES), game.state.ammo_max.get(KNIVES)], [5, 5], "all five back in hand in the next room")
+	check(game.state.ground.is_empty(), "none on the ground")
+	game.state.ammo[KNIVES] = 2
+	game.state.equip(load("res://data/weapons/spear.tres"))
+	moves(game, "R")
+	game.next_room()
+	check(game.state.ammo_max.is_empty(), "no knives while the fan is not carried")
+	game.state.equip(fan)
+	eq(game.state.ammo_in_hand(KNIVES), 5, "taken again in a later room: full, as every room starts")
+
+
+func test_hourglass_brings_the_knives_back() -> void:
+	var game := make("PE..\n....\n...c", {"rooms_per_run": 3, "win_on_all_enemies_dead": false})
+	game.config.rewards = null
+	game.state.equip(load(FAN_PATH))
+	var glass := usable(ItemDef.Kind.CONSUMABLE, RestartRoomEffect.new(), &"glass")
+	game.state.gain_item(glass)
+	moves(game, "R")
+	game.next_room()
+	game.state.stick_ammo(game.state.enemies[0], KNIVES)
+	game.state.throw_ammo_to(Vector2i(1, 1), KNIVES)
+	eq(game.state.ammo_in_hand(KNIVES), 3, "two knives used")
+	eq(game.use_item(glass), true, "hourglass used")
+	eq([game.state.ammo_in_hand(KNIVES), game.state.ammo_max.get(KNIVES)], [5, 5], "all five back, as on entering the room")
+	check(game.state.ground.is_empty(), "none on the ground")
+	check(game.state.enemies.all(func(e: Unit) -> bool: return e.stuck.is_empty()), "none stuck in an enemy")
+
+
+func test_knife_stab_counts_and_sticks_knives() -> void:
+	var game := knife_game("P.B....", ["knife_stab"] as Array[String])
+	var boss := game.state.enemies[0]
+	var fired := record_abilities(game)
+	moves(game, "R")
+	eq(fired.get(1), ["Knife Stab"], "one step, enemy right in front")
+	eq([boss.hp, boss.stuck_count(KNIVES), game.state.ammo_in_hand(KNIVES)], [5, 1, 4], "1 damage, a knife stuck")
+	moves(game, "LR")
+	eq([boss.hp, boss.stuck_count(KNIVES), game.state.ammo_in_hand(KNIVES)], [3, 2, 3], "1 + 1 per knife already in it")
+	moves(game, "LR")
+	eq(game.state.enemies.size(), 0, "1 + 2 kills it")
+	eq(game.state.ground_count(Vector2i(2, 0), KNIVES), 3, "all its knives drop where it died, the killing one too")
+	moves(game, "R")
+	eq(game.state.ammo_in_hand(KNIVES), 5, "stepping on them picks them up")
+	check(game.state.ground.is_empty(), "nothing left on the ground")
+
+
+func test_knife_stab_needs_an_enemy_and_a_knife() -> void:
+	var game := knife_game(OPEN_ROOM, ["knife_stab"] as Array[String])
+	var fired := record_abilities(game)
+	moves(game, "R")
+	eq(fired.size(), 0, "no enemy in front, no stab")
+	var empty := knife_game("P.c", ["knife_stab"] as Array[String])
+	empty.state.ammo[KNIVES] = 0
+	fired = record_abilities(empty)
+	moves(empty, "R")
+	eq(fired.size(), 0, "no knife in hand, no stab")
+
+
+func test_knife_picked_up_is_usable_on_the_same_step() -> void:
+	var game := knife_game("P.c", ["knife_stab"] as Array[String])
+	game.state.ammo[KNIVES] = 0
+	game.state.drop_ammo(Vector2i(1, 0), KNIVES, 1)
+	var fired := record_abilities(game)
+	moves(game, "R")
+	eq(fired.get(1), ["Knife Stab"], "the knife picked up on this step is thrown right away")
+	eq(game.state.enemies[0].stuck_count(KNIVES), 1, "and sticks")
+
+
+func test_knife_throw_hits_a_far_enemy() -> void:
+	# Visibility counts as the player saw the board when making the move.
+	var game := knife_game("P.....B...", ["knife_throw"] as Array[String])
+	var boss := game.state.enemies[0]
+	var tiles := []
+	game.state.event.connect(func(type: StringName, data: Dictionary) -> void:
+		if type == &"ability_fired":
+			tiles.assign(data.tiles))
+	moves(game, "R")
+	eq([boss.hp, boss.stuck_count(KNIVES), game.state.ammo_in_hand(KNIVES)], [5, 1, 4], "hit and stuck")
+	eq(tiles, [Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0), Vector2i(5, 0), Vector2i(6, 0)], "the flight path, ending on the enemy")
+
+
+func test_knife_throw_needs_room_and_a_visible_target() -> void:
+	var cases := {
+		"P..c": "enemy 2 fields ahead: no room to throw",
+		"P...#..c": "enemy behind a wall",
+		"P........c": "enemy hidden in fog (8 fields, vision 6)",
+	}
+	for room: String in cases:
+		var game := knife_game(room, ["knife_throw"] as Array[String])
+		var fired := record_abilities(game)
+		moves(game, "R")
+		eq(fired.size(), 0, cases[room])
+	var far := knife_game("P...........c", ["knife_throw"] as Array[String], {"fog_enabled": false})
+	var fired := record_abilities(far)
+	moves(far, "R")
+	eq(fired.size(), 0, "11 fields away: out of range")
+	var ten := knife_game("P..........c", ["knife_throw"] as Array[String], {"fog_enabled": false})
+	moves(ten, "R")
+	eq(ten.state.enemies[0].stuck_count(KNIVES), 1, "10 fields away: hit")
+
+
+func test_knife_throw_drops_at_max_range() -> void:
+	var game := knife_game("P...............", ["knife_throw"] as Array[String], {"fog_enabled": false})
+	var effect := game.state.abilities[0].effects[0]
+	var path := game.state.effect_tiles(game.state.abilities[0], Vector2i(1, 0), 1, effect)
+	eq(path.size(), 10, "flies 10 fields")
+	effect.apply(game.state, game.state.player, path)
+	eq(game.state.ground_count(Vector2i(11, 0), KNIVES), 1, "drops on the 10th field when nothing stops it")
+
+
+func test_back_off_throws_back_the_way_you_came() -> void:
+	var game := knife_game("..c.....P..c", ["back_off"] as Array[String])
+	var behind := game.state.enemies[1]
+	var fired := record_abilities(game)
+	moves(game, "LRLL")
+	eq(fired.get(4), ["Back Off!"], "a move, then two steps back in one turn")
+	eq([behind.stuck_count(KNIVES), game.state.enemies[0].stuck_count(KNIVES)], [1, 0], "thrown the way you came, into the enemy there")
+	eq(game.state.ammo_in_hand(KNIVES), 4, "one knife used")
+	var wall := knife_game("#c....P", ["back_off"] as Array[String])
+	wall.state.player.pos = Vector2i(3, 0)
+	moves(wall, "RLRR")
+	eq([wall.state.enemies[0].stuck_count(KNIVES), wall.state.ammo_in_hand(KNIVES)], [1, 4], "hits the first enemy behind the player")
+
+
+func test_back_off_needs_a_lead_in_and_one_turn() -> void:
+	var cases := {
+		"LL": "no move before the two steps",
+		"LLLL": "walking straight on: the move before goes the same way",
+		"RLL": "the two steps are split over two turns",
+	}
+	for sequence: String in cases:
+		var game := knife_game("#....P.c..", ["back_off"] as Array[String], {"fog_enabled": false})
+		var fired := record_abilities(game)
+		moves(game, sequence)
+		eq(fired.size(), 0, cases[sequence])
+	var control := knife_game("#....P.c..", ["back_off"] as Array[String], {"fog_enabled": false})
+	var thrown := record_abilities(control)
+	moves(control, "LRLL")
+	eq(thrown.get(4), ["Back Off!"], "the same room with a lead-in fires")
+	var side := knife_game(".........\n........c\n........P", ["back_off"] as Array[String])
+	var fired := record_abilities(side)
+	moves(side, "LULL")
+	eq(fired.get(4), ["Back Off!"], "a sideways move first works too")
+
+
+func test_back_off_lead_in_can_be_any_kind_of_move() -> void:
+	var leads := {
+		"stay": Vector2i.ZERO,
+		"diagonal": Vector2i(-1, -1),
+		"knight": Vector2i(-2, -1),
+	}
+	for move: String in leads:
+		var game := knife_game("...........\n...........\n..........c\n.........Pc", ["back_off"] as Array[String])
+		game.state.moves.append(load("res://data/moves/%s.tres" % move) as MoveDef)
+		var fired := record_abilities(game)
+		moves(game, "L")
+		eq(game.try_offset(leads[move]), true, "the %s move is made" % move)
+		moves(game, "LL")
+		eq(fired.get(4), ["Back Off!"], "a %s move before the two steps counts as a lead-in" % move)
+
+
+func test_back_off_needs_an_enemy_to_throw_at() -> void:
+	var cases := {
+		"........P...": "no enemy back the way you came",
+		"........P.#c": "the enemy is behind a wall",
+		"........P.....c": "the enemy is hidden in fog (8 fields back, 7 from where the last step started, vision 6)",
+	}
+	for room: String in cases:
+		var game := knife_game(room, ["back_off"] as Array[String])
+		var fired := record_abilities(game)
+		moves(game, "LRLL")
+		eq(fired.size(), 0, cases[room])
+		eq(game.state.ammo_in_hand(KNIVES), 5, "no knife thrown: %s" % cases[room])
+	var far := knife_game("........P........c", ["back_off"] as Array[String], {"fog_enabled": false})
+	var fired := record_abilities(far)
+	moves(far, "LRLL")
+	eq(fired.size(), 0, "11 fields back: out of range")
+	var ten := knife_game("........P.......c", ["back_off"] as Array[String], {"fog_enabled": false})
+	moves(ten, "LRLL")
+	eq(ten.state.enemies[0].stuck_count(KNIVES), 1, "10 fields back: hit")
+
+
+func test_back_off_needs_the_fields_passed_free() -> void:
+	var game := knife_game("c..P....", ["back_off"] as Array[String])
+	moves(game, "RLR")
+	# An enemy moves onto the field just left behind.
+	var chaser := Unit.new()
+	chaser.def = load("res://data/enemies/chaser.tres")
+	chaser.hp = 2
+	chaser.stun = 99
+	chaser.pos = Vector2i(3, 0)
+	game.state.enemies.append(chaser)
+	var fired := record_abilities(game)
+	moves(game, "R")
+	eq(fired.size(), 0, "an enemy in the fields passed blocks the throw")
+
+
+func test_twist_and_pull_regains_the_knives() -> void:
+	var game := knife_game("P.B....", ["knife_stab", "twist_and_pull"] as Array[String])
+	var boss := game.state.enemies[0]
+	var fired := record_abilities(game)
+	moves(game, "R")
+	moves(game, "L")
+	eq(fired.get(2), ["Twist & Pull"], "step up and back down")
+	eq([boss.hp, boss.stuck_count(KNIVES), game.state.ammo_in_hand(KNIVES)], [2, 0, 5], "3 damage per knife, all back in hand")
+
+	var kill := knife_game("P.c....", ["knife_stab", "twist_and_pull"] as Array[String])
+	moves(kill, "RL")
+	eq(kill.state.enemies.size(), 0, "the pull kills the chaser")
+	check(kill.state.ground.is_empty(), "the pulled knives do not drop as well")
+	eq(kill.state.ammo_in_hand(KNIVES), 5, "all five in hand")
+
+
+func test_twist_and_pull_without_knives_in_hand() -> void:
+	var game := knife_game("P.c....", ["knife_stab", "twist_and_pull"] as Array[String])
+	moves(game, "R")
+	game.state.ammo[KNIVES] = 0
+	var fired := record_abilities(game)
+	moves(game, "L")
+	eq(fired.get(2), ["Twist & Pull"], "fires with an empty hand")
+	eq(game.state.ammo_in_hand(KNIVES), 1, "and gets the knife back")
+
+
+func test_last_knife_goes_to_the_higher_priority_move() -> void:
+	var game := knife_game("c..P..", ["back_off", "knife_stab"] as Array[String])
+	moves(game, "LRL")
+	game.state.ammo[KNIVES] = 1
+	var p := game.preview(L)
+	eq(p.hits.map(func(h: Dictionary) -> String: return h.ability.display_name), ["Knife Stab"], "the preview shows only the stab")
+	var fired := record_abilities(game)
+	moves(game, "L")
+	eq(fired.get(4), ["Knife Stab"], "the stab takes the last knife, Back Off! does not fire")
+
+
 # --- vision ------------------------------------------------------------------
 
 func test_walls_block_sight_and_activation() -> void:
@@ -985,7 +1378,7 @@ func test_default_design_plays_like_the_shipped_game() -> void:
 	var design := Design.from_defaults(_base)
 	check(design.is_usable(), "usable")
 	eq([design.width(), design.height()], [16, 16], "room size")
-	eq(design.abilities.size(), 11, "all abilities listed")
+	eq(design.abilities.size(), 15, "all abilities listed")
 	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
 	eq(game.state.enemies.size(), 6, "six enemies")
 	eq(game.state.player.pos, Vector2i(5, 15), "player start")
@@ -1101,8 +1494,8 @@ func test_design_survives_saving_and_loading() -> void:
 	eq(loaded.enemy_by_symbol("B").max_health, 11, "enemy tuning")
 	eq(loaded.abilities[0].mirrorable, true, "ability flag")
 	eq(loaded.invulnerable, true, "testing aid")
-	eq(loaded.abilities.size(), 12, "added ability kept")
-	var again := loaded.abilities[11]
+	eq(loaded.abilities.size(), 16, "added ability kept")
+	var again := loaded.abilities[15]
 	eq([again.id, again.sequence], [&"custom_1", pat([U, L, U])], "its id and pattern")
 	eq([(again.effects[0] as StunEffect).turns, again.effects[0].area], [3, [Vector2i(1, 1)]], "its effect with its own area")
 	eq(loaded.player.weapons[0].abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust", &"custom_1"], "the carried weapon has the added ability")
@@ -1172,7 +1565,7 @@ func test_design_from_before_move_types_is_upgraded() -> void:
 	eq(loaded.player.classes.map(func(c: ClassDef) -> StringName: return c.id), [&"fighter"], "a player who only steps is a fighter")
 	check(loaded.class_by_id(&"mage").moves.all(func(m: MoveDef) -> bool: return loaded.moves.has(m)), "class moves are entries of the list")
 	eq(loaded.player.moves.size(), 0, "the player owns no moves directly any more")
-	eq(loaded.weapons.map(func(w: WeaponDef) -> StringName: return w.id), [&"bow", &"halberd", &"runeblade", &"spear", &"staff", &"sword", &"weapon_1"], "it gets the default weapons and one of its own")
+	eq(loaded.weapons.map(func(w: WeaponDef) -> StringName: return w.id), [&"bow", &"fan_of_knives", &"halberd", &"runeblade", &"spear", &"staff", &"sword", &"weapon_1"], "it gets the default weapons and one of its own")
 	eq([loaded.rarities.size(), loaded.player.weapons[0].rarity], [3, &"common"], "and the rarities, its own weapon being common")
 	eq(loaded.player.weapons.map(func(w: WeaponDef) -> String: return w.display_name), [Design.UPGRADED_WEAPON_NAME], "its loose abilities became a weapon the player carries")
 	eq(loaded.player.weapons[0].abilities, loaded.abilities.slice(0, 1), "holding exactly those abilities")
@@ -1326,7 +1719,7 @@ func test_design_classes() -> void:
 
 func test_design_weapons() -> void:
 	var design := Design.from_defaults(_base)
-	eq(design.weapons.map(func(w: WeaponDef) -> StringName: return w.id), [&"bow", &"halberd", &"runeblade", &"spear", &"staff", &"sword"], "the shipped weapons")
+	eq(design.weapons.map(func(w: WeaponDef) -> StringName: return w.id), [&"bow", &"fan_of_knives", &"halberd", &"runeblade", &"spear", &"staff", &"sword"], "the shipped weapons")
 	var spear := design.weapon_by_id(&"spear")
 	var sword := design.weapon_by_id(&"sword")
 	var bow := design.weapon_by_id(&"bow")
@@ -1445,7 +1838,7 @@ func test_weapon_roll_picks_rarity_then_weapon() -> void:
 	var game := make(OPEN_ROOM, NO_KILL_WIN)
 	var weapons := shipped_weapons()
 	var by_id := func(id: StringName) -> WeaponDef: return Design._by_id(weapons, id)
-	eq(weapon_ids(WeaponPool.obtainable(weapons, game.state)), ["halberd", "runeblade", "sword"],
+	eq(weapon_ids(WeaponPool.obtainable(weapons, game.state)), ["fan_of_knives", "halberd", "runeblade", "sword"],
 			"a fighter with the spear can get the weapons they can walk and do not carry")
 	var only := func(id: StringName) -> Array[Rarity]:
 		return [rarity(&"common", float(id == &"common")), rarity(&"rare", float(id == &"rare")), rarity(&"legendary", float(id == &"legendary"))] as Array[Rarity]
@@ -1494,9 +1887,9 @@ func test_design_rarities() -> void:
 	var design := Design.from_defaults(_base)
 	eq(design.rarities.map(func(r: Rarity) -> StringName: return r.id), [&"common", &"rare", &"legendary"], "the shipped rarities")
 	check(design.rarities[0] != ContentLoader.load_dir(_base.rarities_dir, Rarity)[0], "as the design's own copies")
-	eq(weapon_ids(design.rollable_weapons()), ["halberd", "runeblade", "sword"], "what the design's player can roll")
+	eq(weapon_ids(design.rollable_weapons()), ["fan_of_knives", "halberd", "runeblade", "sword"], "what the design's player can roll")
 	var chances := design.weapon_roll_chances()
-	eq(roundi(chances[design.weapon_by_id(&"sword")] * 100.0), 70, "the sword at the common weight")
+	eq([roundi(chances[design.weapon_by_id(&"sword")] * 100.0), roundi(chances[design.weapon_by_id(&"fan_of_knives")] * 100.0)], [35, 35], "the two common weapons share the common weight")
 	design.rarity_by_id(&"common").roll_weight = 0.0
 	design.rarity_by_id(&"legendary").roll_weight = 0.0
 	var rng := RandomNumberGenerator.new()
@@ -1521,10 +1914,10 @@ func test_design_from_before_rarities_is_upgraded() -> void:
 	if loaded == null:
 		return
 	eq([loaded.version, loaded.rarities.size()], [Design.VERSION, 3], "current, with the default rarities")
-	eq(weapon_ids(loaded.weapons), ["bow", "halberd", "runeblade", "spear", "staff", "sword"], "the new default weapons are added")
+	eq(weapon_ids(loaded.weapons), ["bow", "fan_of_knives", "halberd", "runeblade", "spear", "staff", "sword"], "the new default weapons are added")
 	eq([loaded.weapon_by_id(&"staff").rarity, loaded.weapon_by_id(&"sword").display_name], [&"rare", "My Sword"], "known weapons get their rarity and keep their edits")
 	check(loaded.weapon_by_id(&"halberd").abilities.all(func(a: AbilityDef) -> bool: return loaded.abilities.has(a)), "new weapons use the design's own abilities")
-	eq(weapon_ids(loaded.rollable_weapons()), ["halberd", "runeblade", "sword"], "and it rolls")
+	eq(weapon_ids(loaded.rollable_weapons()), ["fan_of_knives", "halberd", "runeblade", "sword"], "and it rolls")
 
 
 func test_shipped_weapons_play() -> void:
@@ -1745,15 +2138,30 @@ func test_shield_blocks_damage_first() -> void:
 	eq([game.state.player.shield, game.state.player.hp], [0, hp - 2], "the rest goes through")
 
 
-func test_shield_refills_in_every_room() -> void:
+func test_shield_is_never_recovered_and_carries_over() -> void:
 	var game := classic("PE.....c", {"rooms_per_run": 3})
-	game.state.gain_item(item(shield(1)))
+	game.state.gain_item(item(shield(2)))
 	game.state.damage_unit(game.state.player, 1)
-	eq(game.state.player.shield, 0, "used up")
+	eq(game.state.player.shield, 1, "one used up")
 	game.config.rewards = null
 	moves(game, "R")
 	game.next_room()
-	eq(game.state.player.shield, 1, "back in the next room, not stacked")
+	eq(game.state.player.shield, 1, "what is left carries over, nothing comes back")
+
+
+func test_room_shield_adds_up_from_room_to_room() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 4})
+	var per_room := shield(1)
+	per_room.every_room = true
+	game.state.gain_item(item(per_room))
+	eq(game.state.player.shield, 0, "nothing on gaining it")
+	game.config.rewards = null
+	moves(game, "R")
+	game.next_room()
+	eq(game.state.player.shield, 1, "one at the start of the next room")
+	moves(game, "R")
+	game.next_room()
+	eq(game.state.player.shield, 2, "and one more in the room after")
 
 
 func test_restart_empties_the_inventory() -> void:
@@ -1776,7 +2184,7 @@ func test_gain_item_option() -> void:
 func test_shipped_items_load() -> void:
 	var game := Game.new(_base)
 	var ids := game.item_types.map(func(i: ItemDef) -> StringName: return i.id)
-	eq(ids, [&"bomb", &"buckler", &"giants_heart", &"healing_potion", &"heart_charm", &"hourglass", &"shockwave_amulet", &"teleport_scroll", &"thunder_horn"], "all items in data/items")
+	eq(ids, [&"bag_of_dice", &"bomb", &"breakfast", &"buckler", &"close_combat_manual", &"fighting_spirit", &"four_leaf_clover", &"giants_heart", &"glasses", &"healing_potion", &"heart_charm", &"hourglass", &"jar_of_snails", &"momentum", &"plated_armor", &"shiny_sneakers", &"shockwave_amulet", &"spinach", &"teleport_scroll", &"thunder_horn", &"vikings_amulet", &"walking_stick", &"wide_cloak"], "all items in data/items")
 	for def: ItemDef in game.item_types:
 		check(def.describe() != "", "%s has a description" % def.id)
 
@@ -2059,8 +2467,8 @@ func test_reward_weapon_fits_the_class() -> void:
 		for o in game.state.current_choice().options:
 			if o is EquipWeaponOption:
 				seen[o.weapon.id] = true
-	check(not seen.has(&"staff") and not seen.has(&"bow") and not seen.has(&"spear"), "only weapons a Fighter can use (got %s)" % seen.keys())
-	check(seen.has(&"sword"), "the common one comes up")
+	check(not seen.has(&"staff") and not seen.has(&"bow") and not seen.has(&"spear"), "only weapons a Fighter can use (got %s)" % [seen.keys()])
+	check(seen.has(&"sword") and seen.has(&"fan_of_knives"), "the common ones come up")
 
 
 func test_picking_a_reward_weapon_swaps_the_weapon() -> void:
@@ -2153,6 +2561,593 @@ func test_shipped_rewards() -> void:
 	for id: StringName in rewards.flawless_weight_factors:
 		check(game.rarity_by_id(id) != null, "flawless factor for a known rarity: %s" % id)
 	check(rewards.extra_options.any(func(o: ChoiceOption) -> bool: return o is HealOption), "healing on offer")
+
+
+# --- the first item pool (2026-12-13) ------------------------------------------
+
+func shipped_item(id: String) -> ItemDef:
+	return load("res://data/items/%s.tres" % id)
+
+
+func test_first_pool_items_are_shipped_with_their_rarity() -> void:
+	var expected := {
+		"glasses": &"common", "walking_stick": &"common", "breakfast": &"common",
+		"plated_armor": &"common", "jar_of_snails": &"common",
+		"four_leaf_clover": &"rare", "shiny_sneakers": &"rare", "wide_cloak": &"rare",
+		"vikings_amulet": &"legendary",
+	}
+	for id: String in expected:
+		var def := shipped_item(id)
+		check(def != null, "%s loads" % id)
+		if def != null:
+			eq([def.rarity, def.kind], [expected[id], ItemDef.Kind.PASSIVE], "%s: rarity, passive" % id)
+
+
+func test_glasses_widen_vision_in_every_room() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 3})
+	game.state.gain_item(shipped_item("glasses"))
+	eq(game.state.vision_radius, 12.0, "six more")
+	game.config.rewards = null
+	moves(game, "R")
+	game.next_room()
+	eq(game.state.vision_radius, 12.0, "in the next room too, not stacked")
+
+
+func test_glasses_do_not_see_through_walls() -> void:
+	var game := classic("P.#.......c", NO_KILL_WIN)
+	game.state.gain_item(shipped_item("glasses"))
+	eq(game.state.is_visible(Vector2i(10, 0)), false, "the wall still blocks sight")
+
+
+func test_walking_stick_heals_every_n_moves() -> void:
+	var game := classic(OPEN_ROOM, NO_KILL_WIN)
+	var stick := item(WalkHealEffect.new(), &"stick")
+	stick.effects[0].steps = 3
+	game.state.gain_item(stick)
+	game.state.player.hp = 1
+	game.state.moves.append(load("res://data/moves/stay.tres"))
+	moves(game, "RL")
+	game.try_offset(Vector2i.ZERO)
+	eq([game.state.player.hp, game.run.counter(&"stick")], [1, 2], "standing still does not count")
+	moves(game, "R")
+	eq([game.state.player.hp, game.run.counter(&"stick")], [2, 0], "the third move heals one")
+	game.state.player.hp = game.state.player.max_hp
+	moves(game, "LRL")
+	eq([game.state.player.hp, game.run.counter(&"stick")], [game.state.player.max_hp, 0], "at full health the heal is lost")
+
+
+func test_walking_stick_count_runs_on_into_the_next_room() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 3})
+	game.state.gain_item(shipped_item("walking_stick"))
+	game.config.rewards = null
+	moves(game, "R")
+	game.next_room()
+	eq(game.run.counter(&"walking_stick"), 1, "the step into the exit counted and carried over")
+
+
+func test_breakfast_adds_a_filled_health_point() -> void:
+	var game := classic("P..")
+	var before := game.state.player.max_hp
+	game.state.player.hp = 1
+	game.state.gain_item(shipped_item("breakfast"))
+	eq([game.state.player.max_hp, game.state.player.hp], [before + 1, 2], "one more, filled")
+
+
+func test_plated_armor_is_four_shield_that_lasts() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 3})
+	game.state.gain_item(shipped_item("plated_armor"))
+	eq(game.state.player.shield, 4, "four shield")
+	var hp := game.state.player.hp
+	game.state.damage_unit(game.state.player, 1)
+	eq([game.state.player.shield, game.state.player.hp, game.state.is_flawless()], [3, hp, true], "blocked, still flawless")
+	game.config.rewards = null
+	moves(game, "R")
+	game.next_room()
+	eq(game.state.player.shield, 3, "three left in the next room")
+
+
+func test_hourglass_puts_the_shield_back() -> void:
+	var game := make("PE..\n....\n...c", {"rooms_per_run": 3, "win_on_all_enemies_dead": false})
+	game.config.rewards = null
+	var glass := usable(ItemDef.Kind.CONSUMABLE, RestartRoomEffect.new(), &"glass")
+	game.state.gain_item(glass)
+	game.state.gain_item(shipped_item("plated_armor"))
+	game.state.gain_item(shipped_item("walking_stick"))
+	moves(game, "R")
+	game.next_room()
+	var counted := game.run.counter(&"walking_stick")
+	game.state.damage_unit(game.state.player, 2)
+	moves(game, "DD")
+	game.use_item(glass)
+	eq(game.state.player.shield, 4, "shield as on entering the room")
+	eq(game.run.counter(&"walking_stick"), counted, "the walking stick's count too")
+
+
+func test_jar_of_snails_leaves_a_trail_for_three_enemy_phases() -> void:
+	var game := make(OPEN_ROOM, NO_KILL_WIN)
+	game.state.gain_item(shipped_item("jar_of_snails"))
+	moves(game, "R") # leaves (1, 3) in turn 1
+	check(game.state.slime_trail.has(Vector2i(1, 3)), "the tile stepped off is trail")
+	check(not game.state.slime_trail.has(Vector2i(2, 3)), "the tile stood on is not")
+	var fresh := make(OPEN_ROOM, NO_KILL_WIN)
+	fresh.state.gain_item(shipped_item("jar_of_snails"))
+	moves(fresh, "RU")
+	check(fresh.state.slime_trail.has(Vector2i(1, 3)), "still there after the enemy phase of its own turn")
+	moves(fresh, "RU")
+	check(fresh.state.slime_trail.has(Vector2i(1, 3)), "and after the next one")
+	moves(fresh, "RU")
+	check(not fresh.state.slime_trail.has(Vector2i(1, 3)), "gone after the third (turn N, N+1, N+2)")
+
+
+func test_jar_of_snails_stuns_an_enemy_walking_along_the_trail() -> void:
+	var game := make(".....\n.....\n.....\nP...c", NO_KILL_WIN)
+	game.state.gain_item(shipped_item("jar_of_snails"))
+	var chaser := game.state.enemies[0]
+	game.state.slime_trail[Vector2i(4, 3)] = 9
+	game.state.slime_trail[Vector2i(3, 3)] = 9
+	game.state.try_move_enemy(chaser, Vector2i(3, 3))
+	eq(chaser.stun, 1, "trail to trail: stunned for one turn")
+	game.state.try_move_enemy(chaser, Vector2i(2, 3))
+	chaser.stun = 0
+	game.state.try_move_enemy(chaser, Vector2i(2, 2))
+	eq(chaser.stun, 0, "off the trail: nothing")
+	game.state.slime_trail[Vector2i(2, 2)] = 9
+	game.state.slime_trail[Vector2i(2, 1)] = 9
+	game.state.try_move_enemy(chaser, Vector2i(2, 1))
+	eq(chaser.stun, 1, "the tiles are not used up")
+
+
+func test_shiny_sneakers_give_an_extra_step() -> void:
+	var game := make(OPEN_ROOM + "\n....c", NO_KILL_WIN)
+	var sneakers := item(ExtraMoveChanceEffect.new(), &"sneakers")
+	sneakers.effects[0].chance = 1.0
+	game.state.gain_item(sneakers)
+	var notes := []
+	game.state.event.connect(func(type: StringName, data: Dictionary) -> void:
+		if type == &"item_note":
+			notes.append(data.text))
+	moves(game, "RL")
+	eq([game.state.turn_count, game.state.turn_moves], [1, 3], "the next turn starts with three moves")
+	eq(notes.size(), 1, "and says so in the log")
+	moves(game, "RL")
+	eq([game.state.turn_count, game.state.turn_step], [1, 2], "two moves in, the turn goes on")
+	moves(game, "R")
+	eq(game.state.turn_count, 2, "the third move ends it")
+
+
+func test_shiny_sneakers_roll_in_the_first_turn_of_a_room() -> void:
+	var game := make("PE.....c", {"rooms_per_run": 3})
+	var sneakers := item(ExtraMoveChanceEffect.new(), &"sneakers")
+	sneakers.effects[0].chance = 1.0
+	game.state.gain_item(sneakers)
+	game.config.rewards = null
+	moves(game, "R")
+	game.next_room()
+	eq(game.state.turn_moves, 3, "rolled before the first move")
+
+
+func test_shiny_sneakers_chance() -> void:
+	var game := make(OPEN_ROOM, NO_KILL_WIN)
+	game.state.gain_item(shipped_item("shiny_sneakers"))
+	var extra := 0
+	for i in 400:
+		game.state.start_turn()
+		extra += game.state.turn_moves - 2
+	check(extra > 20 and extra < 60, "about one turn in ten (got %d of 400)" % extra)
+
+
+func test_wide_cloak_shortens_activation_range() -> void:
+	var game := make("P....\n.....\n.....\n.....\n....c", NO_KILL_WIN)
+	game.state.gain_item(shipped_item("wide_cloak"))
+	eq(game.state.enemies[0].active, false, "idle at a distance of 5.7")
+	moves(game, "DR") # distance 4.2: inside 5, outside 3
+	eq(game.state.enemies[0].active, false, "not noticed at 4.2 with the cloak")
+	moves(game, "DR") # distance 2.8
+	eq(game.state.enemies[0].active, true, "noticed within 3")
+
+
+func test_vikings_amulet_refreshes_moves_on_a_kill() -> void:
+	var room := ".c.\n...\n.c.\n...\n...\n.P.\n...\nc.."
+	var game := make(room, NO_KILL_WIN)
+	game.state.gain_item(shipped_item("vikings_amulet"))
+	var far := game.state.enemies[2]
+	far.active = true
+	var far_pos := far.pos
+	for e in game.state.enemies.slice(0, 2):
+		e.hp = 1
+	moves(game, "UU") # the spear throw on the turn's last move kills both
+	eq(game.state.enemies.size(), 1, "two killed by one throw")
+	eq([game.state.turn_count, game.state.turn_step, game.state.turn_moves], [0, 2, 5], "refreshed to two more, plus one for the second kill")
+	eq(far.pos, far_pos, "the enemies have not acted")
+	moves(game, "RLR")
+	eq(game.state.turn_count, 1, "five moves, then the turn ends")
+	eq(game.state.turn_moves, 2, "the next turn is normal again")
+
+
+func test_vikings_amulet_refills_to_what_the_turn_started_with() -> void:
+	var game := make(OPEN_ROOM + "\n..c..", NO_KILL_WIN)
+	game.state.gain_item(shipped_item("vikings_amulet"))
+	var bomb := usable(ItemDef.Kind.CONSUMABLE, area_damage(9, 9), &"bomb")
+	game.state.gain_item(bomb)
+	game.state.turn_moves = 3 # as if the sneakers had fired
+	game.state.turn_max_moves = 3
+	moves(game, "R")
+	game.use_item(bomb) # a free item kill, between two moves
+	eq([game.state.turn_step, game.state.turn_moves], [1, 4], "three moves left again")
+
+
+func test_rarity_boost_goes_one_tier_up() -> void:
+	var c := rarity_item(&"c", &"common")
+	var r := rarity_item(&"r", &"rare")
+	var l := rarity_item(&"l", &"legendary")
+	var all := tiers({&"common": 1.0, &"rare": 1.0, &"legendary": 1.0})
+	var common_rolled := RarityPool._rollable_tiers([c, r, l], all, {})[0]
+	eq(RarityPool.boosted(RarityPool._rollable_tiers([c, r, l], all, {}), common_rolled, 1).rarity.id, &"rare", "common becomes rare")
+	var no_rare := RarityPool._rollable_tiers([c, l], all, {})
+	eq(RarityPool.boosted(no_rare, no_rare[0], 1).rarity.id, &"legendary", "no rare left: legendary")
+	var commons := RarityPool._rollable_tiers([c], all, {})
+	eq(RarityPool.boosted(commons, commons[0], 1).rarity.id, &"common", "nothing higher left: common after all")
+	var top := RarityPool._rollable_tiers([c, r, l], all, {})
+	eq(RarityPool.boosted(top, top[2], 1).rarity.id, &"legendary", "legendary stays legendary")
+
+
+func test_four_leaf_clover_boosts_the_whole_next_offer_once() -> void:
+	for seed in 12:
+		var game := make("PE.....c", {"rooms_per_run": 4})
+		game.state.rng.seed = seed
+		game.state.gain_item(shipped_item("four_leaf_clover"))
+		var fresh: ItemDef = game.run.items[0]
+		eq(fresh.effects[0].status_text(game.state, fresh), "1", "the counter starts at 1")
+		moves(game, "R")
+		var choice := game.state.current_choice()
+		check(choice != null, "an offer")
+		if choice == null:
+			return
+		for o in choice.options:
+			if o is GainItemOption:
+				check(o.item.rarity != &"common", "seed %d: no common item (%s)" % [seed, o.item.id])
+			if o is EquipWeaponOption:
+				check(o.weapon.rarity != &"common", "seed %d: no common weapon (%s)" % [seed, o.weapon.id])
+		var clover: ItemDef = game.run.items.filter(func(i: ItemDef) -> bool: return i.id == &"four_leaf_clover")[0]
+		eq([clover.effects[0].status_text(game.state, clover), game.state.reward_tier_boost()], ["0", 0], "seed %d: the clover stays, its counter at 0" % seed)
+
+
+func test_permanent_items_are_unique_consumables_not() -> void:
+	var game := classic("P..")
+	var heart := rarity_item(&"heart", &"common")
+	var potion := rarity_item(&"potion", &"common")
+	potion.kind = ItemDef.Kind.CONSUMABLE
+	game.state.gain_item(heart)
+	game.state.gain_item(potion)
+	var table := RewardTable.new()
+	table.weapon_count = 0
+	table.upgrade_count = 0
+	var choice := table.make_choice(game.state, [heart, potion] as Array[ItemDef], tiers({&"common": 1.0}))
+	var offered := choice.options.map(func(o: ChoiceOption) -> ItemDef: return o.item)
+	eq(offered, [potion], "the heart is owned, the potion can come again")
+
+
+# --- fighter items and melee (2026-12-23) -------------------------------------
+
+func gain(game: Game, id: String) -> ItemDef:
+	var def := shipped_item(id)
+	game.state.gain_item(def)
+	return def
+
+
+## An item with one effect whose chance is certain, or impossible.
+func parry_item(chance: float) -> ItemDef:
+	var effect := ParryEffect.new()
+	effect.chance = chance
+	return item(effect, &"parry")
+
+
+func test_fighter_items_are_shipped_for_the_fighter() -> void:
+	var expected := {
+		"spinach": &"common", "momentum": &"common", "close_combat_manual": &"rare",
+		"bag_of_dice": &"rare", "fighting_spirit": &"legendary",
+	}
+	for id: String in expected:
+		var def := shipped_item(id)
+		check(def != null, "%s loads" % id)
+		if def != null:
+			eq([def.rarity, def.kind, def.classes], [expected[id], ItemDef.Kind.PASSIVE, [&"fighter"] as Array[StringName]], "%s: rarity, passive, fighter" % id)
+	check(shipped_item("glasses").classes.is_empty(), "the first pool stays open to everyone")
+
+
+func test_class_items_are_only_offered_to_the_class() -> void:
+	var game := classic("P..")
+	var fighter: ClassDef = load("res://data/classes/fighter.tres")
+	var mage: ClassDef = load("res://data/classes/mage.tres")
+	var spinach := shipped_item("spinach")
+	var breakfast := shipped_item("breakfast")
+	var table := RewardTable.new()
+	table.weapon_count = 0
+	table.upgrade_count = 0
+	for setup: Array in [[[fighter], 2], [[mage], 1], [[mage, fighter], 2], [[], 1]]:
+		game.state.classes.assign(setup[0])
+		var choice := table.make_choice(game.state, [spinach, breakfast] as Array[ItemDef], tiers({&"common": 1.0}))
+		var offered := choice.options.map(func(o: ChoiceOption) -> ItemDef: return o.item)
+		eq([offered.size(), offered.has(breakfast)], [setup[1], true], "classes %s: the shared item always, spinach only for fighters" % [setup[0].map(func(c: ClassDef) -> String: return c.display_name)])
+
+
+func test_class_item_keeps_working_without_the_class() -> void:
+	var game := make("P..c", NO_KILL_WIN)
+	gain(game, "spinach")
+	game.state.classes.clear()
+	var hit := Hit.new(game.state.enemies[0], 1, game.state.player)
+	hit.melee = true
+	game.state.deal(hit)
+	eq(game.state.enemies[0].hp, 0, "one damage and one from the spinach")
+
+
+func test_melee_ticks() -> void:
+	var ranged := []
+	for res in ContentLoader.load_dir("res://data/abilities", AbilityDef):
+		if not res.melee:
+			ranged.append(res.id)
+	eq(ranged, [&"arcane_bolt", &"back_off", &"knife_throw", &"nova", &"piercing_shot", &"volley"], "everything else is melee")
+
+
+func test_spinach_adds_to_every_melee_hit() -> void:
+	var game := make(".B.\n.B.\n...\n...\n...\n.P.", NO_KILL_WIN)
+	gain(game, "spinach")
+	moves(game, "UU")
+	eq(game.state.enemies.map(func(e: Unit) -> int: return e.hp), [6 - 2, 6 - 2], "spear throw: one more on each enemy hit")
+	game.state.gain_item(usable(ItemDef.Kind.CONSUMABLE, area_damage(1, 9), &"bomb"))
+	game.use_item(game.run.items[-1])
+	eq(game.state.enemies.map(func(e: Unit) -> int: return e.hp), [3, 3], "a bomb is no melee hit")
+
+
+func test_spinach_ignores_ranged_abilities() -> void:
+	var game := knife_game("P....B..", ["knife_throw"] as Array[String])
+	gain(game, "spinach")
+	moves(game, "R")
+	eq(game.state.enemies[0].hp, 5, "knife throw: just its own damage")
+	game = knife_game("P.B....", ["knife_stab"] as Array[String])
+	gain(game, "spinach")
+	moves(game, "R")
+	eq(game.state.enemies[0].hp, 4, "knife stab: one more")
+
+
+func test_momentum_counts_moves_in_one_direction() -> void:
+	var game := make(".......\n.......\n.......\n.......\n.......\n.......\nP......", NO_KILL_WIN)
+	var effect: MomentumEffect = shipped_item("momentum").effects[0]
+	game.state.moves.append_array([load("res://data/moves/stay.tres"), load("res://data/moves/diagonal.tres"), load("res://data/moves/knight.tres")])
+	# After each move of one long turn; a new turn starts from nothing.
+	var run_turn := func(offsets: Array) -> Array:
+		var out := []
+		game.state.turn_moves = offsets.size() + 1
+		for offset: Vector2i in offsets:
+			check(game.try_offset(offset), "%s is possible" % offset)
+			out.append(effect.bonus(game.state))
+		game.state.turn_moves = 1
+		game.try_offset(Vector2i.ZERO)
+		return out
+	eq(run_turn.call([Vector2i(1, 0), Vector2i(1, 0), Vector2i(1, 0)]), [0, 1, 2], "one more for every move after the first")
+	eq(run_turn.call([Vector2i(-1, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(0, -1)]), [0, 1, 0, 0], "a turn of direction ends it for the whole turn")
+	eq(run_turn.call([Vector2i(1, -1), Vector2i(1, -1)]), [0, 1], "diagonal steps build it too")
+	eq(run_turn.call([Vector2i(1, 0), Vector2i(1, -1)]), [0, 0], "a diagonal step is another direction")
+	eq(run_turn.call([Vector2i.ZERO, Vector2i.ZERO]), [0, 0], "standing still never does")
+	eq(run_turn.call([Vector2i(-1, 2), Vector2i(-1, 2)]), [0, 0], "nor do knight jumps")
+
+
+func test_momentum_strengthens_melee_attacks() -> void:
+	var game := make(".B.\n...\n...\n...\n.P.", NO_KILL_WIN)
+	gain(game, "momentum")
+	moves(game, "UU")
+	eq(game.state.enemies[0].hp, 4, "spear throw on the second step up: 1 + 1")
+	game = make(".B.\n...\n.P.\n...", NO_KILL_WIN)
+	gain(game, "momentum")
+	moves(game, "DU")
+	eq(game.state.enemies[0].hp, 4, "spear thrust, there and back: its own 2 only")
+
+
+func test_multiplications_come_before_additions() -> void:
+	var game := make(".B.\n...\n...\n...\n.P.", NO_KILL_WIN)
+	for id in ["spinach", "momentum", "fighting_spirit"]:
+		gain(game, id)
+	game.state.player.hp = 1
+	var damage := []
+	game.state.event.connect(func(type: StringName, data: Dictionary) -> void:
+		if type == &"damaged":
+			damage.append([data.amount, ", ".join(data.notes)]))
+	moves(game, "UU")
+	eq(damage, [[4, "Spinach +1, Momentum +1, Fighting Spirit x2"]], "1 x 2 + 1 + 1, and the log says why")
+
+
+func test_parry_turns_the_attack_around() -> void:
+	var game := make("...\n.P.\n..B", NO_KILL_WIN)
+	var boss := game.state.enemies[0]
+	game.state.gain_item(parry_item(1.0))
+	game.state.player.shield = 1
+	var hp := game.state.player.hp
+	UnitActions.Attack.new([game.state.player.pos] as Array[Vector2i], 2).execute(boss, game.state)
+	eq([game.state.player.hp, game.state.player.shield, boss.hp], [hp, 1, 4], "nothing for the player, all of it for the attacker, diagonals included")
+	gain(game, "spinach")
+	UnitActions.Attack.new([game.state.player.pos] as Array[Vector2i], 2).execute(boss, game.state)
+	eq(boss.hp, 1, "it is melee damage: 2 and 1 from the spinach")
+
+
+func test_parry_can_fail_and_needs_a_neighbour() -> void:
+	var game := make("P..B", NO_KILL_WIN)
+	var hp := game.state.player.hp
+	game.state.gain_item(parry_item(0.0))
+	game.state.enemies[0].pos = Vector2i(1, 0)
+	UnitActions.Attack.new([game.state.player.pos] as Array[Vector2i], 1).execute(game.state.enemies[0], game.state)
+	eq([game.state.player.hp, game.state.enemies[0].hp], [hp - 1, 6], "no luck: an ordinary hit")
+	game.run.items.clear()
+	game.state.gain_item(parry_item(1.0))
+	game.state.enemies[0].pos = Vector2i(2, 0)
+	UnitActions.Attack.new([game.state.player.pos] as Array[Vector2i], 1).execute(game.state.enemies[0], game.state)
+	eq([game.state.player.hp, game.state.enemies[0].hp], [hp - 2, 6], "two tiles away cannot be parried")
+
+
+func test_projectiles_and_hazards_cannot_be_parried() -> void:
+	var game := make("Ps..", NO_KILL_WIN)
+	var hp := game.state.player.hp
+	game.state.gain_item(parry_item(1.0))
+	var shooter := game.state.enemies[0]
+	game.state.hit_player_with(game.state.spawn_projectile(shooter.pos, L, 1, 1, shooter))
+	eq([game.state.player.hp, shooter.hp], [hp - 1, 2], "a projectile, even from right beside")
+	game.state.damage_unit(game.state.player, 1)
+	eq(game.state.player.hp, hp - 2, "terrain")
+	# The same through the projectile phase of a real turn.
+	game = make("P.s.\n....", NO_KILL_WIN)
+	game.state.gain_item(parry_item(1.0))
+	hp = game.state.player.hp
+	game.state.spawn_projectile(Vector2i(1, 0), L, 1, 1, game.state.enemies[0])
+	game.state.enemies[0].stun = 5
+	moves(game, "DU")
+	eq(game.state.player.hp, hp - 1, "in the projectile phase")
+
+
+func test_parry_chance_is_one_half() -> void:
+	var game := make("Pc.", NO_KILL_WIN)
+	gain(game, "close_combat_manual")
+	var chaser := game.state.enemies[0]
+	var parried := 0
+	for i in 400:
+		game.state.player.hp = 3
+		chaser.hp = 9
+		game.state.damage_unit(game.state.player, 1, chaser)
+		parried += 1 if chaser.hp < 9 else 0
+	check(parried > 160 and parried < 240, "about half (got %d of 400)" % parried)
+
+
+func test_parried_chaser_dies_in_its_own_turn() -> void:
+	var game := make("P..c\n....", {"win_on_all_enemies_dead": true})
+	game.state.gain_item(parry_item(1.0))
+	game.state.enemies[0].hp = 1
+	game.state.enemies[0].active = true
+	game.state.enemies[0].pos = Vector2i(2, 0)
+	moves(game, "DU") # the chaser steps next to the player and strikes
+	eq([game.state.enemies.size(), game.state.status], [0, GameState.Status.WON], "killed by its own strike, and the room is won")
+
+
+func test_bag_of_dice_strikes_the_first_enemy_to_leave() -> void:
+	var game := make(".....\n.....\n..P..\n.....\n.....\nB.B.B", NO_KILL_WIN)
+	gain(game, "bag_of_dice")
+	var a := game.state.enemies[0]
+	var b := game.state.enemies[1]
+	a.pos = Vector2i(1, 1)
+	b.pos = Vector2i(3, 3)
+	game.state.try_move_enemy(a, Vector2i(1, 2))
+	eq(a.hp, 6, "still beside the player")
+	game.state.try_move_enemy(a, Vector2i(0, 2))
+	eq(a.hp, 4, "leaving costs 2")
+	game.state.try_move_enemy(b, Vector2i(4, 3))
+	eq(b.hp, 6, "only the first one each turn")
+	game.state.start_turn()
+	b.pos = Vector2i(3, 3)
+	gain(game, "spinach")
+	game.state.try_move_enemy(b, Vector2i(3, 4))
+	eq(b.hp, 3, "again next turn, from a diagonal tile, and as melee damage (2 + 1)")
+	game.state.try_move_enemy(b, Vector2i(3, 5))
+	eq(b.hp, 3, "farther away already: nothing")
+
+
+func test_bag_of_dice_kill_stops_the_enemy() -> void:
+	var game := make(".....\n..P..\n.....\n.....\n..c..", NO_KILL_WIN)
+	gain(game, "bag_of_dice")
+	var chaser := game.state.enemies[0]
+	chaser.pos = Vector2i(3, 2)
+	eq(game.state.try_move_enemy(chaser, Vector2i(4, 2)), false, "killed on the way: it does not act on")
+	eq(chaser.is_alive(), false, "2 damage kills a chaser")
+
+
+func test_fighting_spirit_stops_at_one_health() -> void:
+	var game := make("P..", NO_KILL_WIN)
+	gain(game, "fighting_spirit")
+	var player := game.state.player
+	game.state.damage_unit(player, 9)
+	eq(player.hp, 1, "from 3 to 1, not to 0")
+	for i in 3:
+		game.state.damage_unit(player, 9)
+	eq(player.hp, 1, "nothing more this turn")
+	game.state.start_turn()
+	game.state.damage_unit(player, 1)
+	eq(player.hp, 1, "next turn, at 1: the first hit is ignored")
+	game.state.damage_unit(player, 1)
+	eq(player.hp, 0, "the second one kills")
+
+
+func test_fighting_spirit_comes_before_the_shield() -> void:
+	var game := make("P..", NO_KILL_WIN)
+	gain(game, "fighting_spirit")
+	var player := game.state.player
+	player.hp = 1
+	player.shield = 2
+	game.state.damage_unit(player, 1)
+	eq([player.hp, player.shield], [1, 2], "the ignored hit costs no shield")
+	game.state.damage_unit(player, 1)
+	eq([player.hp, player.shield], [1, 1], "the next one does")
+	game.state.start_turn()
+	player.hp = 2
+	player.shield = 1
+	game.state.damage_unit(player, 2)
+	eq([player.hp, player.shield], [2, 0], "only 1 of 2 gets through, and the shield takes it")
+
+
+func test_parried_hit_does_not_use_up_fighting_spirit() -> void:
+	var game := make("PB.", NO_KILL_WIN)
+	gain(game, "fighting_spirit")
+	var parry := parry_item(1.0)
+	game.state.gain_item(parry)
+	var player := game.state.player
+	player.hp = 1
+	game.state.damage_unit(player, 1, game.state.enemies[0])
+	eq([player.hp, game.state.enemies[0].hp], [1, 4], "parried, at 1 health for double")
+	parry.effects[0].chance = 0.0
+	game.state.damage_unit(player, 1, game.state.enemies[0])
+	eq(player.hp, 1, "and the next hit is still ignored")
+
+
+func test_fighting_spirit_doubles_all_damage_at_one_health() -> void:
+	var game := make("P.B", NO_KILL_WIN)
+	gain(game, "fighting_spirit")
+	var bomb := usable(ItemDef.Kind.ACTIVE, area_damage(1, 9), &"bomb")
+	game.state.gain_item(bomb)
+	game.use_item(bomb)
+	eq(game.state.enemies[0].hp, 5, "above 1 health: as usual")
+	game.state.player.hp = 1
+	game.use_item(bomb)
+	eq(game.state.enemies[0].hp, 3, "at 1 health: double, items too")
+
+
+func test_vikings_amulet_carries_enemy_phase_kills_into_the_next_turn() -> void:
+	var game := make("P.c.\n....\nc...\n...B", NO_KILL_WIN)
+	gain(game, "vikings_amulet")
+	game.state.gain_item(parry_item(1.0))
+	for enemy in game.state.enemies:
+		enemy.active = true
+		if enemy.def.id == &"chaser":
+			enemy.hp = 1
+		else:
+			enemy.stun = 9
+	moves(game, "RL") # both chasers step up, strike and are parried
+	eq(game.state.enemies.size(), 1, "both killed in the enemy phase")
+	eq([game.state.turn_count, game.state.turn_moves], [1, 5], "next turn: 2, a full refresh of 2, and 1 for the second kill")
+	moves(game, "RLRL")
+	eq(game.state.turn_count, 1, "four moves in, still the same turn")
+	moves(game, "R")
+	eq([game.state.turn_count, game.state.turn_moves], [2, 2], "then back to normal")
+
+
+func test_design_from_before_melee_is_upgraded() -> void:
+	var path := "user://_test_design_v6.tres"
+	var old := Design.from_defaults(_base)
+	old.version = 6
+	for ability in old.abilities:
+		ability.melee = true # as an old file loads: no mark at all
+	eq(old.save(path), OK, "saved")
+	var loaded := Design.load_saved(path, _base)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(loaded != null, "it loads")
+	if loaded == null:
+		return
+	var ranged := loaded.abilities.filter(func(a: AbilityDef) -> bool: return not a.melee)
+	eq(ranged.size(), 6, "the known ranged attacks are marked again")
 
 
 # --- shipped content ---------------------------------------------------------

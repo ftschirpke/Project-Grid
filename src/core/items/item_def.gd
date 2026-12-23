@@ -16,6 +16,10 @@ enum Kind {
 @export var kind: Kind = Kind.PASSIVE
 ## Id of a Rarity in data/rarities, as for weapons.
 @export var rarity: StringName = &"common"
+## Ids of the classes (data/classes) the item belongs to: it is only offered
+## to players who have one of them. Empty: offered to everyone. Once owned,
+## the item works whatever classes the player has.
+@export var classes: Array[StringName] = []
 ## ACTIVE only: turns to wait after a use. Ready again at every room start.
 @export_range(0, 99) var cooldown := 0
 @export var color := Color(0.6, 0.6, 0.65)
@@ -25,6 +29,19 @@ enum Kind {
 ## The player uses it (an active item or a consumable).
 func is_usable() -> bool:
 	return kind != Kind.PASSIVE
+
+
+## A player with `player_classes` can be offered this item.
+func is_offered_to(player_classes: Array[ClassDef]) -> bool:
+	return classes.is_empty() or player_classes.any(func(c: ClassDef) -> bool: return classes.has(c.id))
+
+
+## Rarity and, for a class item, its classes: "Common, Fighter".
+func tags() -> String:
+	var parts: PackedStringArray = [String(rarity).capitalize()]
+	for id in classes:
+		parts.append(String(id).capitalize())
+	return ", ".join(parts)
 
 
 ## The description, or the effects' own texts if there is none, after the

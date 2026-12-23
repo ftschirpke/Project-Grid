@@ -5,6 +5,10 @@ extends Resource
 
 @export var id: StringName
 @export var display_name := ""
+## Resolution order when one move triggers several abilities: 1 resolves
+## first. Equal numbers resolve in the order of the player's ability list
+## (weapon by weapon, in the order of each weapon's abilities).
+@export var priority := 100
 ## Used for the panel, the next-move preview and the flash.
 @export var color := Color(0.95, 0.3, 0.3)
 ## Canonical movement pattern: one offset per move, written like `area` (x to
@@ -24,6 +28,10 @@ extends Resource
 ## Also allow the left-right mirror image of the pattern. The area flips
 ## with it. Combines with `rotatable`.
 @export var mirrorable := false
+## A close combat attack, as opposed to a ranged one (a shot, a throw, a
+## spell). Says nothing about its reach. Items such as Spinach and Momentum
+## only strengthen melee attacks.
+@export var melee := true
 ## Affected tiles as offsets from the tile where the pattern ENDS, in the
 ## canonical orientation, written as in DESIGN.md: x to the right, y UP.
 ## "In front of the player" is the direction of the pattern's last move.
@@ -31,6 +39,34 @@ extends Resource
 @export var area: Array[Vector2i] = []
 ## Applied in order to the affected tiles.
 @export var effects: Array[AbilityEffect] = []
+## Extra requirements besides the pattern (an enemy ahead, a knife in hand).
+## All must hold on the move that completes the pattern, or it does not fire.
+@export var conditions: Array[AbilityCondition] = []
+
+
+## Ammo of the weapon `weapon_id` this ability uses up when it fires (for
+## the preview).
+func ammo_use(weapon_id: StringName) -> int:
+	var total := 0
+	for effect in effects:
+		if effect != null:
+			total += effect.ammo_use(weapon_id)
+	return total
+
+
+## Ids of the ammo pools (weapon ids) this ability works with: the player
+## has those knives while the ability is theirs, whatever weapon carries it.
+func ammo_pools() -> Array[StringName]:
+	var out: Array[StringName] = []
+	var parts: Array = []
+	parts.append_array(effects)
+	parts.append_array(conditions)
+	for part: Variant in parts:
+		if part != null:
+			var pool: StringName = part.ammo_pool()
+			if pool != &"" and not out.has(pool):
+				out.append(pool)
+	return out
 
 
 func rotation_count() -> int:
@@ -115,6 +151,11 @@ func instantiate() -> AbilityDef:
 		if effect != null:
 			own_effects.append(effect.duplicate())
 	copy.effects = own_effects
+	var own_conditions: Array[AbilityCondition] = []
+	for condition in conditions:
+		if condition != null:
+			own_conditions.append(condition.duplicate())
+	copy.conditions = own_conditions
 	copy.sequence = sequence.duplicate()
 	copy.area = area.duplicate()
 	return copy

@@ -15,8 +15,15 @@ var item_types: Array[ItemDef] = []
 ## The rarity tiers (data/rarities), most common first.
 var rarities: Array[Rarity] = []
 ## Every weapon (data/weapons): the pool weapon rewards are rolled from.
-## The sandbox replaces this and `rarities` with its edited copies.
-var weapon_types: Array[WeaponDef] = []
+## The sandbox replaces this and `rarities` with its edited copies. The
+## room's GameState gets it too: a knife move on another weapon takes the
+## size of the knife pool from the Fan of Knives here.
+var weapon_types: Array[WeaponDef] = []:
+	set(value):
+		weapon_types = value
+		if state != null:
+			state.weapon_types = value
+			state.update_ammo_pools()
 var _room_text := ""
 ## Stop before the enemy phase of each turn until resume_enemy_phase() is
 ## called. Presentation only: the outcome is identical either way.
@@ -26,7 +33,8 @@ var _queue: Array[StepContext] = []
 ## Index of the phase the paused step continues with, or -1.
 var _paused_at := -1
 ## The room as the player entered it, for items that restart the room:
-## { text, hp, max_hp, loadout (GameState.save_loadout), items }.
+## { text, hp, max_hp, shield, loadout (GameState.save_loadout), items,
+## counters (RunState.counters) }.
 var _room_entry: Dictionary = {}
 
 
@@ -90,8 +98,10 @@ func _enter_room(previous: GameState) -> void:
 		"text": text,
 		"hp": state.player.hp,
 		"max_hp": state.player.max_hp,
+		"shield": state.player.shield,
 		"loadout": state.save_loadout(),
 		"items": run.items.duplicate(),
+		"counters": run.counters.duplicate(),
 	}
 	_open_room()
 
@@ -103,8 +113,10 @@ func _restart_room(used: ItemDef) -> void:
 	_build_room(_room_entry.text)
 	state.player.max_hp = _room_entry.max_hp
 	state.player.hp = _room_entry.hp
+	state.player.shield = _room_entry.shield
 	state.load_loadout(_room_entry.loadout)
 	run.items = _room_entry.items.duplicate()
+	run.counters = _room_entry.counters.duplicate()
 	_open_room()
 	state.emit_event(&"room_restarted")
 
@@ -114,12 +126,15 @@ func _build_room(text: String) -> void:
 	_paused_at = -1
 	state = RoomLoader.build(config, text, tile_types, enemy_types)
 	state.run = run
+	state.weapon_types = weapon_types
+	state.update_ammo_pools()
 
 
 func _open_room() -> void:
 	state.start_room_items()
 	state.update_vision()
 	state.update_activation()
+	state.start_turn()
 
 
 ## True if the player can use `item` right now (see GameState.can_use_item):
@@ -233,14 +248,29 @@ func preview_offset(offset: Vector2i) -> Dictionary:
 		return result
 	var per_turn := _moves_per_turn()
 	var steps_after := state.turn_step + _step_cost(offset)
-	result.ends_turn = steps_after % per_turn == 0
+	# A move that spills over into the next turn (slow terrain) ends that
+	# turn only if it fills it too.
+	if steps_after <= per_turn:
+		result.ends_turn = steps_after == per_turn
+	else:
+		result.ends_turn = (steps_after - per_turn) % maxi(1, config.rules.player_moves_per_turn) == 0
 	if config.rules.abilities_only_at_turn_end and not result.ends_turn:
 		return result
 	# A move that spills over into a later turn (slow terrain) starts that turn.
 	var turn_start := state.turn_start_index if steps_after <= per_turn else state.history.size()
 	var hypothetical := state.history.duplicate()
 	hypothetical.append(offset)
+	# Ammo earlier abilities of this move would use up, so the preview does
+	# not promise a knife that is already gone. Knives lying on the target
+	# tile are picked up before abilities fire.
+	var hand := state.ammo.duplicate()
+	for weapon_id in state.ground.get(target, {}):
+		hand[weapon_id] = int(hand.get(weapon_id, 0)) + int(state.ground[target][weapon_id])
 	for m in state.ability_matches(hypothetical, turn_start):
+		if not state.conditions_met(m, target, hand, hypothetical, turn_start):
+			continue
+		for weapon_id in hand:
+			hand[weapon_id] = int(hand[weapon_id]) - m.ability.ammo_use(weapon_id)
 		result.hits.append({
 			"ability": m.ability,
 			"tiles": state.effect_tiles(m.ability, target, m.rotation, null, m.mirrored),
@@ -272,9 +302,10 @@ func _step_cost(offset: Vector2i) -> int:
 	return state.move_cost(state.player, state.player.pos + offset)
 
 
-## Steps the player takes before the world reacts once.
+## Steps the player takes before the world reacts once: in this turn, as
+## items can change it from turn to turn.
 func _moves_per_turn() -> int:
-	return maxi(1, config.rules.player_moves_per_turn)
+	return maxi(1, state.turn_moves)
 
 
 ## Runs queued steps until the queue is empty or a step pauses.
@@ -307,19 +338,29 @@ func _offer_rewards() -> void:
 func _run_step(ctx: StepContext, from := 0) -> bool:
 	var phases := config.rules.phases
 	if from == 0:
-		ctx.ends_turn = state.turn_step + 1 >= _moves_per_turn()
 		state.begin_step()
+	state.step_in_progress = true
 	for i in range(from, phases.size()):
 		if state.status != GameState.Status.PLAYING:
 			break
+		# Until the enemies start, a kill can still give more moves (Vikings
+		# Amulet), so whether this step ends the turn is decided anew.
+		if not state.enemy_phase_started:
+			ctx.ends_turn = state.turn_step + 1 >= _moves_per_turn()
 		var phase := phases[i]
 		if phase == null or (phase.turn_end_only and not ctx.ends_turn):
 			continue
 		if i != from and phase.opens_enemy_phase and _should_pause():
 			_paused_at = i
+			state.step_in_progress = false
 			state.emit_event(&"enemy_phase_pending")
 			return false
+		if phase.turn_end_only:
+			state.enemy_phase_started = true
 		phase.run(state, ctx)
+	state.step_in_progress = false
+	if not state.enemy_phase_started:
+		ctx.ends_turn = state.turn_step + 1 >= _moves_per_turn()
 	_finish_step(ctx)
 	return true
 
@@ -338,10 +379,12 @@ func _should_pause() -> bool:
 
 func _finish_step(ctx: StepContext) -> void:
 	if ctx.ends_turn:
+		state.end_turn()
 		state.tick_cooldowns()
 		state.turn_count += 1
 		state.turn_step = 0
 		state.turn_start_index = state.history.size()
+		state.start_turn()
 	else:
 		state.turn_step += 1
 	state.emit_event(&"step_finished")

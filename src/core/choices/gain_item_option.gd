@@ -8,7 +8,7 @@ extends ChoiceOption
 func get_label(_state: GameState) -> String:
 	if label != "":
 		return label
-	return "%s (%s)" % [item.display_name, String(item.rarity).capitalize()]
+	return "%s (%s)" % [item.display_name, item.tags()]
 
 
 func get_description(_state: GameState) -> String:

@@ -8,9 +8,9 @@ extends Resource
 const MIN_SIZE := 3
 const MAX_SIZE := 40
 ## Format of a saved design. 2 added move types, 3 classes, 4 weapons, 5 made
-## weapons the only source of abilities, 6 added rarities; older files are
-## upgraded when they are loaded (see upgrade()).
-const VERSION := 6
+## weapons the only source of abilities, 6 added rarities, 7 melee attacks;
+## older files are upgraded when they are loaded (see upgrade()).
+const VERSION := 7
 const UPGRADED_CLASS_NAME := "Custom"
 const UPGRADED_WEAPON_NAME := "Custom"
 
@@ -136,6 +136,8 @@ static func load_saved(path: String, base: GameConfig = null) -> Design:
 ## Before version 6 there were no rarities: the default ones are added, with
 ## the default weapons that are new, and weapons known by id get their
 ## default rarity.
+## Before version 7 no attack was marked as melee or ranged: abilities known
+## by id get the default mark, all others are melee.
 func upgrade(base: GameConfig = null) -> void:
 	if version >= VERSION:
 		return
@@ -182,6 +184,11 @@ func upgrade(base: GameConfig = null) -> void:
 		_adopt_defaults(base.weapons_dir, WeaponDef, weapons, &"abilities", abilities)
 		for res in ContentLoader.load_dir(base.weapons_dir, WeaponDef):
 			weapon_by_id(res.id).rarity = res.rarity
+	if version < 7 and base != null:
+		for res in ContentLoader.load_dir(base.abilities_dir, AbilityDef):
+			var known := _by_id(abilities, res.id)
+			if known != null:
+				known.melee = res.melee
 	version = VERSION
 
 
@@ -377,6 +384,14 @@ func remove_ability(ability: AbilityDef) -> void:
 	for listed in weapons:
 		listed.abilities.erase(ability)
 	abilities.erase(ability)
+
+
+## One more than the lowest priority in use, so a new ability resolves last.
+func next_priority() -> int:
+	var highest := 0
+	for a in abilities:
+		highest = maxi(highest, a.priority)
+	return highest + 1
 
 
 ## An id no ability of this design uses yet, e.g. &"custom_3".

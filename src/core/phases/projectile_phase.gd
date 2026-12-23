@@ -31,4 +31,4 @@ func run(state: GameState, _ctx: StepContext) -> void:
 func _hit(state: GameState, p: Projectile) -> void:
 	p.alive = false
 	state.emit_event(&"projectile_hit", {"projectile": p, "unit": state.player})
-	state.damage_unit(state.player, p.damage, p.source)
+	state.damage_unit(state.player, p.damage, p.source, true)

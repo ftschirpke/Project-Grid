@@ -15,8 +15,8 @@ static func roll_for(state: GameState, weapons: Array[WeaponDef], rarities: Arra
 	return roll(obtainable(weapons, state), rarities, state.rng, factors)
 
 
-static func roll(weapons: Array[WeaponDef], rarities: Array[Rarity], rng: RandomNumberGenerator, factors: Dictionary = {}) -> WeaponDef:
-	return RarityPool.roll(weapons, rarities, rng, factors) as WeaponDef
+static func roll(weapons: Array[WeaponDef], rarities: Array[Rarity], rng: RandomNumberGenerator, factors: Dictionary = {}, boost := 0) -> WeaponDef:
+	return RarityPool.roll(weapons, rarities, rng, factors, boost) as WeaponDef
 
 
 static func chances(weapons: Array[WeaponDef], rarities: Array[Rarity]) -> Dictionary:

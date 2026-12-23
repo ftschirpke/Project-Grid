@@ -264,6 +264,10 @@ func _next_room() -> void:
 ## The GameState object is replaced on restart, so (re)connect to it here.
 func _bind_state() -> void:
 	game.state.event.connect(_on_event)
+	# What happened while the room was set up (a turn start item, say).
+	for entry in game.state.unheard_events:
+		_on_event(entry[0], entry[1])
+	game.state.unheard_events.clear()
 	_board.bind(game)
 	_abilities.bind(game)
 	_side.bind(game)
@@ -431,7 +435,8 @@ func _update_choice() -> void:
 		button.text = "%d.  %s\n%s" % [i + 1, option.get_label(game.state), option.get_description(game.state)]
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(420, 0)
+		button.custom_minimum_size = Vector2(560, 0)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.pressed.connect(_choose.bind(i))
 		_choice_buttons.add_child(button)
 
@@ -452,6 +457,9 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 				_add_log("You take %d damage" % data.amount)
 			elif state.is_visible(data.pos):
 				_add_log("%s takes %d damage" % [unit.display_name(), data.amount])
+				# The items behind it on a line of their own: the column is narrow.
+				if not data.notes.is_empty():
+					_add_log("   " + ", ".join(data.notes))
 		&"shield_blocked":
 			if data.unit.is_player:
 				_add_log("Your shield blocks %d damage" % data.amount)
@@ -459,6 +467,8 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 			_add_log("Gained %s" % data.item.display_name)
 		&"item_used":
 			_add_log("Used %s" % data.item.display_name)
+		&"item_note":
+			_add_log("%s: %s" % [data.item.display_name, data.text])
 		&"healed":
 			_add_log("You heal %d" % data.amount)
 		&"area_hit":
@@ -467,6 +477,10 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 			_board.flash([data.from, data.to], Color(0.6, 0.4, 0.95))
 		&"died":
 			_add_log("%s destroyed" % data.unit.display_name())
+		&"ammo_collected":
+			_add_log("Picked up %d %s" % [data.count, state.ammo_name(data.weapon).to_lower()])
+		&"ammo_pulled":
+			_add_log("Pulled %d %s out" % [data.count, state.ammo_name(data.weapon).to_lower()])
 		&"activated":
 			_add_log("%s noticed you" % data.unit.display_name())
 		&"weapon_equipped":

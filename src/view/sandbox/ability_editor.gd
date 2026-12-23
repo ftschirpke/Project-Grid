@@ -10,6 +10,16 @@ signal changed
 const EFFECT_KINDS := {
 	"Damage": preload("res://src/core/abilities/effects/damage_effect.gd"),
 	"Stun": preload("res://src/core/abilities/effects/stun_effect.gd"),
+	"Knife Stab": preload("res://src/core/abilities/effects/knife_stab_effect.gd"),
+	"Knife Throw": preload("res://src/core/abilities/effects/knife_throw_effect.gd"),
+	"Knife Pull": preload("res://src/core/abilities/effects/knife_pull_effect.gd"),
+}
+## Condition kinds the "add" buttons offer, the same way as EFFECT_KINDS.
+const CONDITION_KINDS := {
+	"Enemy ahead": [preload("res://src/core/abilities/conditions/line_condition.gd"), LineCondition.Mode.ENEMY_REQUIRED],
+	"No enemy ahead": [preload("res://src/core/abilities/conditions/line_condition.gd"), LineCondition.Mode.NO_ENEMY],
+	"Needs a knife": [preload("res://src/core/abilities/conditions/ammo_condition.gd"), -1],
+	"Lead-in move": [preload("res://src/core/abilities/conditions/lead_in_condition.gd"), -1],
 }
 const NEW_COLORS: Array[Color] = [
 	Color(0.85, 0.45, 0.1), Color(0.2, 0.6, 0.25), Color(0.55, 0.3, 0.8),
@@ -43,7 +53,7 @@ func _init() -> void:
 	buttons.add_child(Ui.button("New", _new_ability))
 	buttons.add_child(Ui.button("Duplicate", _duplicate_ability))
 	buttons.add_child(Ui.button("Delete", _delete_ability))
-	side.add_child(Ui.note("[x] marks the abilities of the weapons the player carries. The player has no abilities without a weapon. A new ability joins the carried weapons."))
+	side.add_child(Ui.note("[x] marks the abilities of the weapons the player carries. The player has no abilities without a weapon. A new ability joins the carried weapons. When one move triggers several, they resolve by priority (P1 first)."))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -73,7 +83,7 @@ func _refresh_list() -> void:
 	_list.clear()
 	for ability in design.abilities:
 		var mark := "[x]" if design.player_has_ability(ability) else "[  ]"
-		var index := _list.add_item("%s  %s" % [mark, ability.display_name])
+		var index := _list.add_item("%s  P%d  %s" % [mark, ability.priority, ability.display_name])
 		_list.set_item_custom_fg_color(index, ability.color.lerp(Color.WHITE, 0.55))
 	var selected := design.abilities.find(_selected)
 	if selected >= 0:
@@ -87,6 +97,7 @@ func _new_ability() -> void:
 	ability.color = NEW_COLORS[design.abilities.size() % NEW_COLORS.size()]
 	ability.area = [Vector2i(0, 1)] as Array[Vector2i]
 	ability.effects = [DamageEffect.new()] as Array[AbilityEffect]
+	ability.priority = design.next_priority()
 	design.add_ability(ability, design.player.weapons)
 	_select(ability)
 	changed.emit()
@@ -98,6 +109,7 @@ func _duplicate_ability() -> void:
 	var copy := Design.deep_copy(_selected) as AbilityDef
 	copy.id = design.free_ability_id(String(_selected.id))
 	copy.display_name = "%s Copy" % _selected.display_name
+	copy.priority = design.next_priority()
 	design.add_ability(copy, design.weapons_with(_selected))
 	_select(copy)
 	changed.emit()
@@ -132,6 +144,8 @@ func _rebuild_detail() -> void:
 	_detail.add_child(columns)
 	_build_effects(ability, columns)
 	_build_area(ability, columns)
+	_detail.add_child(HSeparator.new())
+	_build_conditions(ability)
 
 
 func _build_identity(ability: AbilityDef) -> void:
@@ -157,6 +171,19 @@ func _build_identity(ability: AbilityDef) -> void:
 			_grid.queue_redraw()
 		changed.emit())
 	row.add_child(color)
+	# On the name row, so the editor stays as tall as without it.
+	var priority_label := Label.new()
+	priority_label.text = "Priority (1 first)"
+	row.add_child(priority_label)
+	var priority := SpinBox.new()
+	priority.min_value = 1
+	priority.max_value = 999
+	priority.value = ability.priority
+	priority.value_changed.connect(func(value: float) -> void:
+		ability.priority = int(value)
+		_refresh_list()
+		changed.emit())
+	row.add_child(priority)
 
 	var owners := HFlowContainer.new()
 	owners.add_theme_constant_override("h_separation", 12)
@@ -179,6 +206,8 @@ func _build_identity(ability: AbilityDef) -> void:
 	switches.add_child(_check("Mirrorable (also the left-right mirror image)", ability.mirrorable, func(on: bool) -> void:
 		ability.mirrorable = on
 		_update_pattern_text()))
+	switches.add_child(_check("Melee", ability.melee, func(on: bool) -> void:
+		ability.melee = on))
 
 
 func _build_pattern(ability: AbilityDef) -> void:
@@ -285,6 +314,40 @@ func _build_effects(ability: AbilityDef, parent: Control) -> void:
 			changed.emit()))
 	if ability.effects.is_empty():
 		column.add_child(Ui.note("Without effects the ability fires but does nothing."))
+
+
+func _build_conditions(ability: AbilityDef) -> void:
+	_detail.add_child(Ui.heading("Conditions"))
+	_detail.add_child(Ui.note("Checked on the move that completes the pattern; all must hold. Distances count from the tile where the pattern ends, in the direction it faces. Only enemies the player can see count."))
+	for condition in ability.conditions:
+		var panel := PanelContainer.new()
+		_detail.add_child(panel)
+		var box := VBoxContainer.new()
+		panel.add_child(box)
+		var header := HBoxContainer.new()
+		box.add_child(header)
+		var title := Label.new()
+		title.text = condition.describe().capitalize()
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		header.add_child(title)
+		header.add_child(Ui.button("Remove", func() -> void:
+			ability.conditions.erase(condition)
+			_rebuild_detail()
+			changed.emit()))
+		PropertyForm.add_fields(box, condition, func() -> void:
+			title.text = condition.describe().capitalize()
+			changed.emit())
+	var add_row := HBoxContainer.new()
+	_detail.add_child(add_row)
+	for kind: String in CONDITION_KINDS:
+		add_row.add_child(Ui.button("+ %s" % kind, func() -> void:
+			var entry: Array = CONDITION_KINDS[kind]
+			var condition: AbilityCondition = entry[0].new()
+			if condition is LineCondition:
+				(condition as LineCondition).mode = entry[1]
+			ability.conditions.append(condition)
+			_rebuild_detail()
+			changed.emit()))
 
 
 ## An effect has its own area exactly when that area is not empty, so

@@ -3,7 +3,11 @@ extends Resource
 ## What the player may pick from after clearing a room. Each item and weapon
 ## slot rolls through RarityPool: a rarity by its weight in data/rarities,
 ## then an item or weapon of that rarity. A room cleared without losing health
-## ("flawless") scales the weights by `flawless_weight_factors`.
+## ("flawless") scales the weights by `flawless_weight_factors`. Items the
+## player holds that boost rewards (Four Leaf Clover) raise every roll of the
+## offer by a rarity tier. Permanent items (passive and active) the player
+## already has are not offered again; consumables can come again. Class items
+## (ItemDef.classes) are only offered to players of that class.
 ## See data/rewards.tres.
 
 @export var title := "Room cleared - pick a reward"
@@ -32,9 +36,14 @@ func factors_for(state: GameState) -> Dictionary:
 func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity], weapons: Array[WeaponDef] = []) -> Choice:
 	var options: Array[ChoiceOption] = []
 	var taken: Array[ItemDef] = []
+	for owned in state.run.items:
+		if owned.kind != ItemDef.Kind.CONSUMABLE:
+			taken.append(owned)
 	var factors := factors_for(state)
+	var boost := state.reward_tier_boost()
+	var item_pool: Array[ItemDef] = pool.filter(func(def: ItemDef) -> bool: return def != null and def.is_offered_to(state.classes))
 	for i in item_count:
-		var drawn := draw_item(pool, rarities, state.rng, taken, factors)
+		var drawn := draw_item(item_pool, rarities, state.rng, taken, factors, boost)
 		if drawn == null:
 			break
 		taken.append(drawn)
@@ -43,7 +52,7 @@ func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity]
 		options.append(option)
 	var weapon_pool := WeaponPool.obtainable(weapons, state)
 	for i in weapon_count:
-		var weapon := WeaponPool.roll(weapon_pool, rarities, state.rng, factors)
+		var weapon := WeaponPool.roll(weapon_pool, rarities, state.rng, factors, boost)
 		if weapon == null:
 			break
 		weapon_pool.erase(weapon)
@@ -54,6 +63,7 @@ func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity]
 	for option in extra_options:
 		if option != null and option.is_available(state):
 			options.append(option)
+	state.reward_offered()
 	if options.is_empty():
 		return null
 	var heading := title + ("  (flawless: better odds)" if state.is_flawless() else "")
@@ -61,9 +71,9 @@ func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity]
 
 
 ## One item of `pool` that is not in `taken`, rolled by rarity.
-static func draw_item(pool: Array[ItemDef], rarities: Array[Rarity], rng: RandomNumberGenerator, taken: Array[ItemDef] = [], factors: Dictionary = {}) -> ItemDef:
+static func draw_item(pool: Array[ItemDef], rarities: Array[Rarity], rng: RandomNumberGenerator, taken: Array[ItemDef] = [], factors: Dictionary = {}, boost := 0) -> ItemDef:
 	var left := pool.filter(func(def: ItemDef) -> bool: return def != null and not taken.has(def))
-	return RarityPool.roll(left, rarities, rng, factors) as ItemDef
+	return RarityPool.roll(left, rarities, rng, factors, boost) as ItemDef
 
 
 ## Up to `count` options from `list` that are available, in random order.

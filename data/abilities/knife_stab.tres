@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="AbilityDef" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/core/abilities/ability_def.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/abilities/ability_effect.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/abilities/ability_condition.gd" id="3"]
+[ext_resource type="Script" path="res://src/core/abilities/effects/knife_stab_effect.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/abilities/conditions/line_condition.gd" id="5"]
+[ext_resource type="Script" path="res://src/core/abilities/conditions/ammo_condition.gd" id="6"]
+
+[sub_resource type="Resource" id="stab"]
+script = ExtResource("4")
+base_damage = 1
+damage_per_stuck = 1
+
+[sub_resource type="Resource" id="enemy_in_front"]
+script = ExtResource("5")
+direction = Vector2i(0, 1)
+mode = 0
+from_distance = 1
+to_distance = 1
+
+[sub_resource type="Resource" id="knife"]
+script = ExtResource("6")
+minimum = 1
+
+[resource]
+script = ExtResource("1")
+id = &"knife_stab"
+display_name = "Knife Stab"
+priority = 8
+color = Color(0.1, 0.6, 0.6, 1)
+sequence = Array[Vector2i]([Vector2i(0, 1)])
+rotatable = true
+mirrorable = true
+melee = true
+area = Array[Vector2i]([Vector2i(0, 1)])
+effects = Array[ExtResource("2")]([SubResource("stab")])
+conditions = Array[ExtResource("3")]([SubResource("enemy_in_front"), SubResource("knife")])

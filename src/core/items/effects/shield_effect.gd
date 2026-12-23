@@ -1,18 +1,25 @@
 class_name ShieldEffect
 extends ItemEffect
-## Shield points at the start of every room. Each one blocks one point of
-## damage; they do not carry over to the next room.
+## Shield points. Each one blocks one point of damage before health. Shield
+## cannot be recovered: once used up it is gone, and what is left carries
+## over to the next room. `every_room` gives the points at the start of every
+## room (they add up); otherwise once, when the item is gained.
 
 @export_range(1, 99) var amount := 1
+@export var every_room := false
 
 
 func on_gain(state: GameState) -> void:
-	state.player.shield += amount
+	if not every_room:
+		state.player.shield += amount
 
 
 func on_room_start(state: GameState) -> void:
-	state.player.shield += amount
+	if every_room:
+		state.player.shield += amount
 
 
 func describe() -> String:
-	return "%d shield in every room" % amount
+	if every_room:
+		return "+%d shield at the start of every room" % amount
+	return "+%d shield" % amount

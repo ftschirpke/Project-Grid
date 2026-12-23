@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="AbilityDef" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/core/abilities/ability_def.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/abilities/ability_effect.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/abilities/ability_condition.gd" id="3"]
+[ext_resource type="Script" path="res://src/core/abilities/effects/knife_pull_effect.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/abilities/conditions/line_condition.gd" id="5"]
+
+[sub_resource type="Resource" id="pull"]
+script = ExtResource("4")
+damage_per_stuck = 3
+
+[sub_resource type="Resource" id="enemy_on_field"]
+script = ExtResource("5")
+direction = Vector2i(0, 1)
+mode = 0
+from_distance = 2
+to_distance = 2
+
+[resource]
+script = ExtResource("1")
+id = &"twist_and_pull"
+display_name = "Twist & Pull"
+priority = 11
+color = Color(0.8, 0.25, 0.55, 1)
+sequence = Array[Vector2i]([Vector2i(0, 1), Vector2i(0, -1)])
+rotatable = true
+mirrorable = true
+melee = true
+area = Array[Vector2i]([Vector2i(0, 2)])
+effects = Array[ExtResource("2")]([SubResource("pull")])
+conditions = Array[ExtResource("3")]([SubResource("enemy_on_field")])

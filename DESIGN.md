@@ -80,10 +80,13 @@ the other as a **run**.
   rewards of every kind roll on the same tiers.
 - Passive effects for now:
   - **Max health**: more maximum health; the new points arrive filled.
-  - **Shield**: shield points at the start of every room, each blocks one point of damage
-    before health. **[Default]** Shield does not carry over to the next room.
-- Placeholder items: Heart Charm (common, +1 max health), Buckler (rare, 1 shield per
-  room), Giant's Heart (legendary, +3 max health).
+  - **Shield**: each shield point blocks one point of damage before health.
+    **[Decided] (2026-12-13):** shield (also called armor) can never be recovered: once
+    used it is gone, and what is left carries over to the next room. An item gives it
+    either once (Plated Armor) or at the start of every room, adding up (Buckler).
+- Placeholder items: Heart Charm (common, +1 max health), Buckler (rare, +1 shield at the
+  start of every room), Giant's Heart (legendary, +3 max health). They stay in the pool next
+  to the first real items (3.5).
 - Active items and consumables: see 3.4.
 
 ### 3.4 Active items and consumables (2026-12-12)
@@ -123,6 +126,103 @@ Decided by Jakob on 2026-12-12 (session interview):
 | Teleport Scroll | consumable | Common | teleports you to a random free tile |
 | Hourglass | consumable | Legendary | restarts the room as you entered it |
 
+### 3.5 The first item pool (2026-12-13)
+
+Decided by the designers on 2026-12-13. Players of every class can be offered
+these nine (`data/items`). All are passive items.
+
+- **[Decided]** Permanent items (passive and active) are **unique**: one the player already
+  has is not offered again. Consumables can be offered again.
+- **[Decided]** Everything an item does shows in the log ("Shiny Sneakers: 1 extra step
+  this turn").
+
+| Item | Rarity | Effect |
+|---|---|---|
+| Glasses | Common | +6 vision range; walls block sight as before |
+| Walking Stick | Common | every 40 steps: heal 1 |
+| Breakfast | Common | +1 max health, filled |
+| Plated Armor | Common | +4 shield, once |
+| Jar of Snails | Common | trail that stuns enemies walking along it |
+| Four Leaf Clover | Rare | the next reward offer rolls one rarity higher (counter 1, then 0) |
+| Shiny Sneakers | Rare | 10% chance each turn to start with an extra step |
+| Wide Cloak | Rare | enemies notice you 2 tiles later |
+| Vikings Amulet | Legendary | a kill refreshes your moves |
+
+Details:
+- **Glasses:** the activation range of enemies stays capped by the vision radius (section
+  8), so with Glasses enemies still notice the player at 5.
+- **Walking Stick:** every move counts as one step, whatever kind it is (a diagonal step, a
+  knight jump, one move into slow terrain); standing still and teleporting do not. The count
+  carries over from room to room. A heal at full health is lost and the count starts over.
+  The status column shows the count (e.g. 23/40).
+- **Plated Armor:** see Shield in 3.2. Damage it takes keeps the room flawless, and the
+  Hourglass puts it back as it was when the player entered the room.
+- **Jar of Snails:** every tile the player steps off becomes trail. A tile left in turn N
+  lasts through the enemy phases of turns N, N+1 and N+2. An enemy that walks from one trail
+  tile onto another is stunned for one turn (skips its next action). A tile is not used up
+  by a stun. Trail tiles show as a green tint.
+- **Four Leaf Clover:** every roll of the next reward offer (both items and the weapon) lands
+  one rarity tier higher than it would have. If that tier has nothing left, the next higher;
+  only if no higher tier has anything left, a lower one. Legendary stays legendary. The
+  clover stays in the inventory with a counter that starts at 1 and drops to 0 with that
+  offer; at 0 it does nothing more (and, as a permanent item, is not offered again).
+- **Shiny Sneakers:** rolled at the start of every turn, the first turn of a room included.
+  The status column shows the moves of the turn ("move 1/3").
+- **Wide Cloak:** activation range 5 becomes 3. An enemy the player damages wakes up anyway
+  (switch `damage_activates_enemies`).
+- **Vikings Amulet:** every kill counts, separately, whatever caused it (an ability, a knife,
+  an item). The first kill of a turn refills the moves to as many as the turn started with
+  (two, or three after the Sneakers; a kill on the last move gives two more). Every further
+  kill in the same turn gives +1 move. It stays one turn: the enemies act once, after the
+  last move; cooldowns count it once; Back Off! sees one turn.
+  **[Decided] (2026-12-23):** kills in the enemy phase (a parry, the Bag of Dice, a hazard)
+  count too; their moves are added to the next turn. **[Default]** By the same rule as
+  above: +2 (a full refresh) for the first kill of the turn, +1 for every further one. A
+  turn that starts with more moves this way also refreshes to that number.
+
+### 3.6 Fighter items (2026-12-23)
+
+Decided by the designers on 2026-12-23.
+
+- **[Decided]** An item can belong to classes (`classes` in `data/items`, class ids; empty =
+  everyone). It is only offered to players who have one of them, in the same roll as the
+  shared items. Once owned, it stays and keeps working, whatever classes the player has.
+- **[Decided]** Every ability is **melee or ranged** (`melee`, a tick on the ability).
+  Ranged: Nova, Piercing Shot, Back Off!, Knife Throw, Arcane Bolt and Volley. All others
+  are melee, Spear Throw included. The tick says nothing about the reach. Damage from used
+  items (Bomb, Shockwave Amulet) is not melee.
+
+| Item | Rarity | Effect |
+|---|---|---|
+| Spinach | Common | melee hits deal +1 damage |
+| Momentum | Common | while the whole turn goes in one direction, melee hits deal +1 damage per move after the first |
+| Close Combat Manual | Rare | 50% chance to parry attacks from the 8 tiles around you; the attacker takes the damage |
+| Bag of Dice | Rare | the first enemy each turn to walk away from beside you takes 2 damage |
+| Fighting Spirit | Legendary | you can't drop from above 1 health to 0 within one turn; at 1 health x2 damage, and the first hit each turn is ignored |
+
+Details:
+- **Order of damage bonuses:** all multiplications come before all additions. A Spear Throw
+  (1) at 1 health with all three items deals 1 x 2 + 1 (Spinach) + 1 (Momentum) = 4. The log
+  lists what the items added.
+- **Spinach:** +1 on every enemy the hit damages. Parry and dice damage are melee, so it
+  counts for them too.
+- **Momentum:** the second move in the same direction gives +1, a third (Shiny Sneakers,
+  Vikings Amulet) +2, and so on. Any other move ends it for that turn. Diagonal steps build
+  momentum like ordinary ones; standing still and knight jumps never do, not even several
+  in a row. **[Default]** Only moves to a neighbouring tile count, so a longer custom move
+  from the sandbox builds none. Parry and dice damage get the bonus as well.
+- **Close Combat Manual:** everything but projectiles and terrain can be parried: the
+  chaser's hit, its strike after a step, the boss slam. The player ignores the hit (no
+  health, no shield lost) and the attacker takes its full damage as melee damage.
+- **Bag of Dice:** the enemy has to walk from one of the 8 tiles around the player to a tile
+  outside them. Once per turn, as melee damage. The player walking away does not count. With
+  the current enemies, which all walk toward the player, this almost never happens.
+- **Fighting Spirit:** works before the shield, so an ignored hit costs no shield. At 1
+  health it doubles all damage by the player: abilities, knives, items, parry and dice.
+  **[Default]** On a big hit it also comes first: with 2 health and 1 shield, a slam for 2 is
+  cut to 1, which the shield takes. **[Default]** A parried hit does not use up the ignored
+  hit of that turn. Damage from terrain counts as a hit.
+
 ### 3.3 End of room rewards (2026-12-12)
 
 - **[Decided]** After every cleared room except the last of a run, the player picks one
@@ -130,7 +230,7 @@ Decided by Jakob on 2026-12-12 (session interview):
 - **[Decided]** Each item slot of the offer rolls **like a weapon roll** (see 16): first a
   rarity by its weight in `data/rarities`, then an item of that rarity from the pool (every
   item in `data/items`). Rarities without an item left are left out of the roll. One offer
-  never shows the same item twice. Weapons and items share the roll (`RarityPool`).
+  never shows the same item twice, nor a permanent item the player already has (3.5). Weapons and items share the roll (`RarityPool`).
 - **[Decided]** A **flawless** room (no health lost) rolls on better odds.
   **[Default]** Damage the shield blocks does not count as lost health. After a flawless
   room the weight of Rare counts double and that of Legendary triple (with 70/25/5 the
@@ -226,8 +326,14 @@ This is the core of the game and should be the most carefully built system.
   - The earlier rule (abilities trigger only on the last move of a turn, and a pattern no
     longer than a turn must lie inside that turn) is kept as the rule switch
     `abilities_only_at_turn_end`, off by default.
-- **[Default]** If several abilities trigger on the same move, they resolve in the order
-  they are listed in the player's ability list.
+- **[Decided] (2026-11-29):** if several abilities trigger on the same move, they resolve
+  by **priority**, a number on every ability (`priority`, 1 resolves first). The player
+  does not choose the order. Priorities run from 1 to the number of moves in the game:
+  Spear Throw 1, Spear Thrust 2, L-strike 3, Loop 4, Lance 5, Zigzag 6, Recoil 7, then the
+  Fan of Knives moves 8 to 11. Equal numbers (e.g. a new sandbox ability) fall back to the
+  order of the ability list.
+- **[Decided] (2026-12-13):** the abilities that came with the weapons get the next numbers:
+  Arcane Bolt 12, Nova 13, Piercing Shot 14, Volley 15.
 
 Consequences worth knowing while building and testing:
 - With rotation and no mirroring, every clockwise turn is an L-strike, and a
@@ -292,6 +398,74 @@ The original mockup areas, for reference: L-strike (0,0), (-1,0), (0,1), (-1,1);
 (-1,-1), (1,-1), (-1,1), (1,1).
 
 - **[Default]** "1 turn stun" means the enemy skips its next action.
+
+### 6.4 The Fan of Knives (2026-11-29, a weapon since 2026-12-13)
+
+- **[Decided] (2026-12-13):** the **Fan of Knives** is a **common weapon**
+  (`data/weapons/fan_of_knives.tres`) with the four knife moves below. Like every weapon it
+  can be rolled as an end of room reward (section 16); the player starts with the Spear.
+- **[Decided] (2026-12-13):** move **tags are abolished** in exchange for weapons. The
+  weapon a move belongs to takes their place: Spear Throw and Spear Thrust belong to the
+  Spear, the knife moves to the Fan of Knives.
+- **[Decided]** The Fan of Knives brings **5 knives** (`ammo` on the weapon), shared by all
+  its moves. The knife bar in the status column shows one knife per knife; a used one is
+  greyed out and fainter.
+- **[Decided] (2026-12-13):** the knives **refill between rooms**: every room starts with
+  all 5 in hand.
+- **[Decided] (2026-12-13):** without the Fan (and any other knife move, see below) the
+  player has no knives. Dropping it (for
+  example by taking another weapon with the single weapon slot) removes its knives cleanly:
+  in hand, stuck in enemies and on the ground. Taking it again brings them back with the
+  number that was in hand when it was dropped, so dropping and taking it again never
+  refills; the next room refills as usual. **[Default]** Knives that were stuck in enemies
+  or lying on the ground when the Fan was dropped are not counted; they come back with the
+  next room.
+- **[Decided] (2026-12-13, after the merge test):** whenever the player has **any move
+  that uses knives**, they have the knives, whatever weapon carries the move: a custom
+  sandbox weapon, or a knife move learned onto another weapon. The number and the name
+  come from the Fan of Knives (5 knives). The knives go only once the player has neither
+  the Fan nor any knife move. **[Default]** Swapping one weapon with knife moves for another
+  therefore keeps the knives where they are (in hand, stuck, on the ground), and Twist &
+  Pull counts as a knife move, since it pulls knives.
+- **[Decided] (2026-12-13):** the Hourglass (restart the room) restores the knives as they
+  were on entering the room.
+- **[Decided]** A knife that hits an enemy **sticks** in it; the enemy shows a small knife
+  with the count. A thrown knife that hits nothing **lies on the ground**: in front of the
+  wall that stopped it, or on the 10th field. When an enemy with knives in it dies, they
+  all drop on its tile, including the knife that killed it. Several knives can lie on one
+  tile. Stepping onto them picks them all up, and they can be used by a move fired on that
+  same step. Enemies walk over them.
+- **[Decided]** Ability conditions only count enemies the player can see; enemies hidden in
+  fog can still be hit by a knife that happens to fly into them.
+
+| Move | Pattern | Condition (besides the pattern) | Effect |
+|---|---|---|---|
+| Knife Stab | up | an enemy right in front, a knife in hand | 1 damage +1 per knife already in it; the knife sticks |
+| Knife Throw | up | no enemy 1-2 fields ahead, an enemy 3-10 fields ahead before a wall, a knife in hand | the knife flies up to 10 fields: sticks in the first enemy (same damage as the stab), else drops in front of the wall or on the 10th field |
+| Back Off! | any move, then down, down | the move before differs from the two downs (any other move: the opposite step, a sideways or diagonal step, a knight jump, standing still); both downs in the same turn; no enemy in the two fields just crossed; an enemy 3-10 fields back along the throw line before a wall; a knife in hand | the same throw, back the way the player came (up) |
+| Twist & Pull | up, down | an enemy on the field in front of the up step, at the moment of the down step | 3 damage per knife in it; all its knives return to the hand, so none drop if it dies |
+
+All four are rotatable and mirrorable (their patterns are straight, so mirroring changes
+nothing). Consequences worth knowing:
+- Knife Stab fires on every move that ends facing an enemy, so the up step of Twist & Pull
+  usually stabs first.
+- Down, down is also a Spear Throw and up, down is also a Spear Thrust; both fire alongside.
+- **[Decided] after the first knife test (2026-11-29):** Back Off! fired too often on plain
+  down, down. It now needs a move in another direction just before, and the two downs must
+  be one whole turn (with two moves per turn, the lead-in move is the last move of the
+  previous turn). Walking straight on therefore never fires it.
+- **[Decided] (2026-12-13):** with move types (section 4) the lead-in can be any kind of
+  move, as long as it is not the same down step: a diagonal step, a knight jump and
+  standing still count too.
+- **[Decided] (2026-12-13, after the merge test):** like Knife Throw, Back Off! only throws
+  when it sees an enemy to throw at: a visible enemy 3-10 fields back along its throw line,
+  before a wall.
+- Back Off! throws over the two fields just crossed, so it can never hit a wall right in
+  front. A knife that would land on the player's own tile goes straight back into the hand.
+- With one knife left and two knife moves firing on the same move, the one with the higher
+  priority takes it and the other does not fire. The next-move preview shows this.
+- Conditions use what the player could see when making the move (vision is updated at the
+  end of the step).
 
 ## 7. Health
 
@@ -483,17 +657,18 @@ document left a detail open. All of it is data or a switch unless stated otherwi
 |---|---|
 | Rule switches, order of step phases | `data/rules.tres` |
 | Player health, vision radius, classes, weapons | `data/player.tres` |
-| Weapons (which abilities each has, rarity) | `data/weapons/*.tres` |
+| Weapons (which abilities each has, rarity, ammo such as the 5 knives) | `data/weapons/*.tres` |
 | Rarities (roll weight) | `data/rarities/*.tres` |
+| Items (rarity, kind, classes, effects and their numbers) | `data/items/*.tres` |
 | Classes (which moves each has) | `data/classes/*.tres` |
-| Abilities (pattern, rotatable, area, effects) | `data/abilities/*.tres` |
+| Abilities (pattern, rotatable, melee or ranged, area, effects, conditions, priority) | `data/abilities/*.tres` |
 | Enemy types and their behaviour parameters | `data/enemies/*.tres` |
 | Tile types, hazard damage, slow cost, pickup options | `data/tiles/*.tres` |
 | Room layout | `data/rooms/room_01.txt` (legend in the file) |
 
 A new tile or enemy type is a new file in its folder with its own `symbol`; it is picked up
-automatically and can then be typed into the room file. New effect, behaviour, tile-effect
-or phase kinds are one small script each under `src/core`. Rules live in `src/core` and do
+automatically and can then be typed into the room file. New effect, condition, behaviour,
+tile-effect or phase kinds are one small script each under `src/core`. Rules live in `src/core` and do
 not touch the scene tree; `src/view` only draws. Rules tests:
 `godot --headless --path . --script res://tests/run_tests.gd`.
 
@@ -501,7 +676,7 @@ not touch the scene tree; `src/view` only draws. Rules tests:
 
 `Ctrl+D` opens a debug and editing layer over the running game. It edits the room (paint
 tiles, place enemies and the player start, change the size), the abilities (create, delete,
-pattern, rotatable, mirrorable, effects, shared area and an own area per effect, which ones
+pattern, rotatable, mirrorable, melee, effects, shared area and an own area per effect, which ones
 the player starts with), the player's move types (the tiles a move reaches, whether it
 jumps, which ones the player has) and the numbers of the player, the enemy types and the tile types.
 Fog off and invulnerability are testing aids in the same layer. Closing the layer restarts
@@ -514,7 +689,13 @@ the room with the edits; switching only a testing aid does not restart.
   "Reset to defaults" removes it. `local/` is git-ignored and inside the project; the game's
   own code writes nowhere else (Godot itself still keeps logs and caches in its user data
   folder). To share a design, send that file.
-- Not in the sandbox: the rule switches, pickup contents, new kinds of enemy behaviour.
+- Ability priority and conditions (enemy ahead, no enemy ahead, needs a knife, with their
+  distances) are edited in the same ability tab; the knife effects are listed with the
+  other effect kinds.
+- Not in the sandbox: the rule switches, pickup contents, new kinds of enemy behaviour, the
+  ammo of a weapon (`ammo` in `data/weapons`).
+- A design saved before new abilities were added does not list them; "Reset to defaults"
+  brings them in (and discards the edits).
 - The fields under "Numbers" are generated from the exported properties, so a new exported
   number shows up by itself. A new ability effect kind is one more line in `EFFECT_KINDS`
   in `src/view/sandbox/ability_editor.gd`.
@@ -567,7 +748,7 @@ the room with the edits; switching only a testing aid does not restart.
 ## 16. Weapons (2026-12-12)
 
 - **[Default]** A weapon is a named set of abilities (`data/weapons`: Spear, Sword, Staff,
-  Bow). The player has the abilities of the weapons they carry, at most `max_weapons` (1),
+  Bow, and the Fan of Knives of 6.4, which also brings 5 knives). The player has the abilities of the weapons they carry, at most `max_weapons` (1),
   and starts with the Spear. Picking up another when full drops the one carried longest.
 - **[Decided]** Abilities only come from weapons. The new-ability pickup adds the ability
   to the weapon carried longest **[Default]**; it leaves with that weapon.

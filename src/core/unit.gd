@@ -19,6 +19,13 @@ var telegraph: Array[Vector2i] = []
 ## Progress of a multi-step move into slow terrain.
 var wade_target := GameState.NO_TILE
 var wade_progress := 0
+## Ammo stuck in this unit, by weapon id (knives in an enemy). Drops on its
+## tile when it dies.
+var stuck: Dictionary = {}
+
+
+func stuck_count(weapon_id: StringName) -> int:
+	return int(stuck.get(weapon_id, 0))
 
 
 func is_alive() -> bool:

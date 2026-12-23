@@ -11,6 +11,8 @@ var room_number := 1
 var rooms_per_run := 0
 ## The player's inventory, in the order the items were gained.
 var items: Array[ItemDef] = []
+## Counts items keep over the whole run, by item id (Walking Stick steps).
+var counters: Dictionary = {}
 
 
 func _init(length := 0) -> void:
@@ -24,6 +26,10 @@ func items_of(kind: ItemDef.Kind) -> Array[ItemDef]:
 		if item.kind == kind:
 			out.append(item)
 	return out
+
+
+func counter(id: StringName) -> int:
+	return int(counters.get(id, 0))
 
 
 ## True for the last room of a run of fixed length.

@@ -287,7 +287,7 @@ func _run() -> void:
 	design.set_weapon(rolled, false)
 	await _click_button(weapon_editor, "New")
 	var made_weapon: WeaponDef = weapon_editor._selected
-	check(design.weapons.size() == 7 and not design.has_weapon(made_weapon), "clicking New adds a weapon the player does not carry")
+	check(design.weapons.size() == 8 and not design.has_weapon(made_weapon), "clicking New adds a weapon the player does not carry")
 	await _click_button(weapon_editor, "Player has it")
 	check(design.has_weapon(made_weapon) and design.player.weapons.size() == 2, "clicking Player has it carries it too")
 	await _click_button(weapon_editor, "Lance")

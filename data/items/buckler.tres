@@ -7,6 +7,7 @@
 [sub_resource type="Resource" id="effect"]
 script = ExtResource("3")
 amount = 1
+every_room = true
 
 [resource]
 script = ExtResource("1")

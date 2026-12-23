@@ -13,7 +13,7 @@ class Match extends RefCounted:
 
 
 ## All abilities whose pattern is completed by the last move in `history`,
-## in ability-list order. `last_trigger` maps ability id -> history index of
+## in priority order (AbilityDef.priority, 1 first; ties in ability-list order). `last_trigger` maps ability id -> history index of
 ## the final move of that ability's previous trigger.
 ## With `turn_length` > 0, a pattern of at most that many moves only matches if
 ## it starts at or after `turn_start`, i.e. lies inside the current turn.
@@ -26,6 +26,19 @@ static func find_matches(history: Array[Vector2i], abilities: Array[AbilityDef],
 		var m := match_ability(history, ability, last_trigger.get(ability.id, -1), earliest)
 		if m != null:
 			out.append(m)
+	return by_priority(out)
+
+
+## Stable sort by priority: equal priorities keep their order.
+static func by_priority(matches: Array[Match]) -> Array[Match]:
+	var keyed: Array = []
+	for i in matches.size():
+		keyed.append([matches[i].ability.priority, i, matches[i]])
+	keyed.sort_custom(func(a: Array, b: Array) -> bool:
+		return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var out: Array[Match] = []
+	for entry in keyed:
+		out.append(entry[2])
 	return out
 
 

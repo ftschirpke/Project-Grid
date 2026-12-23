@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ItemDef" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/core/items/item_def.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/items/item_effect.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/items/effects/activation_range_effect.gd" id="3"]
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("3")
+amount = -2
+
+[resource]
+script = ExtResource("1")
+id = &"wide_cloak"
+display_name = "Wide Cloak"
+rarity = &"rare"
+color = Color(0.35, 0.3, 0.5, 1)
+effects = Array[ExtResource("2")]([SubResource("effect")])
