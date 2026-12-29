@@ -10,6 +10,10 @@ const SHIELD_COLOR := Color(0.55, 0.75, 0.95)
 const THREAT_COLOR := Color(0.92, 0.15, 0.2)
 ## One on-off cycle of the threatened health pips.
 const BLINK_MS := 900
+const ROOM_FONT_SIZE := 14
+const SEED_FONT_SIZE := 11
+const SEED_LINE_DROP := 15.0
+const SEED_SEPARATOR := "  ·  "
 
 var game: Game
 ## Results of Game.preview_offset() for every move the player could make.
@@ -20,6 +24,7 @@ var log_lines: Array[String] = []
 var show_enemy_phase := true
 ## State of the sandbox, e.g. "edited design, fog off".
 var sandbox_note := ""
+var room_kind := ""
 
 
 func bind(new_game: Game) -> void:
@@ -44,7 +49,11 @@ func _draw() -> void:
 	var room := "Room %d" % run.room_number
 	if run.rooms_per_run > 0:
 		room += " of %d" % run.rooms_per_run
-	DrawUtil.text(self, font, Vector2(size.x - font.get_string_size(room, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, y), room, 14, DrawUtil.MUTED)
+	_draw_right_aligned(font, y, room, ROOM_FONT_SIZE)
+	var seed_note := "seed %d" % run.seed
+	if room_kind != "":
+		seed_note = room_kind + SEED_SEPARATOR + seed_note
+	_draw_right_aligned(font, y + SEED_LINE_DROP, seed_note, SEED_FONT_SIZE)
 	DrawUtil.text(self, font, Vector2(0, y), "Health", 18)
 	# Health the telegraphed attacks would take if you stay blinks red.
 	var threatened := s.threatened_health()
@@ -135,6 +144,11 @@ func _draw() -> void:
 	DrawUtil.text(self, font, Vector2(0, size.y - 38), move_hint, 12, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, size.y - 22), "Click a tile: move    F / 1-3: use item    R: new run", 12, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, size.y - 6), "P: show enemy phase (%s)" % ("on" if show_enemy_phase else "off"), 12, DrawUtil.MUTED)
+
+
+func _draw_right_aligned(font: Font, baseline: float, string: String, font_size: int) -> void:
+	var width := font.get_string_size(string, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	DrawUtil.text(self, font, Vector2(size.x - width, baseline), string, font_size, DrawUtil.MUTED)
 
 
 func _draw_preview_line(preview: Dictionary, pos: Vector2, font: Font) -> void:
