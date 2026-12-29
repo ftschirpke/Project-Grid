@@ -7,6 +7,7 @@ extends Resource
 ## Offered after each cleared room except the last of a run. None: no rewards.
 @export var rewards: RewardTable
 @export_file("*.txt") var room_file := "res://data/rooms/room_01.txt"
+@export var room_source: RoomSource
 ## Every TileDef / EnemyDef resource in these folders is loaded automatically
 ## and placed in rooms through its `symbol`.
 ## Every AbilityDef in this folder is listed in the sandbox's ability editor.

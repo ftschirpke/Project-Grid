@@ -12,3 +12,5 @@ extends Resource
 ## Idle until the player comes this close (capped by the vision radius).
 @export var activation_range := 5.0
 @export var behavior: EnemyBehavior
+@export_range(0, 99) var threat := 0
+@export var boss_room_only := false
