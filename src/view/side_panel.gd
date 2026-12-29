@@ -64,8 +64,7 @@ func _draw() -> void:
 		draw_colored_polygon(diamond, SHIELD_COLOR)
 		draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color.BLACK, 1.5)
 	y += 30
-	var per_turn := maxi(1, s.rules.player_moves_per_turn)
-	var phase := "enemy turn" if game.is_enemy_phase_pending() else "move %d/%d" % [s.turn_step + 1, per_turn]
+	var phase := "enemy turn" if game.is_enemy_phase_pending() else "move %d/%d" % [s.turn_step + 1, game.moves_per_turn()]
 	DrawUtil.text(self, font, Vector2(0, y), "Turn %d, %s      Enemies left: %d" % [s.turn_count + 1, phase, s.enemies.size()], 14)
 
 	y += 32

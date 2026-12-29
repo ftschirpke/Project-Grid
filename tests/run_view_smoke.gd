@@ -113,9 +113,17 @@ func _run() -> void:
 
 	# D moves, Ctrl+D opens the layer, and the game ignores keys under it.
 	var start: Vector2i = main.game.state.player.pos
+	var indicator: MoveIndicator = main._move_indicator
+	check(indicator.arrow_rects().size() == main.game.moves_per_turn() and indicator.used_count() == 0, "an arrow per move of the turn, none used yet")
+	check(indicator.get_global_rect().end.y <= main._board.get_global_rect().position.y, "the arrows sit above the board")
+	check(Rect2(Vector2.ZERO, indicator.size).encloses(indicator.arrow_rects()[0].merge(indicator.arrow_rects()[-1])), "and fit their row")
 	_key(KEY_D)
 	await process_frame
 	check(main.game.state.player.pos == start + Vector2i(1, 0), "D still moves right")
+	check(indicator.used_count() == 1, "the first move greys out one arrow")
+	indicator.enemy_phase_shown = true
+	check(indicator.used_count() == main.game.moves_per_turn(), "all arrows are grey while the enemy phase is shown")
+	indicator.enemy_phase_shown = false
 	_key(KEY_D, true)
 	await process_frame
 	check(layer.visible, "Ctrl+D opens the layer")
@@ -320,6 +328,7 @@ func _run() -> void:
 	await process_frame
 	var state: GameState = main.game.state
 	check(not layer.visible and main.game != same_game, "closing with edits restarts the room")
+	check(indicator.game == main.game and indicator.used_count() == 0, "the arrows follow the restarted room")
 	check(state.width == 10 and state.height == 12, "edited size is played")
 	check(state.tile_at(Vector2i(0, 0)).id == &"wall", "edited tile is played")
 	check(state.player.max_hp == 8, "edited health is played")

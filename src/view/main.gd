@@ -43,6 +43,7 @@ var _design_edited := false
 ## Edits made since the layer was opened: save them, restart the room.
 var _design_dirty := false
 var _aids_dirty := false
+var _move_indicator: MoveIndicator
 var _board: BoardView
 var _abilities: AbilityPanel
 var _side: SidePanel
@@ -118,6 +119,8 @@ func _build_ui() -> void:
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	middle.add_theme_constant_override("separation", 10)
 	row.add_child(middle)
+	_move_indicator = MoveIndicator.new()
+	middle.add_child(_move_indicator)
 	_board = BoardView.new()
 	_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_board.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -280,6 +283,7 @@ func _next_room() -> void:
 ## The GameState object is replaced on restart, so (re)connect to it here.
 func _bind_state() -> void:
 	game.state.event.connect(_on_event)
+	_move_indicator.bind(game)
 	_board.bind(game)
 	_abilities.bind(game)
 	_side.bind(game)
@@ -414,6 +418,8 @@ func _refresh() -> void:
 	_side.move_hint = _move_hint()
 	_side.log_lines = _log
 	_side.sandbox_note = _sandbox_note()
+	_move_indicator.enemy_phase_shown = _busy
+	_move_indicator.queue_redraw()
 	_board.queue_redraw()
 	_abilities.queue_redraw()
 	_side.queue_redraw()

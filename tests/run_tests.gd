@@ -413,6 +413,39 @@ func test_restart_clears_pending_enemy_phase() -> void:
 	eq(game.try_move(R), true, "input works again")
 
 
+func test_turn_moves_used_counts_up_and_starts_over() -> void:
+	var game := make("P.......\n........\n.......c", NO_KILL_WIN)
+	eq(game.moves_per_turn(), 2, "two moves per turn")
+	eq(game.turn_moves_used(), 0, "none used at the start")
+	moves(game, "L")
+	eq(game.turn_moves_used(), 0, "a rejected move uses none")
+	moves(game, "R")
+	eq(game.turn_moves_used(), 1, "one used after the first move")
+	moves(game, "D")
+	eq(game.turn_moves_used(), 0, "the next turn starts with none used")
+
+
+func test_turn_moves_used_while_enemy_phase_pending() -> void:
+	var game := make("P~......\n........\n.......c", NO_KILL_WIN)
+	game.pause_before_enemies = true
+	game.state.enemies[0].active = true
+	moves(game, "DU")
+	eq(game.turn_moves_used(), 2, "all used while the enemies are still to act")
+	game.resume_enemy_phase()
+	eq(game.turn_moves_used(), 0, "none used once they have acted")
+	moves(game, "R")
+	eq(game.turn_moves_used(), 2, "wading into slow terrain uses both")
+
+
+func test_turn_moves_used_with_one_move_per_turn() -> void:
+	var game := make("P.......\n........\n.......c", {"win_on_all_enemies_dead": false, "player_moves_per_turn": 1})
+	game.pause_before_enemies = true
+	game.state.enemies[0].active = true
+	eq(game.moves_per_turn(), 1, "one move per turn")
+	moves(game, "R")
+	eq(game.turn_moves_used(), 1, "used while the enemies are still to act")
+
+
 # --- movement and time -------------------------------------------------------
 
 func test_invalid_move_costs_nothing() -> void:

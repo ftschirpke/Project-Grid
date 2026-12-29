@@ -231,7 +231,7 @@ func preview_offset(offset: Vector2i) -> Dictionary:
 	var result := {"valid": state.can_player_move(offset), "offset": offset, "target": target, "ends_turn": false, "hits": []}
 	if not result.valid:
 		return result
-	var per_turn := _moves_per_turn()
+	var per_turn := moves_per_turn()
 	var steps_after := state.turn_step + _step_cost(offset)
 	result.ends_turn = steps_after % per_turn == 0
 	if config.rules.abilities_only_at_turn_end and not result.ends_turn:
@@ -260,7 +260,7 @@ func ability_progress(ability: AbilityDef) -> int:
 			turn_step = 0
 		else:
 			turn_step += 1
-	var turn_length := _moves_per_turn() if config.rules.abilities_only_at_turn_end else 0
+	var turn_length := moves_per_turn() if config.rules.abilities_only_at_turn_end else 0
 	return PatternMatcher.progress(state.history, ability, state.last_trigger.get(ability.id, -1), turn_start, turn_step, turn_length)
 
 
@@ -273,8 +273,13 @@ func _step_cost(offset: Vector2i) -> int:
 
 
 ## Steps the player takes before the world reacts once.
-func _moves_per_turn() -> int:
+func moves_per_turn() -> int:
 	return maxi(1, config.rules.player_moves_per_turn)
+
+
+func turn_moves_used() -> int:
+	var step_waiting_for_enemy_phase := 1 if is_enemy_phase_pending() else 0
+	return mini(state.turn_step + step_waiting_for_enemy_phase, moves_per_turn())
 
 
 ## Runs queued steps until the queue is empty or a step pauses.
@@ -307,7 +312,7 @@ func _offer_rewards() -> void:
 func _run_step(ctx: StepContext, from := 0) -> bool:
 	var phases := config.rules.phases
 	if from == 0:
-		ctx.ends_turn = state.turn_step + 1 >= _moves_per_turn()
+		ctx.ends_turn = state.turn_step + 1 >= moves_per_turn()
 		state.begin_step()
 	for i in range(from, phases.size()):
 		if state.status != GameState.Status.PLAYING:
