@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/enemies/behaviors/turret_behavior.gd" id="2"]
+
+[sub_resource type="Resource" id="behavior"]
+script = ExtResource("2")
+max_range = 6
+fire_interval = 3
+projectile_speed = 1
+projectile_damage = 1
+
+[resource]
+script = ExtResource("1")
+id = &"turret"
+display_name = "Turret"
+symbol = "t"
+color = Color(0.5, 0.27, 0.1, 1)
+max_health = 2
+sight_range = 6.0
+pursuit_steps = 2
+behavior = SubResource("behavior")
+threat = 3

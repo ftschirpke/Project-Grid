@@ -334,6 +334,8 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   easily. Projectile speed 2 is the obvious next variant to try.
 
 ### 8.2 Shooter (ranged)
+- **(2027-01-01)** Kept as a type, but out of generated rooms (threat 0) and out of
+  room 01: turret (8.4) and kiter (8.5) take its place for now.
 - **[Decided]** Shoots at the player. A shot creates a **projectile that travels in steps**
   like everything else; it is not an instant hit.
   - Reasoning: a travelling projectile is its own warning. The player sees it coming and
@@ -354,14 +356,26 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   every few steps, marks the 3x3 around itself and deals 2 damage there on the next step.
   This reuses the scrapped mockup enemy and adds the game's only telegraphed attack.
 
+### 8.4 Turret (ranged, 2027-01-01)
+- **[Decided]** Never moves. **[Default]** Fires like the shooter (same projectile, once
+  every 3 steps) within 6 tiles, sees 6 tiles, 2 health, threat 3. No idle pattern.
+
+### 8.5 Kiter (ranged, 2027-01-01)
+- **[Decided]** Stays back: shoots and keeps its distance.
+- **[Default]** Fires like the turret when lined up and ready. Otherwise it backs off
+  while the player is closer than 3 walking steps (`keep_distance`), preferring a tile
+  in a firing line, and walks to the nearest firing line that keeps the distance. With no
+  way back it lines up at any distance. Out of sight it holds its tile. Sees 6 tiles,
+  2 health, threat 4. Unaware it paces 2 tiles to either side of its post.
+
 ### 8.6 Awareness and idle patterns (2027-01-01)
 - **[Decided]** Two states. **Unaware**: the enemy runs its idle pattern. **Alerted**: it
   remembers where it last saw the player; while it sees them it fights, without sight it
   searches, and after `pursuit_steps` own actions without sight it is unaware again (0
-  gives up at once). **[Default]** 3 for every type.
+  gives up at once). **[Default]** 3 for chaser and boss, 2 for turret and kiter.
 - **[Decided]** Every enemy type has its own `sight_range` (line of sight needed), which
-  may be smaller than, equal to or larger than the player's vision. **[Default]** Chaser
-  and shooter 5, boss 6, with the rule switch `enemy_sight_capped_by_vision` on: no
+  may be smaller than, equal to or larger than the player's vision. **[Default]** Chaser 5,
+  turret, kiter and boss 6, with the rule switch `enemy_sight_capped_by_vision` on: no
   enemy sees farther than the player, so nothing notices them from the fog.
 - **[Decided]** A hit by the player counts as a sighting at the player's position
   (switch `damage_alerts_enemies`). Terrain damage tells an enemy nothing. A hit on the
@@ -371,9 +385,9 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   room only. An idle pattern with a post walks back to it first.
 - **[Default]** Patterns (`EnemyDef.idle`, none = stands still): **wander** (chaser: walks
   to a random tile, rests 2 actions, picks the next; an optional leash keeps it near its
-  post).
-- **[Default]** What searching means is up to the type; so far all of them walk to where
-  they last saw the player.
+  post), **pace** (kiter).
+- **[Default]** What searching means is up to the type: chaser, shooter and boss walk to
+  where they last saw the player, turret and kiter wait.
 - **[Default]** A telegraphed attack is carried out whatever the enemy knows by then.
 - **[Default]** Enemies keep off hazards and exit tiles (`enemies_avoid`) unless there is
   no other way, and stop beside one they are searching.
@@ -616,7 +630,8 @@ the room with the edits; switching only a testing aid does not restart.
   damage. Star tile offers Lance (three in a line, 2 damage on the three tiles ahead),
   Zigzag (up, right, up: 2 damage and stun on the row ahead) and Recoil (up, down: 1 damage
   and 2 turn stun all around).
-- **Room 01** has six enemies: three chasers, two shooters and the boss below the exit.
+- **Room 01** has six enemies: three chasers, a turret, a kiter and the boss below the
+  exit.
 
 ## 15. Classes (2026-12-12)
 
@@ -671,8 +686,8 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
 - **[Default]** Closer enemies keep 4 walking steps; no shooter starts with a clear line
   onto the start tile; the tiles around the start are floor; the far 60% start out of
   sight.
-- **[Default]** Threat: chaser 2, shooter 3, boss 8 (`EnemyDef.threat`, 0 = never
-  generated). Budget 10, plus 4 per room after the first, at most 26 and at most 20 per
+- **[Default]** Threat: chaser 2, turret 3, kiter 4, boss 8, shooter 0
+  (`EnemyDef.threat`, 0 = never generated). Budget 10, plus 4 per room after the first, at most 26 and at most 20 per
   100 tiles of the room.
 - **[Default]** Boss room: the same generator, one boss (`boss_room_only`) near the exit,
   the rest of the budget in other enemies. An endless run has no boss room.
@@ -714,3 +729,4 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
 | 17 | Stun around the player, damage in a cone in front; areas per effect | First playtest: the mockup areas were too hard to aim and control. |
 | 18 | Loop runs counter-clockwise | First playtest; also separates it from the clockwise L-strike. |
 | 19 | Enemies are unaware or alerted, with idle patterns and a sight range per type | The player can watch an enemy first and choose how to approach; losing an enemy is possible. |
+| 20 | Turret and kiter replace the shooter | Ranged enemies stay back, melee comes at the player. |

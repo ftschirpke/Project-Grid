@@ -2,6 +2,8 @@ class_name Pathing
 extends RefCounted
 ## Shortest-path helpers for enemy behaviours.
 
+const UNREACHABLE := 1 << 30
+
 
 ## Breadth-first distances (in tiles) from `target` to every reachable tile.
 ## Units do not block; `avoid` skips tiles flagged `enemies_avoid`.
@@ -34,6 +36,10 @@ static func next_step(state: GameState, unit: Unit, target: Vector2i, avoid_haza
 	return _best_neighbour(state, unit, distance_map(state, target, false))
 
 
+static func steps(dist: Dictionary, pos: Vector2i) -> int:
+	return dist.get(pos, UNREACHABLE)
+
+
 static func _reachable(dist: Dictionary, pos: Vector2i) -> bool:
 	if dist.has(pos):
 		return true
@@ -45,7 +51,7 @@ static func _reachable(dist: Dictionary, pos: Vector2i) -> bool:
 
 static func _best_neighbour(state: GameState, unit: Unit, dist: Dictionary) -> Vector2i:
 	var best := unit.pos
-	var best_dist: int = dist.get(unit.pos, 1 << 30)
+	var best_dist := steps(dist, unit.pos)
 	for v in Grid.VECTORS:
 		var next := unit.pos + v
 		if dist.has(next) and dist[next] < best_dist and state.can_enemy_enter(next, unit):

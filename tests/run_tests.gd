@@ -527,8 +527,6 @@ func test_stunned_enemy_skips_one_action() -> void:
 
 func test_shooter_fires_stepping_projectile() -> void:
 	var game := classic(".P.....s", {"win_on_all_enemies_dead": false, "enemy_sight_capped_by_vision": false})
-	own_def(game.state.enemies[0]).sight_range = 8.0
-	game.state.update_awareness()
 	moves(game, "L")
 	eq(game.state.projectiles.size(), 1, "fired when lined up")
 	eq(game.state.projectiles[0].pos, Vector2i(6, 0), "projectile advanced one tile")
@@ -716,6 +714,12 @@ const POCKET_ROOM := """
 .#####
 P....c
 """
+const OPEN_FIELD := """
+......
+P.....
+......
+.....k
+"""
 const ENEMY_WITH_ACTIVATION_RANGE := """[gd_resource type="Resource" script_class="EnemyDef" load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
@@ -772,13 +776,9 @@ func test_each_enemy_type_has_its_own_sight_range() -> void:
 	eq([game.state.is_visible(chaser.pos), chaser.alerted], [true, false], "the player sees a chaser six tiles away first")
 	moves(game, "R")
 	eq([chaser.alerted, chaser.last_seen], [true, Vector2i(1, 0)], "at five tiles it notices them")
-	var far_sighted := quiet("P......s")
-	own_def(far_sighted.state.enemies[0]).sight_range = 8.0
-	far_sighted.state.update_awareness()
-	eq(far_sighted.state.enemies[0].alerted, false, "no enemy sees farther than the player")
-	far_sighted.state.rules.enemy_sight_capped_by_vision = false
-	far_sighted.state.update_awareness()
-	eq(far_sighted.state.enemies[0].alerted, true, "unless the rule lets it")
+	eq(quiet("P.....k").state.enemies[0].alerted, true, "a kiter sees as far as the player")
+	eq(quiet("P......s").state.enemies[0].alerted, false, "no enemy sees farther than the player")
+	eq(quiet("P......s", {"enemy_sight_capped_by_vision": false}).state.enemies[0].alerted, true, "unless the rule lets it")
 
 
 func test_alerted_enemy_searches_then_gives_up() -> void:
@@ -870,6 +870,25 @@ func test_leashed_wanderer_stays_near_its_post() -> void:
 	check(farthest >= 1 and farthest <= leashed.leash, "moves, and no farther than its leash (%d)" % farthest)
 
 
+func test_kiter_paces_along_its_post() -> void:
+	var game := quiet(with_enemy(HIDEOUT_ROOM, "k", Vector2i(4, 2)))
+	var kiter := game.state.enemies[0]
+	var columns := []
+	for i in 11:
+		stand_still(game)
+		columns.append(kiter.pos.x)
+	eq(columns, [5, 6, 6, 6, 5, 4, 3, 2, 2, 2, 3], "two tiles to either side of its post, resting before it turns")
+	eq([kiter.pos.y, kiter.alerted], [2, false], "on its row, unaware")
+
+
+func test_pacing_enemy_returns_to_its_post() -> void:
+	var game := quiet(with_enemy(HIDEOUT_ROOM, "k", Vector2i(4, 2)))
+	var kiter := game.state.enemies[0]
+	kiter.pos = Vector2i(4, 0)
+	stand_still(game, 2)
+	eq(kiter.pos, kiter.post, "walks back before it paces on")
+
+
 func test_restarted_room_repeats_idle_walks() -> void:
 	var game := quiet("P..\n...\n..c")
 	var idle_seed := game.state.idle_rng.seed
@@ -885,6 +904,60 @@ func test_searching_enemy_stops_beside_hazard() -> void:
 	check(chaser.def.behavior.search(chaser, game.state) != null, "walks toward a hazard the player stood on")
 	chaser.pos = Vector2i(3, 0)
 	eq(chaser.def.behavior.search(chaser, game.state), null, "but does not step onto it")
+
+
+func test_turret_reloads_out_of_sight() -> void:
+	var game := quiet(".#####\nP....t")
+	stand_still(game)
+	eq(game.state.projectiles.size(), 1, "first shot")
+	moves(game, "U")
+	eq(game.state.enemies[0].unseen_steps, 1, "the player is hidden")
+	stand_still(game)
+	moves(game, "D")
+	eq(game.state.projectiles.size(), 2, "ready again after its fire interval")
+
+
+func test_turret_fires_and_never_moves() -> void:
+	var game := quiet("P....t\n......")
+	var turret := game.state.enemies[0]
+	eq(turret.alerted, true, "sees the player")
+	stand_still(game)
+	eq(game.state.projectiles.size(), 1, "fires along its row")
+	moves(game, "D")
+	stand_still(game, 3)
+	eq(turret.pos, Vector2i(5, 0), "does not move to line up")
+	eq(turret.def.behavior.search(turret, game.state), null, "and waits when the player is out of sight")
+
+
+func test_kiter_lines_up_from_afar() -> void:
+	var game := quiet(OPEN_FIELD)
+	var kiter := game.state.enemies[0]
+	stand_still(game)
+	eq(kiter.pos, Vector2i(5, 2), "closes the smaller offset first")
+	stand_still(game)
+	eq(kiter.pos, Vector2i(5, 1), "into the player's row")
+	stand_still(game)
+	eq([kiter.pos, game.state.projectiles.size()], [Vector2i(5, 1), 1], "and fires from there")
+
+
+func test_kiter_backs_off_and_does_not_close_in() -> void:
+	var game := quiet(".......\n..P....\n...k...")
+	var kiter := game.state.enemies[0]
+	stand_still(game)
+	eq(kiter.pos, Vector2i(4, 2), "two steps from the player is too close: it backs off")
+	stand_still(game)
+	eq(kiter.pos, Vector2i(5, 2), "goes round to a firing line at its distance")
+	stand_still(game)
+	eq(kiter.pos, Vector2i(5, 1), "lined up three steps away")
+	eq(kiter.def.behavior.search(kiter, game.state), null, "out of sight it holds its tile")
+
+
+func test_cornered_kiter_lines_up_anyway() -> void:
+	var game := quiet("k..\n.P.\n...")
+	stand_still(game)
+	eq(game.state.enemies[0].pos, Vector2i(1, 0), "no way back: steps into a firing line")
+	stand_still(game)
+	eq(game.state.player.hp, 2, "and fires")
 
 
 func test_enemy_from_before_sight_range_keeps_its_range() -> void:
@@ -2470,7 +2543,7 @@ func test_shipped_room_loads() -> void:
 	var hp := {}
 	for e in game.state.enemies:
 		hp[e.def.id] = e.max_hp
-	eq(hp, {&"chaser": 2, &"shooter": 2, &"boss": 6}, "enemy health")
+	eq(hp, {&"chaser": 2, &"turret": 2, &"kiter": 2, &"boss": 6}, "enemy health")
 	eq(game.state.is_seen(Vector2i(14, 0)), true, "exit visible from the start")
 	eq(game.state.is_visible(Vector2i(14, 0)), false, "but not in current vision")
 	eq(game.try_move(U), true, "can move")
@@ -2691,6 +2764,10 @@ func test_validator_rejects_broken_rooms() -> void:
 	check(mentions(RoomValidator.problems(SOUND_ROOM, room_context(1, 1), generated_source(), left_out), "unplaced"), "an unplaced demand")
 
 
+const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8}
+const SHIPPED_BOSS_ROOM_ONLY := {&"chaser": false, &"kiter": false, &"shooter": false, &"turret": false, &"boss": true}
+
+
 func enemy_values(enemies: Array[EnemyDef], property: StringName) -> Dictionary:
 	var values := {}
 	for enemy in enemies:
@@ -2702,9 +2779,9 @@ func test_shipped_enemies_have_threat() -> void:
 	var firing_range := {}
 	for enemy in _enemies:
 		firing_range[enemy.id] = enemy.behavior.firing_range()
-	eq(enemy_values(_enemies, &"threat"), {&"chaser": 2, &"shooter": 3, &"boss": 8}, "threat")
-	eq(enemy_values(_enemies, &"boss_room_only"), {&"chaser": false, &"shooter": false, &"boss": true}, "only the boss waits for the boss room")
-	eq(firing_range, {&"chaser": 0, &"shooter": 8, &"boss": 0}, "only the shooter fires along a lane")
+	eq(enemy_values(_enemies, &"threat"), SHIPPED_THREAT, "threat; the shooter is kept out of generated rooms")
+	eq(enemy_values(_enemies, &"boss_room_only"), SHIPPED_BOSS_ROOM_ONLY, "only the boss waits for the boss room")
+	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0}, "the ranged types fire along a lane")
 	var shooting := ShootBehavior.new()
 	shooting.max_range = 5
 	var boss := BossBehavior.new()
@@ -2727,8 +2804,8 @@ func test_design_from_before_generated_rooms_is_upgraded() -> void:
 	if loaded == null:
 		return
 	eq([loaded.version, loaded.generated_rooms], [Design.VERSION, false], "current, and it keeps playing its own room")
-	eq(enemy_values(loaded.enemies, &"threat"), {&"chaser": 2, &"shooter": 3, &"boss": 8}, "enemies get their default threat")
-	eq(enemy_values(loaded.enemies, &"boss_room_only"), {&"chaser": false, &"shooter": false, &"boss": true}, "and the boss its boss room")
+	eq(enemy_values(loaded.enemies, &"threat"), SHIPPED_THREAT, "enemies get their default threat")
+	eq(enemy_values(loaded.enemies, &"boss_room_only"), SHIPPED_BOSS_ROOM_ONLY, "and the boss its boss room")
 
 
 func test_game_plays_generated_rooms() -> void:
