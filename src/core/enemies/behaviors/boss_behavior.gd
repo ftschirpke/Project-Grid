@@ -34,5 +34,9 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 	return base.decide(unit, state) if base != null else null
 
 
+func search(unit: Unit, state: GameState) -> UnitAction:
+	return base.search(unit, state) if base != null else null
+
+
 func firing_range() -> int:
 	return base.firing_range() if base != null else 0

@@ -18,6 +18,10 @@ const SHAKE_STRENGTH := 7.0
 const EDGE_TIME := 0.6
 const HIT_RED := Color(0.86, 0.08, 0.12)
 const BLOCK_BLUE := Color(0.3, 0.55, 0.9)
+const SEARCHING_YELLOW := Color(1.0, 0.85, 0.0)
+const AWARENESS_SIGN_SHARE := 0.45
+const AWARENESS_FONT_SHARE := 0.9
+const AWARENESS_BORDER := 1.0
 const TILE_SIZE := 32.0
 
 ## A tile was clicked that one of the player's moves leads to.
@@ -383,13 +387,14 @@ func _draw_units(s: GameState, ts: float, font: Font) -> void:
 			var p: float = 1.0 - lunge.time / LUNGE_TIME
 			rect.position += lunge.dir * sin(PI * p) * LUNGE_REACH * ts
 		var color := enemy.def.color
-		if not enemy.active:
+		if not enemy.alerted:
 			color = color.lerp(Color(0.75, 0.75, 0.75), 0.55)
 		draw_rect(rect, color)
 		draw_rect(rect, Color.BLACK, false, 1.5)
 		if enemy.stun > 0:
 			draw_rect(rect.grow(3.0), Color(1.0, 0.85, 0.0), false, 3.0)
 		DrawUtil.text_centered(self, font, rect, str(enemy.hp), font_size, Color.WHITE)
+		_draw_awareness(enemy, rect, font)
 
 	for p in s.projectiles:
 		if not s.is_visible(p.pos):
@@ -403,6 +408,20 @@ func _draw_units(s: GameState, ts: float, font: Font) -> void:
 	draw_rect(player_rect, s.player_color)
 	draw_rect(player_rect, Color.BLACK, false, 1.5)
 	DrawUtil.text_centered(self, font, player_rect, str(maxi(s.player.hp, 0)), font_size, Color.WHITE)
+
+
+## "!" on red in the corner of an enemy that sees the player, "?" on yellow
+## while it searches for them; an unaware enemy has no sign and a greyed box.
+func _draw_awareness(enemy: Unit, rect: Rect2, font: Font) -> void:
+	if not enemy.alerted:
+		return
+	var searching := enemy.unseen_steps > 0
+	var corner_size := rect.size * AWARENESS_SIGN_SHARE
+	var corner := Rect2(rect.position + Vector2(rect.size.x - corner_size.x, 0.0), corner_size)
+	var font_size := int(corner_size.y * AWARENESS_FONT_SHARE)
+	draw_rect(corner, SEARCHING_YELLOW if searching else HIT_RED)
+	draw_rect(corner, Color.BLACK, false, AWARENESS_BORDER)
+	DrawUtil.text_centered(self, font, corner, "?" if searching else "!", font_size, Color.BLACK if searching else Color.WHITE)
 
 
 func _draw_flashes() -> void:

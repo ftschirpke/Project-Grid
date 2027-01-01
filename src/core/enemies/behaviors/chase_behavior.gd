@@ -1,6 +1,7 @@
 class_name ChaseBehavior
 extends EnemyBehavior
 ## Melee: walks the shortest path to the player and attacks when adjacent.
+## Out of sight it walks to where it last saw them.
 
 @export var damage := 1
 ## After a step, also strike the next tile in the walking direction, so the
@@ -21,3 +22,7 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 			return UnitActions.MoveAndAttack.new(next, damage)
 		return UnitActions.Move.new(next)
 	return null
+
+
+func search(unit: Unit, state: GameState) -> UnitAction:
+	return walk_toward(unit, state, unit.last_seen, avoid_hazards)

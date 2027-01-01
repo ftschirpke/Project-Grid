@@ -1,7 +1,8 @@
 class_name ShootBehavior
 extends EnemyBehavior
 ## Ranged: fires a stepping projectile along its row or column when the player
-## is lined up with nothing in the way, otherwise moves to line up.
+## is lined up with nothing in the way, otherwise moves to line up. Out of sight it
+## walks to where it last saw them.
 
 ## Maximum distance (tiles) at which it fires.
 @export var max_range := 8
@@ -29,6 +30,10 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 	if next != unit.pos:
 		return UnitActions.Move.new(next)
 	return null
+
+
+func search(unit: Unit, state: GameState) -> UnitAction:
+	return walk_toward(unit, state, unit.last_seen, avoid_hazards)
 
 
 func firing_range() -> int:
@@ -60,11 +65,7 @@ func _line_up_step(unit: Unit, state: GameState) -> Vector2i:
 		var first := along_x if absi(delta.x) <= absi(delta.y) else along_y
 		var second := along_y if first == along_x else along_x
 		for option: Vector2i in [first, second]:
-			if state.can_enemy_enter(option, unit) and not _avoided(option, state):
+			if state.can_enemy_enter(option, unit) and not avoids(option, state, avoid_hazards):
 				return option
 	# Lined up but blocked or out of range, or both sidesteps are blocked.
 	return Pathing.next_step(state, unit, state.player.pos, avoid_hazards)
-
-
-func _avoided(pos: Vector2i, state: GameState) -> bool:
-	return avoid_hazards and state.rules.terrain_affects_enemies and state.tile_at(pos).enemies_avoid

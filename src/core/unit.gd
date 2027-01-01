@@ -11,7 +11,9 @@ var max_hp := 1
 ## Blocks this many points of damage before health is lost.
 var shield := 0
 var stun := 0 ## number of actions this unit will skip
-var active := false ## enemies idle until activated
+var alerted := false
+var last_seen := GameState.NO_TILE
+var unseen_steps := 0
 ## Free per-unit storage for behaviours (cooldowns, timers).
 var memory: Dictionary = {}
 ## Tiles this unit has marked for an attack on its next action.

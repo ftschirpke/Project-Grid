@@ -317,9 +317,9 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   3x3) is scrapped for now.
 - **[Decided]** Enemies have no pattern mechanics of their own. They take one simple action
   per step.
-- **[Decided]** Enemies stay idle until the player is within an activation range X.
-- **[Default]** Activation range is 5 tiles and is never larger than the player's vision
-  radius, so nothing activates unseen. Once active, an enemy stays active.
+- **[Decided] (2027-01-01)** An enemy is **unaware** or **alerted** (8.6). Unaware it
+  stands still, alerted it fights or searches. This replaces "idle until the
+  player is within an activation range, then active for good".
 
 ### 8.1 Chaser (melee)
 - **[Decided]** Runs at the player and damages them.
@@ -354,10 +354,27 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   every few steps, marks the 3x3 around itself and deals 2 damage there on the next step.
   This reuses the scrapped mockup enemy and adds the game's only telegraphed attack.
 
+### 8.6 Awareness (2027-01-01)
+- **[Decided]** Two states. **Unaware**: the enemy stands still. **Alerted**: it
+  remembers where it last saw the player; while it sees them it fights, without sight it
+  searches, and after `pursuit_steps` own actions without sight it is unaware again (0
+  gives up at once). **[Default]** 3 for every type.
+- **[Decided]** Every enemy type has its own `sight_range` (line of sight needed), which
+  may be smaller than, equal to or larger than the player's vision. **[Default]** Chaser
+  and shooter 5, boss 6, with the rule switch `enemy_sight_capped_by_vision` on: no
+  enemy sees farther than the player, so nothing notices them from the fog.
+- **[Decided]** A hit by the player counts as a sighting at the player's position
+  (switch `damage_alerts_enemies`). Terrain damage tells an enemy nothing. A hit on the
+  last move of a turn is answered in the same enemy phase.
+- **[Default]** What searching means is up to the type; so far all of them walk to where
+  they last saw the player.
+- **[Default]** A telegraphed attack is carried out whatever the enemy knows by then.
+- **[Default]** A searching enemy stops beside a hazard instead of stepping onto it.
+
 ## 9. Vision and fog of war
 
-- **[Decided]** There is fog of war with a limited vision range, and it is linked to enemy
-  activation.
+- **[Decided]** There is fog of war with a limited vision range, and it is linked to what
+  enemies see (8.6).
 - **[Default]** Vision radius 6 tiles. Walls block line of sight. Tiles seen once stay on
   the map in a dimmed state; enemies and projectiles are shown only inside current vision.
 - **[Default]** The exit is visible from the start, so the player has a goal to route
@@ -428,8 +445,8 @@ At minimum the following must be editable as data:
 
 - **Abilities**: pattern (list of directions), rotatable yes/no, effect area offsets,
   damage, stun duration.
-- **Enemy types**: health, damage, activation range, movement and attack parameters, fire
-  interval, projectile speed and damage.
+- **Enemy types**: health, damage, sight range, pursuit steps, movement and attack
+  parameters, fire interval, projectile speed and damage.
 - **Player**: health, vision radius.
 - **Rules as switches**: boxed-in behaviour, moving into enemies, self-damage, walls
   blocking effects, hazard and slow behaviour, whether terrain affects enemies.
@@ -474,6 +491,9 @@ Picked by the team from a page of mockups (Session 4).
   Hovering a marked tile shows who strikes it and the damage added up. Health that the
   marked attacks would take if the player stays **blinks red** (after the shield).
   Telegraphs carry their damage (`Unit.telegraph_damage`).
+- **[Decided] (2027-01-01)** An enemy shows what it knows in its box: greyed while
+  unaware, "!" on red in the corner while it sees the player, "?" on yellow while it
+  searches.
 - **[Decided]** Hit feedback: the attacker **lunges** towards its target, damage **rises as
   a number** from the unit hit ("blocked" for the shield), and a hit on the player **shakes
   the board** and lets its edge glow red.
@@ -564,11 +584,11 @@ the room with the edits; switching only a testing aid does not restart.
   since it "ends a step" there. Enemies path around hazards when another route exists.
 - **Mockup gray tiles**: the cross left of the star room is hazard, the tiles leading into
   the star room are slow.
-- **Activation** is checked at the end of a step, so a newly activated enemy first acts on
-  the following step. It needs range *and* line of sight (switch), and an idle enemy that
-  takes damage activates (switch).
-- **"N tiles"** for vision and activation is a straight-line (Euclidean) radius. Manhattan
-  and Chebyshev are available as a switch.
+- **Noticing** is checked at the end of a step, so an enemy that has just noticed the
+  player first fights on the following step (8.6). Whether an alerted enemy still sees
+  the player is checked when it acts.
+- **"N tiles"** for vision and sight range is a straight-line (Euclidean) radius.
+  Manhattan and Chebyshev are available as a switch.
 - **Stun** does not stack: a new stun replaces a shorter remaining one.
 - **Chaser** attacks only if it is adjacent after the player's move. At equal speed it
   therefore never hits a player who keeps moving away; it hits when the player moves
@@ -686,3 +706,4 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
 | 16 | Art is coloured boxes only | The prototype tests the mechanic; the mockup's look is enough. |
 | 17 | Stun around the player, damage in a cone in front; areas per effect | First playtest: the mockup areas were too hard to aim and control. |
 | 18 | Loop runs counter-clockwise | First playtest; also separates it from the clockwise L-strike. |
+| 19 | Enemies are unaware or alerted, with a sight range per type | The player can see an enemy first and choose how to approach; losing an enemy is possible. |

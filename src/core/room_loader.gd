@@ -32,7 +32,6 @@ static func build(config: GameConfig, text: String, tile_types: Array[TileDef], 
 	state.player.is_player = true
 	state.player.max_hp = config.player.max_health
 	state.player.hp = config.player.max_health
-	state.player.active = true
 
 	state.tiles.resize(state.width * state.height)
 	for y in state.height:

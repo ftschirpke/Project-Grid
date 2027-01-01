@@ -214,7 +214,7 @@ const ROW_ROOM := """
 func test_enemies_act_once_per_two_moves() -> void:
 	var game := make("P.......\n........\n.......c", NO_KILL_WIN)
 	var chaser := game.state.enemies[0]
-	chaser.active = true
+	game.state.alert(chaser)
 	moves(game, "R")
 	eq(chaser.pos, Vector2i(7, 2), "first move: the world waits")
 	eq(game.state.turn_step, 1, "one move into the turn")
@@ -314,7 +314,7 @@ func test_preview_in_two_move_turns() -> void:
 func test_chaser_steps_then_strikes_ahead() -> void:
 	var game := make("P.c\n...", NO_KILL_WIN)
 	var chaser := game.state.enemies[0]
-	chaser.active = true
+	game.state.alert(chaser)
 	moves(game, "DU") # thrust points up and misses; player back on (0,0)
 	eq(chaser.pos, Vector2i(1, 0), "chaser stepped once")
 	eq(game.state.player.hp, 2, "and struck the tile ahead: 1 damage")
@@ -326,7 +326,7 @@ func test_chaser_steps_then_strikes_ahead() -> void:
 func test_chaser_strike_only_in_walking_direction() -> void:
 	var game := make("P..\n...\n..c", NO_KILL_WIN)
 	var chaser := game.state.enemies[0]
-	chaser.active = true
+	game.state.alert(chaser)
 	game.state.player.pos = Vector2i(1, 0)
 	moves(game, "LR") # chaser walks one step, the player is not straight ahead
 	eq(Grid.manhattan(chaser.pos, Vector2i(1, 0)), 2, "chaser moved one tile closer")
@@ -356,7 +356,7 @@ func test_enemy_phase_pauses_and_resumes() -> void:
 	var game := make("P.......\n........\n.......c", NO_KILL_WIN)
 	game.pause_before_enemies = true
 	var chaser := game.state.enemies[0]
-	chaser.active = true
+	game.state.alert(chaser)
 	moves(game, "R")
 	eq(game.is_enemy_phase_pending(), false, "no pause after the first move")
 	moves(game, "D")
@@ -375,7 +375,7 @@ func test_enemy_phase_skipped_when_nothing_acts() -> void:
 	var game := make("P.......\n........\n.......c", NO_KILL_WIN)
 	game.pause_before_enemies = true
 	moves(game, "RD")
-	eq(game.is_enemy_phase_pending(), false, "idle enemies: no pause")
+	eq(game.is_enemy_phase_pending(), false, "unaware enemies: no pause")
 
 
 func test_enemy_phase_pause_does_not_change_the_outcome() -> void:
@@ -385,7 +385,7 @@ func test_enemy_phase_pause_does_not_change_the_outcome() -> void:
 		var game := make(room, NO_KILL_WIN)
 		game.pause_before_enemies = pause
 		for e in game.state.enemies:
-			e.active = true
+			game.state.alert(e)
 		for c in "RRDULRDD":
 			game.try_move("URDL".find(c))
 			while game.is_enemy_phase_pending():
@@ -398,7 +398,7 @@ func test_enemy_phase_pause_does_not_change_the_outcome() -> void:
 func test_enemy_phase_pause_inside_slow_terrain() -> void:
 	var game := make("P~..\n....\n...c", NO_KILL_WIN)
 	game.pause_before_enemies = true
-	game.state.enemies[0].active = true
+	game.state.alert(game.state.enemies[0])
 	moves(game, "D") # first move of the turn
 	moves(game, "U") # second move ends the turn
 	eq(game.is_enemy_phase_pending(), true, "paused")
@@ -413,7 +413,7 @@ func test_enemy_phase_pause_inside_slow_terrain() -> void:
 func test_restart_clears_pending_enemy_phase() -> void:
 	var game := make("P.......\n........\n.......c", NO_KILL_WIN)
 	game.pause_before_enemies = true
-	game.state.enemies[0].active = true
+	game.state.alert(game.state.enemies[0])
 	moves(game, "RD")
 	game.restart()
 	eq(game.is_enemy_phase_pending(), false, "restart drops the pause")
@@ -435,7 +435,7 @@ func test_turn_moves_used_counts_up_and_starts_over() -> void:
 func test_turn_moves_used_while_enemy_phase_pending() -> void:
 	var game := make("P~......\n........\n.......c", NO_KILL_WIN)
 	game.pause_before_enemies = true
-	game.state.enemies[0].active = true
+	game.state.alert(game.state.enemies[0])
 	moves(game, "DU")
 	eq(game.turn_moves_used(), 2, "all used while the enemies are still to act")
 	game.resume_enemy_phase()
@@ -447,7 +447,7 @@ func test_turn_moves_used_while_enemy_phase_pending() -> void:
 func test_turn_moves_used_with_one_move_per_turn() -> void:
 	var game := make("P.......\n........\n.......c", {"win_on_all_enemies_dead": false, "player_moves_per_turn": 1})
 	game.pause_before_enemies = true
-	game.state.enemies[0].active = true
+	game.state.alert(game.state.enemies[0])
 	eq(game.moves_per_turn(), 1, "one move per turn")
 	moves(game, "R")
 	eq(game.turn_moves_used(), 1, "used while the enemies are still to act")
@@ -506,7 +506,7 @@ func test_lstrike_damages_and_stuns() -> void:
 	var beside := game.state.enemies[0] if game.state.enemies[0].pos == Vector2i(2, 1) else game.state.enemies[1]
 	var far := game.state.enemies[0] if beside == game.state.enemies[1] else game.state.enemies[1]
 	beside.stun = 1 # keep it from firing on the first step
-	far.active = false
+	far.alerted = false
 	moves(game, "UR") # ends on (1,1) facing right
 	eq(beside.hp, 1, "directly in front: 1 damage")
 	eq(beside.stun, 0, "and stunned (consumed by the skipped action)")
@@ -517,7 +517,7 @@ func test_lstrike_damages_and_stuns() -> void:
 func test_stunned_enemy_skips_one_action() -> void:
 	var game := classic("P...\n....\n....\n...c")
 	var chaser := game.state.enemies[0]
-	chaser.active = true
+	game.state.alert(chaser)
 	chaser.stun = 1
 	moves(game, "R")
 	eq(chaser.pos, Vector2i(3, 3), "skipped its action")
@@ -526,8 +526,9 @@ func test_stunned_enemy_skips_one_action() -> void:
 
 
 func test_shooter_fires_stepping_projectile() -> void:
-	var game := classic(".P.....s", NO_KILL_WIN)
-	game.state.enemies[0].active = true
+	var game := classic(".P.....s", {"win_on_all_enemies_dead": false, "enemy_sight_capped_by_vision": false})
+	own_def(game.state.enemies[0]).sight_range = 8.0
+	game.state.update_awareness()
 	moves(game, "L")
 	eq(game.state.projectiles.size(), 1, "fired when lined up")
 	eq(game.state.projectiles[0].pos, Vector2i(6, 0), "projectile advanced one tile")
@@ -567,7 +568,7 @@ func test_projectile_destroyed_by_wall() -> void:
 func test_boss_telegraphs_then_slams() -> void:
 	var game := classic(".......\nP.....B\n.......")
 	var boss := game.state.enemies[0]
-	boss.active = true
+	game.state.alert(boss)
 	var telegraphed := false
 	var cleared_after := false
 	for i in 8:
@@ -584,7 +585,7 @@ func test_boss_telegraphs_then_slams() -> void:
 func test_telegraph_tells_the_damage_and_who_attacks() -> void:
 	var game := classic(".......\nP.....B\n.......")
 	var boss := game.state.enemies[0]
-	boss.active = true
+	game.state.alert(boss)
 	for i in 8:
 		moves(game, "U" if i % 2 == 0 else "D")
 		if not boss.telegraph.is_empty():
@@ -685,21 +686,159 @@ func test_new_ability_pickup() -> void:
 
 # --- vision ------------------------------------------------------------------
 
-func test_walls_block_sight_and_activation() -> void:
+func test_walls_block_sight_and_alerting() -> void:
 	var game := classic("P#c\n...")
 	eq(game.state.is_visible(Vector2i(2, 0)), false, "tile behind wall hidden")
-	eq(game.state.enemies[0].active, false, "unseen enemy stays idle")
+	eq(game.state.enemies[0].alerted, false, "unseen enemy stays unaware")
 	moves(game, "D")
 	moves(game, "R")
 	eq(game.state.is_visible(Vector2i(2, 0)), true, "visible around the corner")
-	eq(game.state.enemies[0].active, true, "activates once seen in range")
+	eq(game.state.enemies[0].alerted, true, "alerted once it sees the player")
 
 
-func test_enemy_out_of_range_stays_idle() -> void:
-	var game := classic("P.......c\n.........")
+func test_enemy_out_of_sight_stays_unaware() -> void:
+	var game := classic("P.......s\n.........")
 	moves(game, "D")
-	eq(game.state.enemies[0].active, false, "idle beyond activation range")
+	eq(game.state.enemies[0].alerted, false, "unaware beyond its sight range")
 	eq(game.state.enemies[0].pos, Vector2i(8, 0), "did not move")
+
+
+# --- awareness -----------------------------------------------------------------
+
+const POCKET_ROOM := """
+.#####
+.#####
+P....c
+"""
+const ENEMY_WITH_ACTIVATION_RANGE := """[gd_resource type="Resource" script_class="EnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"old"
+activation_range = 7.0
+"""
+
+
+## One move per turn, no abilities, and a player who can stand still: only
+## the enemies act.
+func quiet(room: String, overrides: Dictionary = {}) -> Game:
+	var o := overrides.duplicate()
+	o["win_on_all_enemies_dead"] = false
+	var game := classic(room, o)
+	var none: Array[AbilityDef] = []
+	game.state.abilities = none
+	give(game, ["stay"])
+	return game
+
+
+func stand_still(game: Game, turns := 1) -> void:
+	for i in turns:
+		game.try_offset(Vector2i.ZERO)
+
+
+## Gives the enemy its own copy of its type, so a test can change it.
+func own_def(unit: Unit) -> EnemyDef:
+	unit.def = unit.def.duplicate() as EnemyDef
+	return unit.def
+
+
+func record_events(game: Game, wanted: StringName) -> Array:
+	var seen := []
+	game.state.event.connect(func(type: StringName, data: Dictionary) -> void:
+		if type == wanted:
+			seen.append(data))
+	return seen
+
+
+func test_each_enemy_type_has_its_own_sight_range() -> void:
+	var game := quiet("P.....c")
+	var chaser := game.state.enemies[0]
+	chaser.stun = 99
+	eq([game.state.is_visible(chaser.pos), chaser.alerted], [true, false], "the player sees a chaser six tiles away first")
+	moves(game, "R")
+	eq([chaser.alerted, chaser.last_seen], [true, Vector2i(1, 0)], "at five tiles it notices them")
+	var far_sighted := quiet("P......s")
+	own_def(far_sighted.state.enemies[0]).sight_range = 8.0
+	far_sighted.state.update_awareness()
+	eq(far_sighted.state.enemies[0].alerted, false, "no enemy sees farther than the player")
+	far_sighted.state.rules.enemy_sight_capped_by_vision = false
+	far_sighted.state.update_awareness()
+	eq(far_sighted.state.enemies[0].alerted, true, "unless the rule lets it")
+
+
+func test_alerted_enemy_searches_then_gives_up() -> void:
+	var game := quiet(POCKET_ROOM)
+	var chaser := game.state.enemies[0]
+	var lost := record_events(game, &"lost_track")
+	eq(chaser.alerted, true, "sees the player down the corridor")
+	moves(game, "U")
+	eq([chaser.alerted, chaser.unseen_steps, chaser.pos], [true, 1, Vector2i(4, 2)], "out of sight: walks to where it saw them")
+	moves(game, "U")
+	stand_still(game)
+	eq([chaser.alerted, chaser.unseen_steps, chaser.pos], [true, 3, Vector2i(2, 2)], "searches for as long as its pursuit steps")
+	eq(lost.size(), 0, "has not given up yet")
+	stand_still(game)
+	eq(lost.size(), 1, "then it loses track")
+
+
+func test_pursuit_steps_zero_gives_up_at_once() -> void:
+	var game := quiet(POCKET_ROOM)
+	var chaser := game.state.enemies[0]
+	own_def(chaser).pursuit_steps = 0
+	moves(game, "U")
+	eq([chaser.alerted, chaser.last_seen], [false, GameState.NO_TILE], "unaware on its first action without sight")
+
+
+func test_hit_by_the_player_counts_as_a_sighting() -> void:
+	var game := quiet("P........s")
+	var shooter := game.state.enemies[0]
+	shooter.hp = 5
+	game.state.damage_unit(shooter, 1)
+	eq(shooter.alerted, false, "damage from the terrain tells it nothing")
+	var killed := quiet("P........s")
+	var noticed := record_events(killed, &"alerted")
+	killed.state.damage_unit(killed.state.enemies[0], 99, killed.state.player)
+	eq(noticed.size(), 0, "a killed enemy notices nothing")
+	game.state.damage_unit(shooter, 1, game.state.player)
+	eq([shooter.alerted, shooter.last_seen], [true, Vector2i(0, 0)], "a hit by the player tells it where they stand")
+	stand_still(game)
+	eq(shooter.pos, Vector2i(8, 0), "and it comes looking")
+	var deaf := quiet("P........s", {"damage_alerts_enemies": false})
+	deaf.state.damage_unit(deaf.state.enemies[0], 1, deaf.state.player)
+	eq(deaf.state.enemies[0].alerted, false, "not with the rule off")
+
+
+func test_telegraphed_attack_is_carried_out_whatever_the_enemy_knows() -> void:
+	var game := quiet(".........\nP.......B\n.........")
+	var boss := game.state.enemies[0]
+	eq(boss.alerted, false, "the boss has not seen the player")
+	boss.telegraph = [Vector2i(7, 1)] as Array[Vector2i]
+	boss.memory["slam_armed"] = true
+	stand_still(game)
+	eq(boss.telegraph.size(), 0, "no warning stays on the board")
+
+
+func test_searching_enemy_stops_beside_hazard() -> void:
+	var game := quiet("P#^..c")
+	var chaser := game.state.enemies[0]
+	chaser.last_seen = Vector2i(2, 0)
+	check(chaser.def.behavior.search(chaser, game.state) != null, "walks toward a hazard the player stood on")
+	chaser.pos = Vector2i(3, 0)
+	eq(chaser.def.behavior.search(chaser, game.state), null, "but does not step onto it")
+
+
+func test_enemy_from_before_sight_range_keeps_its_range() -> void:
+	var path := "user://_test_old_enemy.tres"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(ENEMY_WITH_ACTIVATION_RANGE)
+	file.close()
+	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as EnemyDef
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(loaded != null, "it loads")
+	if loaded != null:
+		eq(loaded.sight_range, 7.0, "its activation range became its sight range")
 
 
 # --- mirroring ---------------------------------------------------------------
@@ -2552,7 +2691,7 @@ func test_game_plays_generated_rooms() -> void:
 					boss_room_only += 1
 			eq(boss_room_only, 1 if room_number == ROOMS_PER_RUN else 0, "%s: a boss in the last room only" % room)
 			check(threat > 0 and threat <= source.enemy_budget(room_number), "%s: threat %d within the budget" % [room, threat])
-			check(game.state.enemies.any(func(e: Unit) -> bool: return not e.active), "%s: an enemy is not active yet" % room)
+			check(game.state.enemies.any(func(e: Unit) -> bool: return not e.alerted), "%s: an enemy is unaware at the start" % room)
 			eq(layout(game), source.make_room(room_context(run_seed, room_number)), "%s: the room of its seed and number" % room)
 			layouts[layout(game)] = true
 			if room_number < ROOMS_PER_RUN:

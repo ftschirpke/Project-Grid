@@ -512,8 +512,10 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 			_board.flash([data.from, data.to], Color(0.6, 0.4, 0.95))
 		&"died":
 			_add_log("%s destroyed" % data.unit.display_name())
-		&"activated":
+		&"alerted":
 			_add_log("%s noticed you" % data.unit.display_name())
+		&"lost_track":
+			_add_log("%s lost track of you" % data.unit.display_name())
 		&"weapon_equipped":
 			_add_log("Now carrying: %s" % data.weapon.display_name)
 		&"choice_resolved":
