@@ -1075,6 +1075,31 @@ func test_enemy_from_before_sight_range_keeps_its_range() -> void:
 		eq(loaded.sight_range, 7.0, "its activation range became its sight range")
 
 
+func test_design_from_before_idle_patterns_is_upgraded() -> void:
+	var path := "user://_test_design_v7.tres"
+	var old := Design.from_defaults(_base)
+	old.version = 7
+	var kept: Array[EnemyDef] = []
+	for enemy in old.enemies:
+		if enemy.id != &"turret" and enemy.id != &"kiter":
+			enemy.idle = null
+			kept.append(enemy)
+	old.enemies = kept
+	old.tile_by_symbol("E").enemies_avoid = false
+	eq(old.save(path), OK, "saved as it was before idle patterns")
+	var loaded := Design.load_saved(path, _base)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(loaded != null, "it loads")
+	if loaded == null:
+		return
+	eq([loaded.version, loaded.enemies.size()], [Design.VERSION, 5], "current, with turret and kiter added")
+	check(loaded.enemy_by_symbol("t") != null and loaded.enemy_by_symbol("k") != null, "under their own symbols")
+	check(loaded.enemy_by_symbol("c").idle is WanderBehavior, "the chaser gets its wandering")
+	check(loaded.enemy_by_symbol("B").idle is PatrolBehavior, "the boss its patrol")
+	eq(loaded.enemy_by_symbol("s").idle, null, "the shooter keeps standing")
+	eq(loaded.tile_by_symbol("E").enemies_avoid, true, "and enemies keep off the exit")
+
+
 # --- mirroring ---------------------------------------------------------------
 
 func test_mirrorable_pattern_matches_its_mirror_image() -> void:

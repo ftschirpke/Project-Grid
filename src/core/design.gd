@@ -8,9 +8,10 @@ extends Resource
 const MIN_SIZE := 3
 const MAX_SIZE := 40
 ## Format of a saved design. 2 added move types, 3 classes, 4 weapons, 5 made
-## weapons the only source of abilities, 6 added rarities, 7 generated rooms;
-## older files are upgraded when they are loaded (see upgrade()).
-const VERSION := 7
+## weapons the only source of abilities, 6 added rarities, 7 generated rooms,
+## 8 idle patterns and the turret and kiter; older files are upgraded when
+## they are loaded (see upgrade()).
+const VERSION := 8
 const UPGRADED_CLASS_NAME := "Custom"
 const UPGRADED_WEAPON_NAME := "Custom"
 
@@ -139,6 +140,9 @@ static func load_saved(path: String, base: GameConfig = null) -> Design:
 ## default rarity.
 ## Before version 7 every design played its own room: it keeps doing so.
 ## Its enemies had no threat: those known by id get their default one.
+## Before version 8 enemies stood still until they noticed the player: those
+## known by id get their default idle pattern, and the default enemy types
+## the design lacks are added where their symbol is free.
 func upgrade(base: GameConfig = null) -> void:
 	if version >= VERSION:
 		return
@@ -193,6 +197,17 @@ func upgrade(base: GameConfig = null) -> void:
 				if own != null:
 					own.threat = res.threat
 					own.boss_room_only = res.boss_room_only
+	if version < 8 and base != null:
+		for res in ContentLoader.load_dir(base.enemies_dir, EnemyDef):
+			var shipped := res as EnemyDef
+			var own := _by_id(enemies, shipped.id) as EnemyDef
+			if own != null:
+				own.idle = deep_copy(shipped.idle) as EnemyBehavior
+			elif _symbol_free(shipped.symbol):
+				enemies.append(deep_copy(shipped))
+		for tile in tiles:
+			if tile != null and tile.is_exit():
+				tile.enemies_avoid = true
 	version = VERSION
 
 
@@ -356,6 +371,10 @@ func enemy_by_symbol(symbol: String) -> EnemyDef:
 		if enemy != null and enemy.symbol == symbol:
 			return enemy
 	return null
+
+
+func _symbol_free(symbol: String) -> bool:
+	return symbol != player_symbol and tile_by_symbol(symbol) == null and enemy_by_symbol(symbol) == null
 
 
 func _write(pos: Vector2i, symbol: String) -> void:
