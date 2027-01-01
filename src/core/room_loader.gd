@@ -75,6 +75,7 @@ static func _make_enemy(def: EnemyDef, pos: Vector2i) -> Unit:
 	unit.def = def
 	unit.pos = pos
 	unit.prev_pos = pos
+	unit.post = pos
 	unit.max_hp = def.max_health
 	unit.hp = def.max_health
 	return unit

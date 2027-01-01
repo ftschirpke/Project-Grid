@@ -375,7 +375,7 @@ func test_enemy_phase_skipped_when_nothing_acts() -> void:
 	var game := make("P.......\n........\n.......c", NO_KILL_WIN)
 	game.pause_before_enemies = true
 	moves(game, "RD")
-	eq(game.is_enemy_phase_pending(), false, "unaware enemies: no pause")
+	eq(game.is_enemy_phase_pending(), false, "unaware enemies out of view: no pause")
 
 
 func test_enemy_phase_pause_does_not_change_the_outcome() -> void:
@@ -700,11 +700,17 @@ func test_enemy_out_of_sight_stays_unaware() -> void:
 	var game := classic("P.......s\n.........")
 	moves(game, "D")
 	eq(game.state.enemies[0].alerted, false, "unaware beyond its sight range")
-	eq(game.state.enemies[0].pos, Vector2i(8, 0), "did not move")
+	eq(game.state.enemies[0].pos, Vector2i(8, 0), "an enemy without an idle pattern stands still")
 
 
-# --- awareness -----------------------------------------------------------------
+# --- awareness and idle patterns -----------------------------------------------
 
+const HIDEOUT_ROOM := """
+P#.......
+##.......
+.........
+.........
+"""
 const POCKET_ROOM := """
 .#####
 .#####
@@ -722,7 +728,8 @@ activation_range = 7.0
 
 
 ## One move per turn, no abilities, and a player who can stand still: only
-## the enemies act.
+## the enemies act. The player of HIDEOUT_ROOM is walled in where no enemy
+## sees them.
 func quiet(room: String, overrides: Dictionary = {}) -> Game:
 	var o := overrides.duplicate()
 	o["win_on_all_enemies_dead"] = false
@@ -736,6 +743,12 @@ func quiet(room: String, overrides: Dictionary = {}) -> Game:
 func stand_still(game: Game, turns := 1) -> void:
 	for i in turns:
 		game.try_offset(Vector2i.ZERO)
+
+
+func with_enemy(room: String, symbol: String, pos: Vector2i) -> String:
+	var rows := RoomLoader.parse_rows(room)
+	rows[pos.y] = rows[pos.y].substr(0, pos.x) + symbol + rows[pos.y].substr(pos.x + 1)
+	return "\n".join(rows)
 
 
 ## Gives the enemy its own copy of its type, so a test can change it.
@@ -818,6 +831,51 @@ func test_telegraphed_attack_is_carried_out_whatever_the_enemy_knows() -> void:
 	boss.memory["slam_armed"] = true
 	stand_still(game)
 	eq(boss.telegraph.size(), 0, "no warning stays on the board")
+
+
+func test_enemy_phase_pauses_for_an_idle_enemy_in_view() -> void:
+	var game := quiet("P.....c")
+	game.pause_before_enemies = true
+	stand_still(game)
+	eq(game.is_enemy_phase_pending(), true, "a wandering chaser in view is shown acting")
+
+
+func test_unaware_chaser_wanders() -> void:
+	var game := quiet(with_enemy(HIDEOUT_ROOM, "c", Vector2i(6, 2)))
+	var chaser := game.state.enemies[0]
+	var visited := {chaser.pos: true}
+	var longest_step := 0
+	for i in 20:
+		var before := chaser.pos
+		stand_still(game)
+		longest_step = maxi(longest_step, Grid.manhattan(before, chaser.pos))
+		visited[chaser.pos] = true
+	eq(chaser.alerted, false, "never sees the hidden player")
+	eq(longest_step, 1, "one tile per action")
+	check(visited.size() >= 3, "it gets around (%d tiles)" % visited.size())
+
+
+func test_leashed_wanderer_stays_near_its_post() -> void:
+	var game := quiet(with_enemy(HIDEOUT_ROOM, "c", Vector2i(5, 2)))
+	var chaser := game.state.enemies[0]
+	var leashed := WanderBehavior.new()
+	leashed.leash = 2
+	leashed.rest_steps = 0
+	own_def(chaser).idle = leashed
+	var farthest := 0
+	for i in 20:
+		stand_still(game)
+		var offset := chaser.pos - chaser.post
+		farthest = maxi(farthest, maxi(absi(offset.x), absi(offset.y)))
+	check(farthest >= 1 and farthest <= leashed.leash, "moves, and no farther than its leash (%d)" % farthest)
+
+
+func test_restarted_room_repeats_idle_walks() -> void:
+	var game := quiet("P..\n...\n..c")
+	var idle_seed := game.state.idle_rng.seed
+	game.config.random_seed = 0
+	game._restart_room(item(heal(1)))
+	eq(game.state.idle_rng.seed, idle_seed, "same draws for idle enemies")
 
 
 func test_searching_enemy_stops_beside_hazard() -> void:

@@ -29,3 +29,7 @@ extends Resource
 @export var on_enter: Array[TileEffect] = []
 ## Run for a unit standing on the tile at the end of every step.
 @export var on_end_step: Array[TileEffect] = []
+
+
+func is_exit() -> bool:
+	return on_enter.any(func(effect: TileEffect) -> bool: return effect is TileExitEffect)

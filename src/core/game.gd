@@ -137,6 +137,7 @@ func _build_room(text: String) -> void:
 	_queue.clear()
 	_paused_at = -1
 	state = RoomLoader.build(config, text, tile_types, enemy_types)
+	state.idle_rng.seed = room_context().room_seed()
 	state.run = run
 
 
@@ -360,7 +361,10 @@ func _should_pause() -> bool:
 	if not state.projectiles.is_empty():
 		return true
 	for e in state.enemies:
-		if e.is_alive() and e.alerted:
+		if not e.is_alive():
+			continue
+		var idles_in_view := e.def != null and e.def.idle != null and state.is_visible(e.pos)
+		if e.alerted or idles_in_view:
 			return true
 	return false
 

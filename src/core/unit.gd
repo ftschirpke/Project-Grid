@@ -14,6 +14,7 @@ var stun := 0 ## number of actions this unit will skip
 var alerted := false
 var last_seen := GameState.NO_TILE
 var unseen_steps := 0
+var post := GameState.NO_TILE
 ## Free per-unit storage for behaviours (cooldowns, timers).
 var memory: Dictionary = {}
 ## Tiles this unit has marked for an attack on its next action.

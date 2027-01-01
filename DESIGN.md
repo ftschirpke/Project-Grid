@@ -318,7 +318,7 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
 - **[Decided]** Enemies have no pattern mechanics of their own. They take one simple action
   per step.
 - **[Decided] (2027-01-01)** An enemy is **unaware** or **alerted** (8.6). Unaware it
-  stands still, alerted it fights or searches. This replaces "idle until the
+  follows an idle pattern, alerted it fights or searches. This replaces "idle until the
   player is within an activation range, then active for good".
 
 ### 8.1 Chaser (melee)
@@ -354,8 +354,8 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   every few steps, marks the 3x3 around itself and deals 2 damage there on the next step.
   This reuses the scrapped mockup enemy and adds the game's only telegraphed attack.
 
-### 8.6 Awareness (2027-01-01)
-- **[Decided]** Two states. **Unaware**: the enemy stands still. **Alerted**: it
+### 8.6 Awareness and idle patterns (2027-01-01)
+- **[Decided]** Two states. **Unaware**: the enemy runs its idle pattern. **Alerted**: it
   remembers where it last saw the player; while it sees them it fights, without sight it
   searches, and after `pursuit_steps` own actions without sight it is unaware again (0
   gives up at once). **[Default]** 3 for every type.
@@ -366,10 +366,17 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
 - **[Decided]** A hit by the player counts as a sighting at the player's position
   (switch `damage_alerts_enemies`). Terrain damage tells an enemy nothing. A hit on the
   last move of a turn is answered in the same enemy phase.
+- **[Decided]** Idle patterns move enemies for real, so the player can watch an enemy
+  before it notices them. The guarantees of generated rooms (17) hold at the start of a
+  room only. An idle pattern with a post walks back to it first.
+- **[Default]** Patterns (`EnemyDef.idle`, none = stands still): **wander** (chaser: walks
+  to a random tile, rests 2 actions, picks the next; an optional leash keeps it near its
+  post).
 - **[Default]** What searching means is up to the type; so far all of them walk to where
   they last saw the player.
 - **[Default]** A telegraphed attack is carried out whatever the enemy knows by then.
-- **[Default]** A searching enemy stops beside a hazard instead of stepping onto it.
+- **[Default]** Enemies keep off hazards and exit tiles (`enemies_avoid`) unless there is
+  no other way, and stop beside one they are searching.
 
 ## 9. Vision and fog of war
 
@@ -445,8 +452,8 @@ At minimum the following must be editable as data:
 
 - **Abilities**: pattern (list of directions), rotatable yes/no, effect area offsets,
   damage, stun duration.
-- **Enemy types**: health, damage, sight range, pursuit steps, movement and attack
-  parameters, fire interval, projectile speed and damage.
+- **Enemy types**: health, damage, sight range, pursuit steps, idle pattern, movement and
+  attack parameters, fire interval, projectile speed and damage.
 - **Player**: health, vision radius.
 - **Rules as switches**: boxed-in behaviour, moving into enemies, self-damage, walls
   blocking effects, hazard and slow behaviour, whether terrain affects enemies.
@@ -493,7 +500,7 @@ Picked by the team from a page of mockups (Session 4).
   Telegraphs carry their damage (`Unit.telegraph_damage`).
 - **[Decided] (2027-01-01)** An enemy shows what it knows in its box: greyed while
   unaware, "!" on red in the corner while it sees the player, "?" on yellow while it
-  searches.
+  searches. The enemy phase is also shown for an unaware enemy that idles in view.
 - **[Decided]** Hit feedback: the attacker **lunges** towards its target, damage **rises as
   a number** from the unit hit ("blocked" for the shield), and a hit on the player **shakes
   the board** and lets its edge glow red.
@@ -706,4 +713,4 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
 | 16 | Art is coloured boxes only | The prototype tests the mechanic; the mockup's look is enough. |
 | 17 | Stun around the player, damage in a cone in front; areas per effect | First playtest: the mockup areas were too hard to aim and control. |
 | 18 | Loop runs counter-clockwise | First playtest; also separates it from the clockwise L-strike. |
-| 19 | Enemies are unaware or alerted, with a sight range per type | The player can see an enemy first and choose how to approach; losing an enemy is possible. |
+| 19 | Enemies are unaware or alerted, with idle patterns and a sight range per type | The player can watch an enemy first and choose how to approach; losing an enemy is possible. |

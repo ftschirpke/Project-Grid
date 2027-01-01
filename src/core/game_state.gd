@@ -74,6 +74,8 @@ var pending_choices: Array[Choice] = []
 ## Tile the player is committed to (slow terrain); enemies may not take it.
 var reserved_tile := NO_TILE
 var rng := RandomNumberGenerator.new()
+## Separate, so idle enemies do not shift the draws of `rng`.
+var idle_rng := RandomNumberGenerator.new()
 
 
 func emit_event(type: StringName, data: Dictionary = {}) -> void:

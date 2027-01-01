@@ -1,12 +1,19 @@
-[gd_resource type="Resource" script_class="EnemyDef" load_steps=4 format=3]
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
 [ext_resource type="Script" path="res://src/core/enemies/behaviors/chase_behavior.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/enemies/behaviors/wander_behavior.gd" id="3"]
 
 [sub_resource type="Resource" id="behavior"]
 script = ExtResource("2")
 damage = 1
 attack_after_move = true
+avoid_hazards = true
+
+[sub_resource type="Resource" id="idle"]
+script = ExtResource("3")
+leash = 0
+rest_steps = 2
 avoid_hazards = true
 
 [resource]
@@ -19,4 +26,5 @@ max_health = 2
 sight_range = 5.0
 pursuit_steps = 3
 behavior = SubResource("behavior")
+idle = SubResource("idle")
 threat = 2

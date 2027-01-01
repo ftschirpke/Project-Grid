@@ -13,5 +13,6 @@ id = &"exit"
 display_name = "Exit"
 symbol = "E"
 color = Color(0.2, 1, 1, 1)
+enemies_avoid = true
 always_visible = true
 on_enter = Array[ExtResource("2")]([SubResource("exit")])
