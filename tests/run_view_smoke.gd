@@ -7,6 +7,7 @@ extends SceneTree
 ## Uses its own files in local/ and removes them, so a real sandbox design is
 ## left alone.
 
+const ScriptErrorCounter := preload("res://tests/script_error_counter.gd")
 const DESIGN := "res://local/_smoke_design.tres"
 const SETTINGS := "res://local/_smoke_settings.cfg"
 const UNUSABLE := "res://local/_smoke_design.unusable.tres"
@@ -19,9 +20,11 @@ const TAB_NUMBERS := 5
 
 var _failures := 0
 var _checks := 0
+var _script_errors := ScriptErrorCounter.new()
 
 
 func _initialize() -> void:
+	OS.add_logger(_script_errors)
 	_run.call_deferred()
 
 
@@ -520,6 +523,8 @@ func _run() -> void:
 	await _check_generated_rooms()
 	await _check_keep_exploring()
 	_cleanup()
+	check(_script_errors.count == 0, "no script errors")
+	OS.remove_logger(_script_errors)
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
