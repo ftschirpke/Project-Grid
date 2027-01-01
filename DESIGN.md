@@ -317,9 +317,9 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   3x3) is scrapped for now.
 - **[Decided]** Enemies have no pattern mechanics of their own. They take one simple action
   per step.
-- **[Decided]** Enemies stay idle until the player is within an activation range X.
-- **[Default]** Activation range is 5 tiles and is never larger than the player's vision
-  radius, so nothing activates unseen. Once active, an enemy stays active.
+- **[Decided] (2027-01-01)** An enemy is **unaware** or **alerted** (8.6). Unaware it
+  follows an idle pattern, alerted it fights or searches. This replaces "idle until the
+  player is within an activation range, then active for good".
 
 ### 8.1 Chaser (melee)
 - **[Decided]** Runs at the player and damages them.
@@ -334,6 +334,8 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   easily. Projectile speed 2 is the obvious next variant to try.
 
 ### 8.2 Shooter (ranged)
+- **(2027-01-01)** Kept as a type, but out of generated rooms (threat 0) and out of
+  room 01: turret (8.4) and kiter (8.5) take its place for now.
 - **[Decided]** Shoots at the player. A shot creates a **projectile that travels in steps**
   like everything else; it is not an instant hit.
   - Reasoning: a travelling projectile is its own warning. The player sees it coming and
@@ -353,11 +355,57 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
 - **[Default]** Lowest priority. A simple first version: a chaser with more health that,
   every few steps, marks the 3x3 around itself and deals 2 damage there on the next step.
   This reuses the scrapped mockup enemy and adds the game's only telegraphed attack.
+- **[Decided] (2027-01-01)** The boss protects the exit more than it hunts, and should
+  not be easy to walk past. **[Default]** Its base is a guard instead of a chaser
+  (`GuardBehavior`): it stands on the player's shortest way to the exit, 2 steps in front
+  of the exit (`hold_distance`). It strikes a player within 2 walking steps
+  (`strike_reach`) and steps toward one within 3 (`engage_distance`), but never farther
+  than 4 steps from the exit (`leash`). Out of sight it blocks the way from where it last
+  saw the player. Unaware it patrols 3 stops within 3 steps of the exit.
+- **[Default] (2027-01-01)** The countdown to a slam only runs while the player is within
+  3 walking steps (`slam_range`).
+
+### 8.4 Turret (ranged, 2027-01-01)
+- **[Decided]** Never moves. **[Default]** Fires like the shooter (same projectile, once
+  every 3 steps) within 6 tiles, sees 6 tiles, 2 health, threat 3. No idle pattern.
+
+### 8.5 Kiter (ranged, 2027-01-01)
+- **[Decided]** Stays back: shoots and keeps its distance.
+- **[Default]** Fires like the turret when lined up and ready. Otherwise it backs off
+  while the player is closer than 3 walking steps (`keep_distance`), preferring a tile
+  in a firing line, and walks to the nearest firing line that keeps the distance. With no
+  way back it lines up at any distance. Out of sight it holds its tile. Sees 6 tiles,
+  2 health, threat 4. Unaware it paces 2 tiles to either side of its post.
+
+### 8.6 Awareness and idle patterns (2027-01-01)
+- **[Decided]** Two states. **Unaware**: the enemy runs its idle pattern. **Alerted**: it
+  remembers where it last saw the player; while it sees them it fights, without sight it
+  searches, and after `pursuit_steps` own actions without sight it is unaware again (0
+  gives up at once). **[Default]** 3 for chaser and boss, 2 for turret and kiter.
+- **[Decided]** Every enemy type has its own `sight_range` (line of sight needed), which
+  may be smaller than, equal to or larger than the player's vision. **[Default]** Chaser 5,
+  turret, kiter and boss 6, with the rule switch `enemy_sight_capped_by_vision` on: no
+  enemy sees farther than the player, so nothing notices them from the fog.
+- **[Decided]** A hit by the player counts as a sighting at the player's position
+  (switch `damage_alerts_enemies`). Terrain damage tells an enemy nothing. A hit on the
+  last move of a turn is answered in the same enemy phase.
+- **[Decided]** Idle patterns move enemies for real, so the player can watch an enemy
+  before it notices them. The guarantees of generated rooms (17) hold at the start of a
+  room only. An idle pattern with a post walks back to it first.
+- **[Default]** Patterns (`EnemyDef.idle`, none = stands still): **wander** (chaser: walks
+  to a random tile, rests 2 actions, picks the next; an optional leash keeps it near its
+  post), **pace** (kiter), **patrol** (boss; the stops are derived by the enemy itself,
+  spread as far apart as its surroundings allow).
+- **[Default]** What searching means is up to the type: chaser and shooter walk to where
+  they last saw the player, turret and kiter wait, the boss blocks the way to the exit.
+- **[Default]** A telegraphed attack is carried out whatever the enemy knows by then.
+- **[Default]** Enemies keep off hazards and exit tiles (`enemies_avoid`) unless there is
+  no other way, and stop beside one they are searching.
 
 ## 9. Vision and fog of war
 
-- **[Decided]** There is fog of war with a limited vision range, and it is linked to enemy
-  activation.
+- **[Decided]** There is fog of war with a limited vision range, and it is linked to what
+  enemies see (8.6).
 - **[Default]** Vision radius 6 tiles. Walls block line of sight. Tiles seen once stay on
   the map in a dimmed state; enemies and projectiles are shown only inside current vision.
 - **[Default]** The exit is visible from the start, so the player has a goal to route
@@ -428,8 +476,8 @@ At minimum the following must be editable as data:
 
 - **Abilities**: pattern (list of directions), rotatable yes/no, effect area offsets,
   damage, stun duration.
-- **Enemy types**: health, damage, activation range, movement and attack parameters, fire
-  interval, projectile speed and damage.
+- **Enemy types**: health, damage, sight range, pursuit steps, idle pattern, movement and
+  attack parameters, fire interval, projectile speed and damage.
 - **Player**: health, vision radius.
 - **Rules as switches**: boxed-in behaviour, moving into enemies, self-damage, walls
   blocking effects, hazard and slow behaviour, whether terrain affects enemies.
@@ -474,6 +522,9 @@ Picked by the team from a page of mockups (Session 4).
   Hovering a marked tile shows who strikes it and the damage added up. Health that the
   marked attacks would take if the player stays **blinks red** (after the shield).
   Telegraphs carry their damage (`Unit.telegraph_damage`).
+- **[Decided] (2027-01-01)** An enemy shows what it knows in its box: greyed while
+  unaware, "!" on red in the corner while it sees the player, "?" on yellow while it
+  searches. The enemy phase is also shown for an unaware enemy that idles in view.
 - **[Decided]** Hit feedback: the attacker **lunges** towards its target, damage **rises as
   a number** from the unit hit ("blocked" for the shield), and a hit on the player **shakes
   the board** and lets its edge glow red.
@@ -564,11 +615,11 @@ the room with the edits; switching only a testing aid does not restart.
   since it "ends a step" there. Enemies path around hazards when another route exists.
 - **Mockup gray tiles**: the cross left of the star room is hazard, the tiles leading into
   the star room are slow.
-- **Activation** is checked at the end of a step, so a newly activated enemy first acts on
-  the following step. It needs range *and* line of sight (switch), and an idle enemy that
-  takes damage activates (switch).
-- **"N tiles"** for vision and activation is a straight-line (Euclidean) radius. Manhattan
-  and Chebyshev are available as a switch.
+- **Noticing** is checked at the end of a step, so an enemy that has just noticed the
+  player first fights on the following step (8.6). Whether an alerted enemy still sees
+  the player is checked when it acts.
+- **"N tiles"** for vision and sight range is a straight-line (Euclidean) radius.
+  Manhattan and Chebyshev are available as a switch.
 - **Stun** does not stack: a new stun replaces a shorter remaining one.
 - **Chaser** attacks only if it is adjacent after the player's move. At equal speed it
   therefore never hits a player who keeps moving away; it hits when the player moves
@@ -589,7 +640,8 @@ the room with the edits; switching only a testing aid does not restart.
   damage. Star tile offers Lance (three in a line, 2 damage on the three tiles ahead),
   Zigzag (up, right, up: 2 damage and stun on the row ahead) and Recoil (up, down: 1 damage
   and 2 turn stun all around).
-- **Room 01** has six enemies: three chasers, two shooters and the boss below the exit.
+- **Room 01** has six enemies: three chasers, a turret, a kiter and the boss below the
+  exit.
 
 ## 15. Classes (2026-12-12)
 
@@ -644,8 +696,8 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
 - **[Default]** Closer enemies keep 4 walking steps; no shooter starts with a clear line
   onto the start tile; the tiles around the start are floor; the far 60% start out of
   sight.
-- **[Default]** Threat: chaser 2, shooter 3, boss 8 (`EnemyDef.threat`, 0 = never
-  generated). Budget 10, plus 4 per room after the first, at most 26 and at most 20 per
+- **[Default]** Threat: chaser 2, turret 3, kiter 4, boss 8, shooter 0
+  (`EnemyDef.threat`, 0 = never generated). Budget 10, plus 4 per room after the first, at most 26 and at most 20 per
   100 tiles of the room.
 - **[Default]** Boss room: the same generator, one boss (`boss_room_only`) near the exit,
   the rest of the budget in other enemies. An endless run has no boss room.
@@ -686,3 +738,5 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
 | 16 | Art is coloured boxes only | The prototype tests the mechanic; the mockup's look is enough. |
 | 17 | Stun around the player, damage in a cone in front; areas per effect | First playtest: the mockup areas were too hard to aim and control. |
 | 18 | Loop runs counter-clockwise | First playtest; also separates it from the clockwise L-strike. |
+| 19 | Enemies are unaware or alerted, with idle patterns and a sight range per type | The player can watch an enemy first and choose how to approach; losing an enemy is possible. |
+| 20 | Turret and kiter replace the shooter; the boss guards the exit | Ranged enemies stay back, melee comes at the player, the boss makes leaving cost something. |

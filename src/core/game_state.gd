@@ -6,7 +6,7 @@ extends RefCounted
 
 ## Everything worth showing or logging. Types used by the core:
 ## ability_fired {ability, tiles, rotation, mirrored} · damaged {unit, amount, pos, source}
-## died {unit, pos} · attack {unit, tiles} · activated {unit}
+## died {unit, pos} · attack {unit, tiles} · alerted {unit} · lost_track {unit}
 ## projectile_spawned {projectile} · projectile_hit {projectile, unit}
 ## choice_opened {choice} · choice_resolved {option} · weapon_equipped {weapon}
 ## item_gained {item} · item_used {item} · healed {unit, amount}
@@ -74,6 +74,8 @@ var pending_choices: Array[Choice] = []
 ## Tile the player is committed to (slow terrain); enemies may not take it.
 var reserved_tile := NO_TILE
 var rng := RandomNumberGenerator.new()
+## Separate, so idle enemies do not shift the draws of `rng`.
+var idle_rng := RandomNumberGenerator.new()
 
 
 func emit_event(type: StringName, data: Dictionary = {}) -> void:
@@ -276,8 +278,9 @@ func damage_unit(unit: Unit, amount: int, source: Unit = null) -> void:
 	unit.hp -= amount
 	if unit.is_player:
 		health_lost += amount
-	if not unit.is_player and rules.damage_activates_enemies:
-		unit.active = true
+	var hit_by_player := source != null and source.is_player and not unit.is_player
+	if hit_by_player and unit.is_alive() and rules.damage_alerts_enemies:
+		alert(unit)
 	emit_event(&"damaged", {"unit": unit, "amount": amount, "pos": unit.pos, "source": source})
 
 
@@ -459,7 +462,7 @@ func destroy_projectiles_on(tiles_hit: Array[Vector2i]) -> void:
 			projectiles.erase(p)
 
 
-# --- Vision and activation ---------------------------------------------------
+# --- Vision and awareness ----------------------------------------------------
 
 func update_vision() -> void:
 	visible_tiles.clear()
@@ -476,18 +479,47 @@ func update_vision() -> void:
 				seen_tiles[pos] = true
 
 
-func update_activation() -> void:
+## Measured from the positions of this moment, not from `visible_tiles`,
+## which is only brought up to date at the end of a step.
+func enemy_sees_player(unit: Unit) -> bool:
+	var sight_range := unit.def.sight_range
+	if rules.enemy_sight_capped_by_vision:
+		sight_range = minf(sight_range, vision_radius)
+	if not Grid.within(player.pos, unit.pos, sight_range, rules.distance_metric):
+		return false
+	return has_line_of_sight(unit.pos, player.pos)
+
+
+func alert(unit: Unit) -> void:
+	var noticed := not unit.alerted
+	unit.alerted = true
+	unit.last_seen = player.pos
+	unit.unseen_steps = 0
+	if noticed:
+		emit_event(&"alerted", {"unit": unit})
+
+
+func lose_track(unit: Unit) -> void:
+	unit.alerted = false
+	unit.last_seen = NO_TILE
+	unit.unseen_steps = 0
+	emit_event(&"lost_track", {"unit": unit})
+
+
+func update_awareness() -> void:
 	for e in enemies:
-		if e.active or e.def == null:
-			continue
-		# Never larger than the vision radius, so nothing activates unseen.
-		var activation_range := minf(e.def.activation_range, vision_radius)
-		if not Grid.within(player.pos, e.pos, activation_range, rules.distance_metric):
-			continue
-		if rules.activation_requires_sight and not is_visible(e.pos):
-			continue
-		e.active = true
-		emit_event(&"activated", {"unit": e})
+		if e.is_alive() and e.def != null and enemy_sees_player(e):
+			alert(e)
+
+
+func exit_tiles() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y in height:
+		for x in width:
+			var pos := Vector2i(x, y)
+			if tile_at(pos).is_exit():
+				out.append(pos)
+	return out
 
 
 # --- Choices (pickups) -------------------------------------------------------

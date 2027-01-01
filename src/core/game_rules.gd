@@ -42,16 +42,17 @@ enum MoveIntoEnemy {
 ## Hazard damage and slow move cost apply to enemies.
 @export var terrain_affects_enemies := true
 
-@export_group("Vision and activation")
+@export_group("Vision and awareness")
 @export var fog_enabled := true
 ## Tiles seen once stay on the map in a dimmed state.
 @export var remember_seen_tiles := true
-## How "N tiles" is measured for vision and activation range.
+## How "N tiles" is measured for vision and sight range.
 @export var distance_metric: Grid.Metric = Grid.Metric.EUCLIDEAN
-## Enemies only activate while the player can see them.
-@export var activation_requires_sight := true
-## An idle enemy that takes damage becomes active.
-@export var damage_activates_enemies := true
+## No enemy sees farther than the player, so nothing notices them from the
+## fog. Off: every enemy type sees as far as its own sight range.
+@export var enemy_sight_capped_by_vision := true
+## An enemy hit by the player knows where they stand, as if it saw them.
+@export var damage_alerts_enemies := true
 
 @export_group("Winning")
 @export var win_on_exit := true

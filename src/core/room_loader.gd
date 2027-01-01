@@ -32,7 +32,6 @@ static func build(config: GameConfig, text: String, tile_types: Array[TileDef], 
 	state.player.is_player = true
 	state.player.max_hp = config.player.max_health
 	state.player.hp = config.player.max_health
-	state.player.active = true
 
 	state.tiles.resize(state.width * state.height)
 	for y in state.height:
@@ -76,6 +75,7 @@ static func _make_enemy(def: EnemyDef, pos: Vector2i) -> Unit:
 	unit.def = def
 	unit.pos = pos
 	unit.prev_pos = pos
+	unit.post = pos
 	unit.max_hp = def.max_health
 	unit.hp = def.max_health
 	return unit

@@ -137,13 +137,14 @@ func _build_room(text: String) -> void:
 	_queue.clear()
 	_paused_at = -1
 	state = RoomLoader.build(config, text, tile_types, enemy_types)
+	state.idle_rng.seed = room_context().room_seed()
 	state.run = run
 
 
 func _open_room() -> void:
 	state.start_room_items()
 	state.update_vision()
-	state.update_activation()
+	state.update_awareness()
 
 
 ## True if the player can use `item` right now (see GameState.can_use_item):
@@ -173,7 +174,7 @@ func use_item(item: ItemDef) -> bool:
 	if state.rules.win_on_all_enemies_dead and state.enemies.is_empty():
 		state.win("All enemies defeated")
 	state.update_vision()
-	state.update_activation()
+	state.update_awareness()
 	_offer_rewards()
 	return true
 
@@ -360,7 +361,10 @@ func _should_pause() -> bool:
 	if not state.projectiles.is_empty():
 		return true
 	for e in state.enemies:
-		if e.is_alive() and e.active:
+		if not e.is_alive():
+			continue
+		var idles_in_view := e.def != null and e.def.idle != null and state.is_visible(e.pos)
+		if e.alerted or idles_in_view:
 			return true
 	return false
 

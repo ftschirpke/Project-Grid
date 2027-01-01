@@ -11,12 +11,19 @@ extends EnemyBehavior
 ## 1 marks the 3x3 around the boss, 2 the 5x5, and so on.
 @export var slam_radius := 1
 @export var slam_damage := 2
+## The countdown to a slam only runs while the player is within this many
+## walking steps.
+@export_range(1, 99) var slam_range := 3
 
 
 func decide(unit: Unit, state: GameState) -> UnitAction:
 	if unit.memory.get("slam_armed", false):
 		unit.memory["slam_armed"] = false
 		return UnitActions.Attack.new(unit.telegraph.duplicate(), slam_damage)
+
+	var from_player := Pathing.distance_map(state, state.player.pos, false)
+	if Pathing.steps(from_player, unit.pos) > slam_range:
+		return base.decide(unit, state) if base != null else null
 
 	var timer: int = unit.memory.get("slam_timer", slam_interval) - 1
 	if timer <= 0:
@@ -32,6 +39,10 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 
 	unit.memory["slam_timer"] = timer
 	return base.decide(unit, state) if base != null else null
+
+
+func search(unit: Unit, state: GameState) -> UnitAction:
+	return base.search(unit, state) if base != null else null
 
 
 func firing_range() -> int:

@@ -5,13 +5,13 @@
 ;   .  floor        #  wall         E  exit
 ;   ^  hazard       ~  slow         U  upgrade pickup     A  new-ability pickup
 ; Units (the `symbol` of each file in data/enemies):
-;   P  player start     c  chaser     s  shooter     B  boss
+;   P  player start     c  chaser     t  turret     k  kiter     B  boss
 ;
 .............EEE
-........s....EEE
+........t....EEE
 ..............B.
 ....####..c.....
-.......#..s.....
+.......#..k.....
 ................
 ..c....#........
 .......#......c.

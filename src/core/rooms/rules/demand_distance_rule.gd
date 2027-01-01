@@ -14,7 +14,7 @@ func weight(_grid: PossibilityGrid, pos: Vector2i, symbol: String, generation: R
 	var enemy := generation.enemy_of(symbol)
 	if demand.hidden and enemy != null:
 		var config := generation.context.config
-		var sight_range := maxf(enemy.activation_range, config.player.vision_radius)
+		var sight_range := maxf(enemy.sight_range, config.player.vision_radius)
 		if Grid.within(pos, generation.start, sight_range, config.rules.distance_metric):
 			return 0.0
 	return 1.0

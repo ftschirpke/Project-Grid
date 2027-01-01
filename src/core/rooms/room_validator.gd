@@ -100,7 +100,7 @@ static func problems(text: String, context: RoomContext, recipe: GeneratedRoomSo
 			found.append("enemy %s at %s is %d steps from the start" % [cells[pos], pos, steps])
 		if steps >= recipe.far_distance:
 			far += 1
-		if not Grid.within(pos, start, maxf(enemy.activation_range, vision_radius), metric):
+		if not Grid.within(pos, start, maxf(enemy.sight_range, vision_radius), metric):
 			hidden += 1
 		var firing_range := enemy.behavior.firing_range() if enemy.behavior != null else 0
 		if firing_range > 0 and _has_clear_lane(cells, pos, start, firing_range, wall):

@@ -214,7 +214,7 @@ const ROW_ROOM := """
 func test_enemies_act_once_per_two_moves() -> void:
 	var game := make("P.......\n........\n.......c", NO_KILL_WIN)
 	var chaser := game.state.enemies[0]
-	chaser.active = true
+	game.state.alert(chaser)
 	moves(game, "R")
 	eq(chaser.pos, Vector2i(7, 2), "first move: the world waits")
 	eq(game.state.turn_step, 1, "one move into the turn")
@@ -314,7 +314,7 @@ func test_preview_in_two_move_turns() -> void:
 func test_chaser_steps_then_strikes_ahead() -> void:
 	var game := make("P.c\n...", NO_KILL_WIN)
 	var chaser := game.state.enemies[0]
-	chaser.active = true
+	game.state.alert(chaser)
 	moves(game, "DU") # thrust points up and misses; player back on (0,0)
 	eq(chaser.pos, Vector2i(1, 0), "chaser stepped once")
 	eq(game.state.player.hp, 2, "and struck the tile ahead: 1 damage")
@@ -326,7 +326,7 @@ func test_chaser_steps_then_strikes_ahead() -> void:
 func test_chaser_strike_only_in_walking_direction() -> void:
 	var game := make("P..\n...\n..c", NO_KILL_WIN)
 	var chaser := game.state.enemies[0]
-	chaser.active = true
+	game.state.alert(chaser)
 	game.state.player.pos = Vector2i(1, 0)
 	moves(game, "LR") # chaser walks one step, the player is not straight ahead
 	eq(Grid.manhattan(chaser.pos, Vector2i(1, 0)), 2, "chaser moved one tile closer")
@@ -356,7 +356,7 @@ func test_enemy_phase_pauses_and_resumes() -> void:
 	var game := make("P.......\n........\n.......c", NO_KILL_WIN)
 	game.pause_before_enemies = true
 	var chaser := game.state.enemies[0]
-	chaser.active = true
+	game.state.alert(chaser)
 	moves(game, "R")
 	eq(game.is_enemy_phase_pending(), false, "no pause after the first move")
 	moves(game, "D")
@@ -375,7 +375,7 @@ func test_enemy_phase_skipped_when_nothing_acts() -> void:
 	var game := make("P.......\n........\n.......c", NO_KILL_WIN)
 	game.pause_before_enemies = true
 	moves(game, "RD")
-	eq(game.is_enemy_phase_pending(), false, "idle enemies: no pause")
+	eq(game.is_enemy_phase_pending(), false, "unaware enemies out of view: no pause")
 
 
 func test_enemy_phase_pause_does_not_change_the_outcome() -> void:
@@ -385,7 +385,7 @@ func test_enemy_phase_pause_does_not_change_the_outcome() -> void:
 		var game := make(room, NO_KILL_WIN)
 		game.pause_before_enemies = pause
 		for e in game.state.enemies:
-			e.active = true
+			game.state.alert(e)
 		for c in "RRDULRDD":
 			game.try_move("URDL".find(c))
 			while game.is_enemy_phase_pending():
@@ -398,7 +398,7 @@ func test_enemy_phase_pause_does_not_change_the_outcome() -> void:
 func test_enemy_phase_pause_inside_slow_terrain() -> void:
 	var game := make("P~..\n....\n...c", NO_KILL_WIN)
 	game.pause_before_enemies = true
-	game.state.enemies[0].active = true
+	game.state.alert(game.state.enemies[0])
 	moves(game, "D") # first move of the turn
 	moves(game, "U") # second move ends the turn
 	eq(game.is_enemy_phase_pending(), true, "paused")
@@ -413,7 +413,7 @@ func test_enemy_phase_pause_inside_slow_terrain() -> void:
 func test_restart_clears_pending_enemy_phase() -> void:
 	var game := make("P.......\n........\n.......c", NO_KILL_WIN)
 	game.pause_before_enemies = true
-	game.state.enemies[0].active = true
+	game.state.alert(game.state.enemies[0])
 	moves(game, "RD")
 	game.restart()
 	eq(game.is_enemy_phase_pending(), false, "restart drops the pause")
@@ -435,7 +435,7 @@ func test_turn_moves_used_counts_up_and_starts_over() -> void:
 func test_turn_moves_used_while_enemy_phase_pending() -> void:
 	var game := make("P~......\n........\n.......c", NO_KILL_WIN)
 	game.pause_before_enemies = true
-	game.state.enemies[0].active = true
+	game.state.alert(game.state.enemies[0])
 	moves(game, "DU")
 	eq(game.turn_moves_used(), 2, "all used while the enemies are still to act")
 	game.resume_enemy_phase()
@@ -447,7 +447,7 @@ func test_turn_moves_used_while_enemy_phase_pending() -> void:
 func test_turn_moves_used_with_one_move_per_turn() -> void:
 	var game := make("P.......\n........\n.......c", {"win_on_all_enemies_dead": false, "player_moves_per_turn": 1})
 	game.pause_before_enemies = true
-	game.state.enemies[0].active = true
+	game.state.alert(game.state.enemies[0])
 	eq(game.moves_per_turn(), 1, "one move per turn")
 	moves(game, "R")
 	eq(game.turn_moves_used(), 1, "used while the enemies are still to act")
@@ -506,7 +506,7 @@ func test_lstrike_damages_and_stuns() -> void:
 	var beside := game.state.enemies[0] if game.state.enemies[0].pos == Vector2i(2, 1) else game.state.enemies[1]
 	var far := game.state.enemies[0] if beside == game.state.enemies[1] else game.state.enemies[1]
 	beside.stun = 1 # keep it from firing on the first step
-	far.active = false
+	far.alerted = false
 	moves(game, "UR") # ends on (1,1) facing right
 	eq(beside.hp, 1, "directly in front: 1 damage")
 	eq(beside.stun, 0, "and stunned (consumed by the skipped action)")
@@ -517,7 +517,7 @@ func test_lstrike_damages_and_stuns() -> void:
 func test_stunned_enemy_skips_one_action() -> void:
 	var game := classic("P...\n....\n....\n...c")
 	var chaser := game.state.enemies[0]
-	chaser.active = true
+	game.state.alert(chaser)
 	chaser.stun = 1
 	moves(game, "R")
 	eq(chaser.pos, Vector2i(3, 3), "skipped its action")
@@ -526,8 +526,7 @@ func test_stunned_enemy_skips_one_action() -> void:
 
 
 func test_shooter_fires_stepping_projectile() -> void:
-	var game := classic(".P.....s", NO_KILL_WIN)
-	game.state.enemies[0].active = true
+	var game := classic(".P.....s", {"win_on_all_enemies_dead": false, "enemy_sight_capped_by_vision": false})
 	moves(game, "L")
 	eq(game.state.projectiles.size(), 1, "fired when lined up")
 	eq(game.state.projectiles[0].pos, Vector2i(6, 0), "projectile advanced one tile")
@@ -565,13 +564,13 @@ func test_projectile_destroyed_by_wall() -> void:
 
 
 func test_boss_telegraphs_then_slams() -> void:
-	var game := classic(".......\nP.....B\n.......")
+	var game := quiet(".......\nP..B...\n.......")
+	game.state.player.hp = 99
 	var boss := game.state.enemies[0]
-	boss.active = true
 	var telegraphed := false
 	var cleared_after := false
 	for i in 8:
-		moves(game, "U" if i % 2 == 0 else "D")
+		stand_still(game)
 		if not boss.telegraph.is_empty():
 			telegraphed = true
 		elif telegraphed:
@@ -582,11 +581,11 @@ func test_boss_telegraphs_then_slams() -> void:
 
 
 func test_telegraph_tells_the_damage_and_who_attacks() -> void:
-	var game := classic(".......\nP.....B\n.......")
+	var game := quiet(".......\nP..B...\n.......")
+	game.state.player.hp = 99
 	var boss := game.state.enemies[0]
-	boss.active = true
 	for i in 8:
-		moves(game, "U" if i % 2 == 0 else "D")
+		stand_still(game)
 		if not boss.telegraph.is_empty():
 			break
 	check(not boss.telegraph.is_empty(), "the boss telegraphs")
@@ -685,21 +684,420 @@ func test_new_ability_pickup() -> void:
 
 # --- vision ------------------------------------------------------------------
 
-func test_walls_block_sight_and_activation() -> void:
+func test_walls_block_sight_and_alerting() -> void:
 	var game := classic("P#c\n...")
 	eq(game.state.is_visible(Vector2i(2, 0)), false, "tile behind wall hidden")
-	eq(game.state.enemies[0].active, false, "unseen enemy stays idle")
+	eq(game.state.enemies[0].alerted, false, "unseen enemy stays unaware")
 	moves(game, "D")
 	moves(game, "R")
 	eq(game.state.is_visible(Vector2i(2, 0)), true, "visible around the corner")
-	eq(game.state.enemies[0].active, true, "activates once seen in range")
+	eq(game.state.enemies[0].alerted, true, "alerted once it sees the player")
 
 
-func test_enemy_out_of_range_stays_idle() -> void:
-	var game := classic("P.......c\n.........")
+func test_enemy_out_of_sight_stays_unaware() -> void:
+	var game := classic("P.......s\n.........")
 	moves(game, "D")
-	eq(game.state.enemies[0].active, false, "idle beyond activation range")
-	eq(game.state.enemies[0].pos, Vector2i(8, 0), "did not move")
+	eq(game.state.enemies[0].alerted, false, "unaware beyond its sight range")
+	eq(game.state.enemies[0].pos, Vector2i(8, 0), "an enemy without an idle pattern stands still")
+
+
+# --- awareness and idle patterns -----------------------------------------------
+
+const HIDEOUT_ROOM := """
+P#.......
+##.......
+.........
+.........
+"""
+const POCKET_ROOM := """
+.#####
+.#####
+P....c
+"""
+const OPEN_FIELD := """
+......
+P.....
+......
+.....k
+"""
+const EXIT_ROOM := """
+....E....
+.........
+.........
+....c....
+.........
+.........
+.........
+P........
+"""
+const GUARDED_ROOM := """
+P#.....EE
+##.......
+.........
+.....B...
+.........
+"""
+const ENEMY_WITH_ACTIVATION_RANGE := """[gd_resource type="Resource" script_class="EnemyDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"old"
+activation_range = 7.0
+"""
+
+
+## One move per turn, no abilities, and a player who can stand still: only
+## the enemies act. The player of HIDEOUT_ROOM is walled in where no enemy
+## sees them.
+func quiet(room: String, overrides: Dictionary = {}) -> Game:
+	var o := overrides.duplicate()
+	o["win_on_all_enemies_dead"] = false
+	var game := classic(room, o)
+	var none: Array[AbilityDef] = []
+	game.state.abilities = none
+	give(game, ["stay"])
+	return game
+
+
+func stand_still(game: Game, turns := 1) -> void:
+	for i in turns:
+		game.try_offset(Vector2i.ZERO)
+
+
+func with_enemy(room: String, symbol: String, pos: Vector2i) -> String:
+	var rows := RoomLoader.parse_rows(room)
+	rows[pos.y] = rows[pos.y].substr(0, pos.x) + symbol + rows[pos.y].substr(pos.x + 1)
+	return "\n".join(rows)
+
+
+## Gives the enemy its own copy of its type, so a test can change it.
+func own_def(unit: Unit) -> EnemyDef:
+	unit.def = unit.def.duplicate() as EnemyDef
+	return unit.def
+
+
+func record_events(game: Game, wanted: StringName) -> Array:
+	var seen := []
+	game.state.event.connect(func(type: StringName, data: Dictionary) -> void:
+		if type == wanted:
+			seen.append(data))
+	return seen
+
+
+func test_each_enemy_type_has_its_own_sight_range() -> void:
+	var game := quiet("P.....c")
+	var chaser := game.state.enemies[0]
+	chaser.stun = 99
+	eq([game.state.is_visible(chaser.pos), chaser.alerted], [true, false], "the player sees a chaser six tiles away first")
+	moves(game, "R")
+	eq([chaser.alerted, chaser.last_seen], [true, Vector2i(1, 0)], "at five tiles it notices them")
+	eq(quiet("P.....k").state.enemies[0].alerted, true, "a kiter sees as far as the player")
+	eq(quiet("P......s").state.enemies[0].alerted, false, "no enemy sees farther than the player")
+	eq(quiet("P......s", {"enemy_sight_capped_by_vision": false}).state.enemies[0].alerted, true, "unless the rule lets it")
+
+
+func test_alerted_enemy_searches_then_gives_up() -> void:
+	var game := quiet(POCKET_ROOM)
+	var chaser := game.state.enemies[0]
+	var lost := record_events(game, &"lost_track")
+	eq(chaser.alerted, true, "sees the player down the corridor")
+	moves(game, "U")
+	eq([chaser.alerted, chaser.unseen_steps, chaser.pos], [true, 1, Vector2i(4, 2)], "out of sight: walks to where it saw them")
+	moves(game, "U")
+	stand_still(game)
+	eq([chaser.alerted, chaser.unseen_steps, chaser.pos], [true, 3, Vector2i(2, 2)], "searches for as long as its pursuit steps")
+	eq(lost.size(), 0, "has not given up yet")
+	stand_still(game)
+	eq(lost.size(), 1, "then it loses track")
+
+
+func test_pursuit_steps_zero_gives_up_at_once() -> void:
+	var game := quiet(POCKET_ROOM)
+	var chaser := game.state.enemies[0]
+	own_def(chaser).pursuit_steps = 0
+	moves(game, "U")
+	eq([chaser.alerted, chaser.last_seen], [false, GameState.NO_TILE], "unaware on its first action without sight")
+
+
+func test_hit_by_the_player_counts_as_a_sighting() -> void:
+	var game := quiet("P........s")
+	var shooter := game.state.enemies[0]
+	shooter.hp = 5
+	game.state.damage_unit(shooter, 1)
+	eq(shooter.alerted, false, "damage from the terrain tells it nothing")
+	var killed := quiet("P........s")
+	var noticed := record_events(killed, &"alerted")
+	killed.state.damage_unit(killed.state.enemies[0], 99, killed.state.player)
+	eq(noticed.size(), 0, "a killed enemy notices nothing")
+	game.state.damage_unit(shooter, 1, game.state.player)
+	eq([shooter.alerted, shooter.last_seen], [true, Vector2i(0, 0)], "a hit by the player tells it where they stand")
+	stand_still(game)
+	eq(shooter.pos, Vector2i(8, 0), "and it comes looking")
+	var deaf := quiet("P........s", {"damage_alerts_enemies": false})
+	deaf.state.damage_unit(deaf.state.enemies[0], 1, deaf.state.player)
+	eq(deaf.state.enemies[0].alerted, false, "not with the rule off")
+
+
+func test_telegraphed_attack_is_carried_out_whatever_the_enemy_knows() -> void:
+	var game := quiet(".........\nP.......B\n.........")
+	var boss := game.state.enemies[0]
+	eq(boss.alerted, false, "the boss has not seen the player")
+	boss.telegraph = [Vector2i(7, 1)] as Array[Vector2i]
+	boss.memory["slam_armed"] = true
+	stand_still(game)
+	eq(boss.telegraph.size(), 0, "no warning stays on the board")
+
+
+func test_enemy_phase_pauses_for_an_idle_enemy_in_view() -> void:
+	var game := quiet("P.....c")
+	game.pause_before_enemies = true
+	stand_still(game)
+	eq(game.is_enemy_phase_pending(), true, "a wandering chaser in view is shown acting")
+
+
+func test_unaware_chaser_wanders() -> void:
+	var game := quiet(with_enemy(HIDEOUT_ROOM, "c", Vector2i(6, 2)))
+	var chaser := game.state.enemies[0]
+	var visited := {chaser.pos: true}
+	var longest_step := 0
+	for i in 20:
+		var before := chaser.pos
+		stand_still(game)
+		longest_step = maxi(longest_step, Grid.manhattan(before, chaser.pos))
+		visited[chaser.pos] = true
+	eq(chaser.alerted, false, "never sees the hidden player")
+	eq(longest_step, 1, "one tile per action")
+	check(visited.size() >= 3, "it gets around (%d tiles)" % visited.size())
+
+
+func test_leashed_wanderer_stays_near_its_post() -> void:
+	var game := quiet(with_enemy(HIDEOUT_ROOM, "c", Vector2i(5, 2)))
+	var chaser := game.state.enemies[0]
+	var leashed := WanderBehavior.new()
+	leashed.leash = 2
+	leashed.rest_steps = 0
+	own_def(chaser).idle = leashed
+	var farthest := 0
+	for i in 20:
+		stand_still(game)
+		var offset := chaser.pos - chaser.post
+		farthest = maxi(farthest, maxi(absi(offset.x), absi(offset.y)))
+	check(farthest >= 1 and farthest <= leashed.leash, "moves, and no farther than its leash (%d)" % farthest)
+
+
+func test_kiter_paces_along_its_post() -> void:
+	var game := quiet(with_enemy(HIDEOUT_ROOM, "k", Vector2i(4, 2)))
+	var kiter := game.state.enemies[0]
+	var columns := []
+	for i in 11:
+		stand_still(game)
+		columns.append(kiter.pos.x)
+	eq(columns, [5, 6, 6, 6, 5, 4, 3, 2, 2, 2, 3], "two tiles to either side of its post, resting before it turns")
+	eq([kiter.pos.y, kiter.alerted], [2, false], "on its row, unaware")
+
+
+func test_pacing_enemy_returns_to_its_post() -> void:
+	var game := quiet(with_enemy(HIDEOUT_ROOM, "k", Vector2i(4, 2)))
+	var kiter := game.state.enemies[0]
+	kiter.pos = Vector2i(4, 0)
+	stand_still(game, 2)
+	eq(kiter.pos, kiter.post, "walks back before it paces on")
+
+
+func test_patrol_walks_between_its_stops() -> void:
+	var game := quiet("P#...c...")
+	var guard := game.state.enemies[0]
+	var patrol := PatrolBehavior.new()
+	patrol.stops = 2
+	patrol.radius = 2
+	patrol.rest_steps = 1
+	own_def(guard).idle = patrol
+	var columns := []
+	for i in 8:
+		stand_still(game)
+		columns.append(guard.pos.x)
+	eq(columns, [5, 6, 7, 7, 6, 5, 5, 6], "from its post to the farthest tile in reach and back, resting on each")
+
+
+func test_boss_patrols_around_the_exit() -> void:
+	var game := quiet(GUARDED_ROOM)
+	var boss := game.state.enemies[0]
+	var stood_on_stop := false
+	var stood_on_exit := false
+	for i in 12:
+		stand_still(game)
+		stood_on_exit = stood_on_exit or game.state.tile_at(boss.pos).is_exit()
+		var walked: Array = boss.memory[PatrolBehavior.ROUTE]
+		stood_on_stop = stood_on_stop or walked.has(boss.pos)
+	var route: Array = boss.memory[PatrolBehavior.ROUTE]
+	var to_exit := Pathing.distances_from(game.state, game.state.exit_tiles(), false)
+	eq([route.size(), boss.alerted], [3, false], "three stops, walked unaware")
+	for stop: Vector2i in route:
+		check(to_exit[stop] <= 3 and not game.state.tile_at(stop).is_exit(), "stop %s is near the exit, not on it" % stop)
+	check(stood_on_stop, "it reaches its stops")
+	eq(stood_on_exit, false, "and never walks over the exit")
+
+
+func test_restarted_room_repeats_idle_walks() -> void:
+	var game := quiet("P..\n...\n..c")
+	var idle_seed := game.state.idle_rng.seed
+	game.config.random_seed = 0
+	game._restart_room(item(heal(1)))
+	eq(game.state.idle_rng.seed, idle_seed, "same draws for idle enemies")
+
+
+func test_searching_enemy_stops_beside_hazard() -> void:
+	var game := quiet("P#^..c")
+	var chaser := game.state.enemies[0]
+	chaser.last_seen = Vector2i(2, 0)
+	check(chaser.def.behavior.search(chaser, game.state) != null, "walks toward a hazard the player stood on")
+	chaser.pos = Vector2i(3, 0)
+	eq(chaser.def.behavior.search(chaser, game.state), null, "but does not step onto it")
+
+
+func test_turret_reloads_out_of_sight() -> void:
+	var game := quiet(".#####\nP....t")
+	stand_still(game)
+	eq(game.state.projectiles.size(), 1, "first shot")
+	moves(game, "U")
+	eq(game.state.enemies[0].unseen_steps, 1, "the player is hidden")
+	stand_still(game)
+	moves(game, "D")
+	eq(game.state.projectiles.size(), 2, "ready again after its fire interval")
+
+
+func test_turret_fires_and_never_moves() -> void:
+	var game := quiet("P....t\n......")
+	var turret := game.state.enemies[0]
+	eq(turret.alerted, true, "sees the player")
+	stand_still(game)
+	eq(game.state.projectiles.size(), 1, "fires along its row")
+	moves(game, "D")
+	stand_still(game, 3)
+	eq(turret.pos, Vector2i(5, 0), "does not move to line up")
+	eq(turret.def.behavior.search(turret, game.state), null, "and waits when the player is out of sight")
+
+
+func test_kiter_lines_up_from_afar() -> void:
+	var game := quiet(OPEN_FIELD)
+	var kiter := game.state.enemies[0]
+	stand_still(game)
+	eq(kiter.pos, Vector2i(5, 2), "closes the smaller offset first")
+	stand_still(game)
+	eq(kiter.pos, Vector2i(5, 1), "into the player's row")
+	stand_still(game)
+	eq([kiter.pos, game.state.projectiles.size()], [Vector2i(5, 1), 1], "and fires from there")
+
+
+func test_kiter_backs_off_and_does_not_close_in() -> void:
+	var game := quiet(".......\n..P....\n...k...")
+	var kiter := game.state.enemies[0]
+	stand_still(game)
+	eq(kiter.pos, Vector2i(4, 2), "two steps from the player is too close: it backs off")
+	stand_still(game)
+	eq(kiter.pos, Vector2i(5, 2), "goes round to a firing line at its distance")
+	stand_still(game)
+	eq(kiter.pos, Vector2i(5, 1), "lined up three steps away")
+	eq(kiter.def.behavior.search(kiter, game.state), null, "out of sight it holds its tile")
+
+
+func test_cornered_kiter_lines_up_anyway() -> void:
+	var game := quiet("k..\n.P.\n...")
+	stand_still(game)
+	eq(game.state.enemies[0].pos, Vector2i(1, 0), "no way back: steps into a firing line")
+	stand_still(game)
+	eq(game.state.player.hp, 2, "and fires")
+
+
+func test_guard_strikes_two_steps_away() -> void:
+	var game := quiet("P.B")
+	stand_still(game)
+	eq([game.state.player.hp, game.state.enemies[0].pos], [2, Vector2i(2, 0)], "hits without stepping closer")
+
+
+func test_guard_is_not_led_away_from_the_exit() -> void:
+	var game := quiet("E...B..P")
+	stand_still(game, 3)
+	eq(game.state.enemies[0].pos, Vector2i(2, 0), "beyond its leash it goes back to block the way")
+
+
+func test_guard_beyond_leash_returns_to_player_at_the_exit() -> void:
+	var game := quiet("E.P.....B")
+	stand_still(game)
+	eq(game.state.enemies[0].pos, Vector2i(7, 0), "comes back instead of freezing")
+
+
+func test_guard_does_not_chase_around_hazard() -> void:
+	var game := quiet("P.^B..E\n.......")
+	stand_still(game)
+	eq(game.state.enemies[0].pos, Vector2i(4, 0), "blocks the way when the step toward the player is a detour")
+
+
+func test_slam_countdown_waits_for_player_in_range() -> void:
+	var game := quiet("E.B....P")
+	var boss := game.state.enemies[0]
+	var telegraphed := false
+	for i in 8:
+		stand_still(game)
+		telegraphed = telegraphed or not boss.telegraph.is_empty()
+	eq([boss.alerted, telegraphed], [true, false], "sees the player, but does not slam into the air")
+
+
+func test_guard_blocks_the_way_to_the_exit() -> void:
+	var game := quiet(EXIT_ROOM)
+	var guard := game.state.enemies[0]
+	var def := own_def(guard)
+	def.behavior = GuardBehavior.new()
+	def.idle = null
+	def.sight_range = 6.0
+	game.state.update_awareness()
+	eq(guard.alerted, true, "sees the player across the room")
+	moves(game, "R")
+	eq(guard.pos, Vector2i(4, 2), "goes to stand two steps in front of the exit")
+	moves(game, "R")
+	eq(guard.pos, Vector2i(4, 2), "and holds there while the player is far")
+	game.state.player.pos = Vector2i(4, 6)
+	moves(game, "U")
+	eq(guard.pos, Vector2i(4, 3), "within its engage distance it attacks like a chaser")
+
+
+func test_enemy_from_before_sight_range_keeps_its_range() -> void:
+	var path := "user://_test_old_enemy.tres"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(ENEMY_WITH_ACTIVATION_RANGE)
+	file.close()
+	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as EnemyDef
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(loaded != null, "it loads")
+	if loaded != null:
+		eq(loaded.sight_range, 7.0, "its activation range became its sight range")
+
+
+func test_design_from_before_idle_patterns_is_upgraded() -> void:
+	var path := "user://_test_design_v7.tres"
+	var old := Design.from_defaults(_base)
+	old.version = 7
+	var kept: Array[EnemyDef] = []
+	for enemy in old.enemies:
+		if enemy.id != &"turret" and enemy.id != &"kiter":
+			enemy.idle = null
+			kept.append(enemy)
+	old.enemies = kept
+	old.tile_by_symbol("E").enemies_avoid = false
+	eq(old.save(path), OK, "saved as it was before idle patterns")
+	var loaded := Design.load_saved(path, _base)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(loaded != null, "it loads")
+	if loaded == null:
+		return
+	eq([loaded.version, loaded.enemies.size()], [Design.VERSION, 5], "current, with turret and kiter added")
+	check(loaded.enemy_by_symbol("t") != null and loaded.enemy_by_symbol("k") != null, "under their own symbols")
+	check(loaded.enemy_by_symbol("c").idle is WanderBehavior, "the chaser gets its wandering")
+	check(loaded.enemy_by_symbol("B").idle is PatrolBehavior, "the boss its patrol")
+	eq(loaded.enemy_by_symbol("s").idle, null, "the shooter keeps standing")
+	eq(loaded.tile_by_symbol("E").enemies_avoid, true, "and enemies keep off the exit")
 
 
 # --- mirroring ---------------------------------------------------------------
@@ -2161,7 +2559,7 @@ func test_reward_weapon_fits_the_class() -> void:
 		for o in game.state.current_choice().options:
 			if o is EquipWeaponOption:
 				seen[o.weapon.id] = true
-	check(not seen.has(&"staff") and not seen.has(&"bow") and not seen.has(&"spear"), "only weapons a Fighter can use (got %s)" % seen.keys())
+	check(not seen.has(&"staff") and not seen.has(&"bow") and not seen.has(&"spear"), "only weapons a Fighter can use (got %s)" % [seen.keys()])
 	check(seen.has(&"sword"), "the common one comes up")
 
 
@@ -2273,7 +2671,7 @@ func test_shipped_room_loads() -> void:
 	var hp := {}
 	for e in game.state.enemies:
 		hp[e.def.id] = e.max_hp
-	eq(hp, {&"chaser": 2, &"shooter": 2, &"boss": 6}, "enemy health")
+	eq(hp, {&"chaser": 2, &"turret": 2, &"kiter": 2, &"boss": 6}, "enemy health")
 	eq(game.state.is_seen(Vector2i(14, 0)), true, "exit visible from the start")
 	eq(game.state.is_visible(Vector2i(14, 0)), false, "but not in current vision")
 	eq(game.try_move(U), true, "can move")
@@ -2494,6 +2892,10 @@ func test_validator_rejects_broken_rooms() -> void:
 	check(mentions(RoomValidator.problems(SOUND_ROOM, room_context(1, 1), generated_source(), left_out), "unplaced"), "an unplaced demand")
 
 
+const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8}
+const SHIPPED_BOSS_ROOM_ONLY := {&"chaser": false, &"kiter": false, &"shooter": false, &"turret": false, &"boss": true}
+
+
 func enemy_values(enemies: Array[EnemyDef], property: StringName) -> Dictionary:
 	var values := {}
 	for enemy in enemies:
@@ -2505,9 +2907,9 @@ func test_shipped_enemies_have_threat() -> void:
 	var firing_range := {}
 	for enemy in _enemies:
 		firing_range[enemy.id] = enemy.behavior.firing_range()
-	eq(enemy_values(_enemies, &"threat"), {&"chaser": 2, &"shooter": 3, &"boss": 8}, "threat")
-	eq(enemy_values(_enemies, &"boss_room_only"), {&"chaser": false, &"shooter": false, &"boss": true}, "only the boss waits for the boss room")
-	eq(firing_range, {&"chaser": 0, &"shooter": 8, &"boss": 0}, "only the shooter fires along a lane")
+	eq(enemy_values(_enemies, &"threat"), SHIPPED_THREAT, "threat; the shooter is kept out of generated rooms")
+	eq(enemy_values(_enemies, &"boss_room_only"), SHIPPED_BOSS_ROOM_ONLY, "only the boss waits for the boss room")
+	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0}, "the ranged types fire along a lane")
 	var shooting := ShootBehavior.new()
 	shooting.max_range = 5
 	var boss := BossBehavior.new()
@@ -2530,8 +2932,8 @@ func test_design_from_before_generated_rooms_is_upgraded() -> void:
 	if loaded == null:
 		return
 	eq([loaded.version, loaded.generated_rooms], [Design.VERSION, false], "current, and it keeps playing its own room")
-	eq(enemy_values(loaded.enemies, &"threat"), {&"chaser": 2, &"shooter": 3, &"boss": 8}, "enemies get their default threat")
-	eq(enemy_values(loaded.enemies, &"boss_room_only"), {&"chaser": false, &"shooter": false, &"boss": true}, "and the boss its boss room")
+	eq(enemy_values(loaded.enemies, &"threat"), SHIPPED_THREAT, "enemies get their default threat")
+	eq(enemy_values(loaded.enemies, &"boss_room_only"), SHIPPED_BOSS_ROOM_ONLY, "and the boss its boss room")
 
 
 func test_game_plays_generated_rooms() -> void:
@@ -2552,7 +2954,7 @@ func test_game_plays_generated_rooms() -> void:
 					boss_room_only += 1
 			eq(boss_room_only, 1 if room_number == ROOMS_PER_RUN else 0, "%s: a boss in the last room only" % room)
 			check(threat > 0 and threat <= source.enemy_budget(room_number), "%s: threat %d within the budget" % [room, threat])
-			check(game.state.enemies.any(func(e: Unit) -> bool: return not e.active), "%s: an enemy is not active yet" % room)
+			check(game.state.enemies.any(func(e: Unit) -> bool: return not e.alerted), "%s: an enemy is unaware at the start" % room)
 			eq(layout(game), source.make_room(room_context(run_seed, room_number)), "%s: the room of its seed and number" % room)
 			layouts[layout(game)] = true
 			if room_number < ROOMS_PER_RUN:
