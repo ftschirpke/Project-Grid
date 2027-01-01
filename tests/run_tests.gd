@@ -2161,7 +2161,7 @@ func test_reward_weapon_fits_the_class() -> void:
 		for o in game.state.current_choice().options:
 			if o is EquipWeaponOption:
 				seen[o.weapon.id] = true
-	check(not seen.has(&"staff") and not seen.has(&"bow") and not seen.has(&"spear"), "only weapons a Fighter can use (got %s)" % seen.keys())
+	check(not seen.has(&"staff") and not seen.has(&"bow") and not seen.has(&"spear"), "only weapons a Fighter can use (got %s)" % [seen.keys()])
 	check(seen.has(&"sword"), "the common one comes up")
 
 
