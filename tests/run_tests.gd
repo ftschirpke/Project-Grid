@@ -564,13 +564,13 @@ func test_projectile_destroyed_by_wall() -> void:
 
 
 func test_boss_telegraphs_then_slams() -> void:
-	var game := classic(".......\nP.....B\n.......")
+	var game := quiet(".......\nP..B...\n.......")
+	game.state.player.hp = 99
 	var boss := game.state.enemies[0]
-	game.state.alert(boss)
 	var telegraphed := false
 	var cleared_after := false
 	for i in 8:
-		moves(game, "U" if i % 2 == 0 else "D")
+		stand_still(game)
 		if not boss.telegraph.is_empty():
 			telegraphed = true
 		elif telegraphed:
@@ -581,11 +581,11 @@ func test_boss_telegraphs_then_slams() -> void:
 
 
 func test_telegraph_tells_the_damage_and_who_attacks() -> void:
-	var game := classic(".......\nP.....B\n.......")
+	var game := quiet(".......\nP..B...\n.......")
+	game.state.player.hp = 99
 	var boss := game.state.enemies[0]
-	game.state.alert(boss)
 	for i in 8:
-		moves(game, "U" if i % 2 == 0 else "D")
+		stand_still(game)
 		if not boss.telegraph.is_empty():
 			break
 	check(not boss.telegraph.is_empty(), "the boss telegraphs")
@@ -719,6 +719,23 @@ const OPEN_FIELD := """
 P.....
 ......
 .....k
+"""
+const EXIT_ROOM := """
+....E....
+.........
+.........
+....c....
+.........
+.........
+.........
+P........
+"""
+const GUARDED_ROOM := """
+P#.....EE
+##.......
+.........
+.....B...
+.........
 """
 const ENEMY_WITH_ACTIVATION_RANGE := """[gd_resource type="Resource" script_class="EnemyDef" load_steps=2 format=3]
 
@@ -889,6 +906,40 @@ func test_pacing_enemy_returns_to_its_post() -> void:
 	eq(kiter.pos, kiter.post, "walks back before it paces on")
 
 
+func test_patrol_walks_between_its_stops() -> void:
+	var game := quiet("P#...c...")
+	var guard := game.state.enemies[0]
+	var patrol := PatrolBehavior.new()
+	patrol.stops = 2
+	patrol.radius = 2
+	patrol.rest_steps = 1
+	own_def(guard).idle = patrol
+	var columns := []
+	for i in 8:
+		stand_still(game)
+		columns.append(guard.pos.x)
+	eq(columns, [5, 6, 7, 7, 6, 5, 5, 6], "from its post to the farthest tile in reach and back, resting on each")
+
+
+func test_boss_patrols_around_the_exit() -> void:
+	var game := quiet(GUARDED_ROOM)
+	var boss := game.state.enemies[0]
+	var stood_on_stop := false
+	var stood_on_exit := false
+	for i in 12:
+		stand_still(game)
+		stood_on_exit = stood_on_exit or game.state.tile_at(boss.pos).is_exit()
+		var walked: Array = boss.memory[PatrolBehavior.ROUTE]
+		stood_on_stop = stood_on_stop or walked.has(boss.pos)
+	var route: Array = boss.memory[PatrolBehavior.ROUTE]
+	var to_exit := Pathing.distances_from(game.state, game.state.exit_tiles(), false)
+	eq([route.size(), boss.alerted], [3, false], "three stops, walked unaware")
+	for stop: Vector2i in route:
+		check(to_exit[stop] <= 3 and not game.state.tile_at(stop).is_exit(), "stop %s is near the exit, not on it" % stop)
+	check(stood_on_stop, "it reaches its stops")
+	eq(stood_on_exit, false, "and never walks over the exit")
+
+
 func test_restarted_room_repeats_idle_walks() -> void:
 	var game := quiet("P..\n...\n..c")
 	var idle_seed := game.state.idle_rng.seed
@@ -958,6 +1009,58 @@ func test_cornered_kiter_lines_up_anyway() -> void:
 	eq(game.state.enemies[0].pos, Vector2i(1, 0), "no way back: steps into a firing line")
 	stand_still(game)
 	eq(game.state.player.hp, 2, "and fires")
+
+
+func test_guard_strikes_two_steps_away() -> void:
+	var game := quiet("P.B")
+	stand_still(game)
+	eq([game.state.player.hp, game.state.enemies[0].pos], [2, Vector2i(2, 0)], "hits without stepping closer")
+
+
+func test_guard_is_not_led_away_from_the_exit() -> void:
+	var game := quiet("E...B..P")
+	stand_still(game, 3)
+	eq(game.state.enemies[0].pos, Vector2i(2, 0), "beyond its leash it goes back to block the way")
+
+
+func test_guard_beyond_leash_returns_to_player_at_the_exit() -> void:
+	var game := quiet("E.P.....B")
+	stand_still(game)
+	eq(game.state.enemies[0].pos, Vector2i(7, 0), "comes back instead of freezing")
+
+
+func test_guard_does_not_chase_around_hazard() -> void:
+	var game := quiet("P.^B..E\n.......")
+	stand_still(game)
+	eq(game.state.enemies[0].pos, Vector2i(4, 0), "blocks the way when the step toward the player is a detour")
+
+
+func test_slam_countdown_waits_for_player_in_range() -> void:
+	var game := quiet("E.B....P")
+	var boss := game.state.enemies[0]
+	var telegraphed := false
+	for i in 8:
+		stand_still(game)
+		telegraphed = telegraphed or not boss.telegraph.is_empty()
+	eq([boss.alerted, telegraphed], [true, false], "sees the player, but does not slam into the air")
+
+
+func test_guard_blocks_the_way_to_the_exit() -> void:
+	var game := quiet(EXIT_ROOM)
+	var guard := game.state.enemies[0]
+	var def := own_def(guard)
+	def.behavior = GuardBehavior.new()
+	def.idle = null
+	def.sight_range = 6.0
+	game.state.update_awareness()
+	eq(guard.alerted, true, "sees the player across the room")
+	moves(game, "R")
+	eq(guard.pos, Vector2i(4, 2), "goes to stand two steps in front of the exit")
+	moves(game, "R")
+	eq(guard.pos, Vector2i(4, 2), "and holds there while the player is far")
+	game.state.player.pos = Vector2i(4, 6)
+	moves(game, "U")
+	eq(guard.pos, Vector2i(4, 3), "within its engage distance it attacks like a chaser")
 
 
 func test_enemy_from_before_sight_range_keeps_its_range() -> void:

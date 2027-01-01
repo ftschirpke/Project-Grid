@@ -512,6 +512,16 @@ func update_awareness() -> void:
 			alert(e)
 
 
+func exit_tiles() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for y in height:
+		for x in width:
+			var pos := Vector2i(x, y)
+			if tile_at(pos).is_exit():
+				out.append(pos)
+	return out
+
+
 # --- Choices (pickups) -------------------------------------------------------
 
 func offer_choice(choice: Choice) -> void:

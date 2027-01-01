@@ -355,6 +355,15 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
 - **[Default]** Lowest priority. A simple first version: a chaser with more health that,
   every few steps, marks the 3x3 around itself and deals 2 damage there on the next step.
   This reuses the scrapped mockup enemy and adds the game's only telegraphed attack.
+- **[Decided] (2027-01-01)** The boss protects the exit more than it hunts, and should
+  not be easy to walk past. **[Default]** Its base is a guard instead of a chaser
+  (`GuardBehavior`): it stands on the player's shortest way to the exit, 2 steps in front
+  of the exit (`hold_distance`). It strikes a player within 2 walking steps
+  (`strike_reach`) and steps toward one within 3 (`engage_distance`), but never farther
+  than 4 steps from the exit (`leash`). Out of sight it blocks the way from where it last
+  saw the player. Unaware it patrols 3 stops within 3 steps of the exit.
+- **[Default] (2027-01-01)** The countdown to a slam only runs while the player is within
+  3 walking steps (`slam_range`).
 
 ### 8.4 Turret (ranged, 2027-01-01)
 - **[Decided]** Never moves. **[Default]** Fires like the shooter (same projectile, once
@@ -385,9 +394,10 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   room only. An idle pattern with a post walks back to it first.
 - **[Default]** Patterns (`EnemyDef.idle`, none = stands still): **wander** (chaser: walks
   to a random tile, rests 2 actions, picks the next; an optional leash keeps it near its
-  post), **pace** (kiter).
-- **[Default]** What searching means is up to the type: chaser, shooter and boss walk to
-  where they last saw the player, turret and kiter wait.
+  post), **pace** (kiter), **patrol** (boss; the stops are derived by the enemy itself,
+  spread as far apart as its surroundings allow).
+- **[Default]** What searching means is up to the type: chaser and shooter walk to where
+  they last saw the player, turret and kiter wait, the boss blocks the way to the exit.
 - **[Default]** A telegraphed attack is carried out whatever the enemy knows by then.
 - **[Default]** Enemies keep off hazards and exit tiles (`enemies_avoid`) unless there is
   no other way, and stop beside one they are searching.
@@ -729,4 +739,4 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
 | 17 | Stun around the player, damage in a cone in front; areas per effect | First playtest: the mockup areas were too hard to aim and control. |
 | 18 | Loop runs counter-clockwise | First playtest; also separates it from the clockwise L-strike. |
 | 19 | Enemies are unaware or alerted, with idle patterns and a sight range per type | The player can watch an enemy first and choose how to approach; losing an enemy is possible. |
-| 20 | Turret and kiter replace the shooter | Ranged enemies stay back, melee comes at the player. |
+| 20 | Turret and kiter replace the shooter; the boss guards the exit | Ranged enemies stay back, melee comes at the player, the boss makes leaving cost something. |

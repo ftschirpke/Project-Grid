@@ -8,8 +8,15 @@ const UNREACHABLE := 1 << 30
 ## Breadth-first distances (in tiles) from `target` to every reachable tile.
 ## Units do not block; `avoid` skips tiles flagged `enemies_avoid`.
 static func distance_map(state: GameState, target: Vector2i, avoid: bool) -> Dictionary:
-	var dist := {target: 0}
-	var queue: Array[Vector2i] = [target]
+	var sources: Array[Vector2i] = [target]
+	return distances_from(state, sources, avoid)
+
+
+static func distances_from(state: GameState, sources: Array[Vector2i], avoid: bool) -> Dictionary:
+	var dist := {}
+	for source in sources:
+		dist[source] = 0
+	var queue: Array[Vector2i] = sources.duplicate()
 	var head := 0
 	while head < queue.size():
 		var cur := queue[head]
