@@ -8,15 +8,16 @@ extends Resource
 const MIN_SIZE := 3
 const MAX_SIZE := 40
 ## Format of a saved design. 2 added move types, 3 classes, 4 weapons, 5 made
-## weapons the only source of abilities, 6 added rarities; older files are
-## upgraded when they are loaded (see upgrade()).
-const VERSION := 6
+## weapons the only source of abilities, 6 added rarities, 7 generated rooms;
+## older files are upgraded when they are loaded (see upgrade()).
+const VERSION := 7
 const UPGRADED_CLASS_NAME := "Custom"
 const UPGRADED_WEAPON_NAME := "Custom"
 
 ## The room, one string per row and one character per tile, in the format of
 ## the room files (symbols of tiles and enemies, plus the player symbol).
 @export var rows: PackedStringArray = []
+@export var generated_rooms := true
 ## Every ability that exists in this design, whether the player has it or not.
 @export var abilities: Array[AbilityDef] = []
 ## Every kind of move that exists in this design, whether the player has it
@@ -136,6 +137,8 @@ static func load_saved(path: String, base: GameConfig = null) -> Design:
 ## Before version 6 there were no rarities: the default ones are added, with
 ## the default weapons that are new, and weapons known by id get their
 ## default rarity.
+## Before version 7 every design played its own room: it keeps doing so.
+## Its enemies had no threat: those known by id get their default one.
 func upgrade(base: GameConfig = null) -> void:
 	if version >= VERSION:
 		return
@@ -182,6 +185,14 @@ func upgrade(base: GameConfig = null) -> void:
 		_adopt_defaults(base.weapons_dir, WeaponDef, weapons, &"abilities", abilities)
 		for res in ContentLoader.load_dir(base.weapons_dir, WeaponDef):
 			weapon_by_id(res.id).rarity = res.rarity
+	if version < 7:
+		generated_rooms = false
+		if base != null:
+			for res in ContentLoader.load_dir(base.enemies_dir, EnemyDef):
+				var own := _by_id(enemies, res.id) as EnemyDef
+				if own != null:
+					own.threat = res.threat
+					own.boss_room_only = res.boss_room_only
 	version = VERSION
 
 

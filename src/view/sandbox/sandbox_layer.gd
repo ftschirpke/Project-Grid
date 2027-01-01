@@ -16,6 +16,7 @@ const CHECK_FRAME := Color(0.85, 0.87, 0.92)
 const CHECK_ON := Color(1.0, 0.75, 0.0)
 
 var design: Design
+var config: GameConfig
 var _map: MapEditor
 var _abilities: AbilityEditor
 var _classes: ClassEditor
@@ -112,7 +113,7 @@ func bind(new_design: Design) -> void:
 	design = new_design
 	_fog_off.set_pressed_no_signal(design.fog_off)
 	_invulnerable.set_pressed_no_signal(design.invulnerable)
-	_map.bind(design)
+	_map.bind(design, config)
 	_abilities.bind(design)
 	_classes.bind(design)
 	_moves.bind(design)

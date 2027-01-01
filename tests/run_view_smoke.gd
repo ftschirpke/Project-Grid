@@ -10,6 +10,7 @@ extends SceneTree
 const DESIGN := "res://local/_smoke_design.tres"
 const SETTINGS := "res://local/_smoke_settings.cfg"
 const UNUSABLE := "res://local/_smoke_design.unusable.tres"
+const SHIPPED_CONFIG := "res://data/game.tres"
 const TAB_CLASSES := 1
 const TAB_MOVES := 2
 const TAB_WEAPONS := 3
@@ -80,12 +81,35 @@ func _outside(layer: Control) -> String:
 	return ", ".join(out)
 
 
-func _start() -> Control:
+func _start(config: GameConfig = null) -> Control:
 	var main: Control = (load("res://src/view/main.tscn") as PackedScene).instantiate()
 	main.design_path = DESIGN
 	main.settings_path = SETTINGS
+	if config != null:
+		main.config = config
 	root.add_child(main)
 	return main
+
+
+func _fixed_room_config() -> GameConfig:
+	var config: GameConfig = load(SHIPPED_CONFIG).duplicate()
+	config.room_source = null
+	return config
+
+
+func _can_step(state: GameState) -> bool:
+	for offset: Vector2i in state.move_offsets():
+		if offset != Vector2i.ZERO and state.can_player_move(offset):
+			return true
+	return false
+
+
+func _floor_cell(design: Design) -> Vector2i:
+	for y in design.height():
+		for x in design.width():
+			if design.cell(Vector2i(x, y)) == design.floor_symbol:
+				return Vector2i(x, y)
+	return GameState.NO_TILE
 
 
 func _write(path: String, text: String) -> void:
@@ -103,7 +127,7 @@ func _cleanup() -> void:
 func _run() -> void:
 	_cleanup()
 	root.size = Vector2i(1280, 720)
-	var main := _start()
+	var main := _start(_fixed_room_config())
 	await process_frame
 	await process_frame
 	check(main.get_global_rect().size == Vector2(1280, 720), "the test window is 1280x720")
@@ -113,9 +137,17 @@ func _run() -> void:
 
 	# D moves, Ctrl+D opens the layer, and the game ignores keys under it.
 	var start: Vector2i = main.game.state.player.pos
+	var indicator: MoveIndicator = main._move_indicator
+	check(indicator.arrow_rects().size() == main.game.moves_per_turn() and indicator.used_count() == 0, "an arrow per move of the turn, none used yet")
+	check(indicator.get_global_rect().end.y <= main._board.get_global_rect().position.y, "the arrows sit above the board")
+	check(Rect2(Vector2.ZERO, indicator.size).encloses(indicator.arrow_rects()[0].merge(indicator.arrow_rects()[-1])), "and fit their row")
 	_key(KEY_D)
 	await process_frame
 	check(main.game.state.player.pos == start + Vector2i(1, 0), "D still moves right")
+	check(indicator.used_count() == 1, "the first move greys out one arrow")
+	indicator.enemy_phase_shown = true
+	check(indicator.used_count() == main.game.moves_per_turn(), "all arrows are grey while the enemy phase is shown")
+	indicator.enemy_phase_shown = false
 	_key(KEY_D, true)
 	await process_frame
 	check(layer.visible, "Ctrl+D opens the layer")
@@ -139,6 +171,7 @@ func _run() -> void:
 	var canvas_size: Vector2 = layer._map._canvas.size
 	check(canvas_size.x > 400 and canvas_size.y > 400, "the map canvas has room (%s)" % canvas_size)
 	check(_outside(layer) == "", "map tab fits the window: %s" % _outside(layer))
+	check(layer._map._generated.disabled and layer._map._generate.disabled, "no room source, no generated rooms on offer")
 	layer._map._canvas.brush = "#"
 	layer._map._canvas._paint(Vector2i(0, 0), "#")
 	layer._map._canvas._paint(Vector2i(1, 0), "c")
@@ -320,6 +353,7 @@ func _run() -> void:
 	await process_frame
 	var state: GameState = main.game.state
 	check(not layer.visible and main.game != same_game, "closing with edits restarts the room")
+	check(indicator.game == main.game and indicator.used_count() == 0, "the arrows follow the restarted room")
 	check(state.width == 10 and state.height == 12, "edited size is played")
 	check(state.tile_at(Vector2i(0, 0)).id == &"wall", "edited tile is played")
 	check(state.player.max_hp == 8, "edited health is played")
@@ -387,7 +421,7 @@ func _run() -> void:
 	# A new start loads the saved design.
 	main.queue_free()
 	await process_frame
-	main = _start()
+	main = _start(_fixed_room_config())
 	await process_frame
 	check(main._design_edited and main.game.state.width == 10, "saved design is loaded on start")
 	check(main._design.fog_off and not main.game.config.rules.fog_enabled, "with its testing aids")
@@ -418,7 +452,7 @@ func _run() -> void:
 	print("(the next loading errors are expected: the test loads a broken file)")
 	_write(DESIGN, "this is not a design")
 	_write(SETTINGS, "[display]\nshow_enemy_phase=false\n\n[move_keys]\nK=Vector2i(1, 0)\nSpace=false\n")
-	main = _start()
+	main = _start(_fixed_room_config())
 	await process_frame
 	check(not main._design_edited and main.game.state.width == 16, "a broken design falls back to the defaults")
 	check(not FileAccess.file_exists(DESIGN) and FileAccess.get_file_as_string(UNUSABLE) == "this is not a design", "and is kept under another name")
@@ -483,6 +517,67 @@ func _run() -> void:
 
 	main.queue_free()
 	await process_frame
+	await _check_generated_rooms()
 	_cleanup()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+func _check_generated_rooms() -> void:
+	_cleanup()
+	var main := _start()
+	await process_frame
+	await process_frame
+	check(main.config.room_source != null, "the shipped configuration has a room source")
+	check(main._design.generated_rooms and main._plays_generated_rooms(), "the defaults play generated rooms")
+	check(main.game.state.status == GameState.Status.PLAYING, "a generated room is being played")
+	check(_can_step(main.game.state), "with a move to make")
+	check(main._side.room_kind == "generated", "and the status column says so")
+
+	_key(KEY_D, true)
+	await process_frame
+	await process_frame
+	var layer: SandboxLayer = main._sandbox
+	var map_editor: MapEditor = layer._map
+	check(map_editor._generated.button_pressed and not map_editor._generated.disabled and not map_editor._generate.disabled, "the map tab offers generated rooms")
+	check(_outside(layer) == "", "map tab with a room source fits the window: %s" % _outside(layer))
+	var drawn: Design = main._design
+	var wall_at := _floor_cell(drawn)
+	map_editor._canvas._paint(wall_at, "#")
+	check(not drawn.generated_rooms and not map_editor._generated.button_pressed, "painting a tile turns generated rooms off")
+	_key(KEY_D, true)
+	await process_frame
+	var painted: GameState = main.game.state
+	check(not main._plays_generated_rooms() and painted.status == GameState.Status.PLAYING, "the painted room is played")
+	check(painted.width == drawn.width() and painted.height == drawn.height() and painted.player.pos == drawn.player_pos(), "as drawn")
+	check(painted.tile_at(wall_at).id == &"wall", "with the painted tile")
+	check(not (Design.load_saved(DESIGN) as Design).generated_rooms, "and the switch is saved")
+
+	_key(KEY_D, true)
+	await process_frame
+	await _click_button(map_editor, "Play generated rooms")
+	check(drawn.generated_rooms, "the checkbox turns generated rooms back on")
+	var before_generating := drawn.room_text()
+	await _click_button(map_editor, "Generate")
+	check(drawn.room_text() != before_generating and drawn.is_usable(), "Generate fills the canvas with a new room")
+	check(not drawn.generated_rooms and not map_editor._generated.button_pressed, "to be played as a fixed room")
+	check(int(map_editor._width.value) == drawn.width() and int(map_editor._height.value) == drawn.height(), "and the size boxes follow")
+	_key(KEY_D, true)
+	await process_frame
+	var from_canvas: GameState = main.game.state
+	check(from_canvas.status == GameState.Status.PLAYING and from_canvas.player.pos == drawn.player_pos(), "the room from Generate is played")
+	check(_can_step(from_canvas), "with a move to make")
+
+	_key(KEY_D, true)
+	await process_frame
+	await _click_button(layer, "Reset to defaults")
+	var dialog: ConfirmationDialog = layer._confirm_reset
+	check(dialog.visible, "reset asks first")
+	dialog.get_ok_button().pressed.emit()
+	await process_frame
+	check(main._design != drawn and main._design.generated_rooms and main._plays_generated_rooms(), "reset brings generated rooms back")
+	check(map_editor._generated.button_pressed, "and the map tab shows it")
+	check(main.game.state.status == GameState.Status.PLAYING and not FileAccess.file_exists(DESIGN), "on a generated room, with the saved design removed")
+
+	main.queue_free()
+	await process_frame

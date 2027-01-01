@@ -12,6 +12,9 @@ const KEYS_SECTION := "move_keys"
 ## Choice cards: space between them and how many fit in one row.
 const CARD_GAP := 16
 const CARDS_PER_ROW := 5
+const GENERATED_ROOMS_NOTE := "generated"
+const FIXED_ROOM_NOTE := "fixed room"
+const FALLBACK_ROOM_NOTE := "fallback room"
 ## Key (by its position on a US keyboard) -> the move it makes, as a grid
 ## offset (y down). Every other move is made by clicking its tile on the
 ## board. Can be replaced in settings.cfg, see _load_settings().
@@ -43,6 +46,7 @@ var _design_edited := false
 ## Edits made since the layer was opened: save them, restart the room.
 var _design_dirty := false
 var _aids_dirty := false
+var _move_indicator: MoveIndicator
 var _board: BoardView
 var _abilities: AbilityPanel
 var _side: SidePanel
@@ -84,7 +88,8 @@ func _set_aside_unusable_design() -> void:
 
 ## Starts the room from the current design with a fresh Game.
 func _start_game() -> void:
-	game = Game.new(_design.make_config(config), _design.room_text(), _design.tiles, _design.enemies)
+	var room_text := "" if _plays_generated_rooms() else _design.room_text()
+	game = Game.new(_design.make_config(config), room_text, _design.tiles, _design.enemies)
 	# Rewards roll from the edited weapons and rarities too.
 	game.weapon_types = _design.weapons
 	game.rarities = _design.rarities
@@ -92,6 +97,10 @@ func _start_game() -> void:
 	_log.clear()
 	_shown_choice = null
 	_bind_state()
+
+
+func _plays_generated_rooms() -> bool:
+	return _design.generated_rooms and config.room_source != null
 
 
 func _build_ui() -> void:
@@ -118,6 +127,8 @@ func _build_ui() -> void:
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	middle.add_theme_constant_override("separation", 10)
 	row.add_child(middle)
+	_move_indicator = MoveIndicator.new()
+	middle.add_child(_move_indicator)
 	_board = BoardView.new()
 	_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_board.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -162,6 +173,7 @@ func _build_ui() -> void:
 
 	# Debug and editing layer, above everything else.
 	_sandbox = SandboxLayer.new()
+	_sandbox.config = config
 	_sandbox.design_changed.connect(func() -> void: _design_dirty = true)
 	_sandbox.aids_changed.connect(func() -> void: _aids_dirty = true)
 	_sandbox.reset_requested.connect(_reset_design)
@@ -280,6 +292,7 @@ func _next_room() -> void:
 ## The GameState object is replaced on restart, so (re)connect to it here.
 func _bind_state() -> void:
 	game.state.event.connect(_on_event)
+	_move_indicator.bind(game)
 	_board.bind(game)
 	_abilities.bind(game)
 	_side.bind(game)
@@ -414,6 +427,9 @@ func _refresh() -> void:
 	_side.move_hint = _move_hint()
 	_side.log_lines = _log
 	_side.sandbox_note = _sandbox_note()
+	_side.room_kind = _room_kind()
+	_move_indicator.enemy_phase_shown = _busy
+	_move_indicator.queue_redraw()
 	_board.queue_redraw()
 	_abilities.queue_redraw()
 	_side.queue_redraw()
@@ -421,10 +437,18 @@ func _refresh() -> void:
 	_update_choice()
 
 
+func _room_kind() -> String:
+	if not _plays_generated_rooms():
+		return FIXED_ROOM_NOTE
+	return FALLBACK_ROOM_NOTE if game.room_is_fallback else GENERATED_ROOMS_NOTE
+
+
 ## What the status column says about the sandbox, so nobody mistakes an
 ## edited room or a testing aid for the shipped game.
 func _sandbox_note() -> String:
-	var parts: PackedStringArray = ["edited design" if _design_edited else "defaults"]
+	var parts: PackedStringArray = ["defaults"]
+	if _design_edited:
+		parts[0] = "edited design" if _plays_generated_rooms() else "edited room"
 	if _design.fog_off:
 		parts.append("fog off")
 	if _design.invulnerable:

@@ -32,3 +32,7 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 
 	unit.memory["slam_timer"] = timer
 	return base.decide(unit, state) if base != null else null
+
+
+func firing_range() -> int:
+	return base.firing_range() if base != null else 0

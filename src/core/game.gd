@@ -4,6 +4,8 @@ extends RefCounted
 ## GameState of its current room, turns a direction input into world steps, and answers preview
 ## queries. Usable without a scene tree (see tests/run_tests.gd).
 
+const HIGHEST_ROLLED_SEED := 0x7FFFFFFF
+
 var config: GameConfig
 var state: GameState
 ## The run of rooms `state` belongs to.
@@ -17,6 +19,7 @@ var rarities: Array[Rarity] = []
 ## Every weapon (data/weapons): the pool weapon rewards are rolled from.
 ## The sandbox replaces this and `rarities` with its edited copies.
 var weapon_types: Array[WeaponDef] = []
+var room_is_fallback := false
 var _room_text := ""
 ## Stop before the enemy phase of each turn until resume_enemy_phase() is
 ## called. Presentation only: the outcome is identical either way.
@@ -30,9 +33,10 @@ var _paused_at := -1
 var _room_entry: Dictionary = {}
 
 
-## `room_text` overrides the configured room file (used by tests). `tiles`
-## and `enemies` together override the content folders (used by the sandbox,
-## which plays its own edited copies).
+## A non-empty `room_text` is every room of the run (used by tests and the
+## sandbox). Otherwise the rooms come from `config.room_source`, or without
+## one from `config.room_file`. `tiles` and `enemies` together override the
+## content folders (used by the sandbox, which plays its own edited copies).
 func _init(game_config: GameConfig, room_text: String = "", tiles: Array[TileDef] = [], enemies: Array[EnemyDef] = []) -> void:
 	config = game_config
 	if tiles.is_empty():
@@ -44,13 +48,16 @@ func _init(game_config: GameConfig, room_text: String = "", tiles: Array[TileDef
 	item_types.assign(ContentLoader.load_dir(config.items_dir, ItemDef))
 	rarities.assign(ContentLoader.load_dir(config.rarities_dir, Rarity))
 	weapon_types.assign(ContentLoader.load_dir(config.weapons_dir, WeaponDef))
-	_room_text = room_text if room_text != "" else FileAccess.get_file_as_string(config.room_file)
+	_room_text = room_text
+	if _room_text == "" and config.room_source == null:
+		_room_text = FileAccess.get_file_as_string(config.room_file)
 	restart()
 
 
 ## Starts a new run in its first room. `state` is a new object afterwards.
 func restart() -> void:
 	run = RunState.new(config.rules.rooms_per_run)
+	run.seed = config.random_seed if config.random_seed != 0 else _rolled_seed()
 	_enter_room(null)
 
 
@@ -75,10 +82,27 @@ func next_room() -> bool:
 	return true
 
 
-## The layout of the next room. For now every room of a run uses the same
-## one; a random pick from several rooms goes here.
 func _next_room_text() -> String:
-	return _room_text
+	room_is_fallback = false
+	if _room_text != "" or config.room_source == null:
+		return _room_text
+	var text := config.room_source.make_room(room_context())
+	room_is_fallback = config.room_source.last_used_fallback
+	if RoomLoader.parse_rows(text).is_empty():
+		push_warning("Game: the room source gave no room, using %s" % [config.room_file])
+		room_is_fallback = true
+		text = FileAccess.get_file_as_string(config.room_file)
+	return text
+
+
+func room_context() -> RoomContext:
+	return RoomContext.make(config, tile_types, enemy_types, run.seed, run.room_number, run.is_last_room())
+
+
+static func _rolled_seed() -> int:
+	var roller := RandomNumberGenerator.new()
+	roller.randomize()
+	return roller.randi_range(1, HIGHEST_ROLLED_SEED)
 
 
 func _enter_room(previous: GameState) -> void:
@@ -231,7 +255,7 @@ func preview_offset(offset: Vector2i) -> Dictionary:
 	var result := {"valid": state.can_player_move(offset), "offset": offset, "target": target, "ends_turn": false, "hits": []}
 	if not result.valid:
 		return result
-	var per_turn := _moves_per_turn()
+	var per_turn := moves_per_turn()
 	var steps_after := state.turn_step + _step_cost(offset)
 	result.ends_turn = steps_after % per_turn == 0
 	if config.rules.abilities_only_at_turn_end and not result.ends_turn:
@@ -260,7 +284,7 @@ func ability_progress(ability: AbilityDef) -> int:
 			turn_step = 0
 		else:
 			turn_step += 1
-	var turn_length := _moves_per_turn() if config.rules.abilities_only_at_turn_end else 0
+	var turn_length := moves_per_turn() if config.rules.abilities_only_at_turn_end else 0
 	return PatternMatcher.progress(state.history, ability, state.last_trigger.get(ability.id, -1), turn_start, turn_step, turn_length)
 
 
@@ -273,8 +297,13 @@ func _step_cost(offset: Vector2i) -> int:
 
 
 ## Steps the player takes before the world reacts once.
-func _moves_per_turn() -> int:
+func moves_per_turn() -> int:
 	return maxi(1, config.rules.player_moves_per_turn)
+
+
+func turn_moves_used() -> int:
+	var step_waiting_for_enemy_phase := 1 if is_enemy_phase_pending() else 0
+	return mini(state.turn_step + step_waiting_for_enemy_phase, moves_per_turn())
 
 
 ## Runs queued steps until the queue is empty or a step pauses.
@@ -307,7 +336,7 @@ func _offer_rewards() -> void:
 func _run_step(ctx: StepContext, from := 0) -> bool:
 	var phases := config.rules.phases
 	if from == 0:
-		ctx.ends_turn = state.turn_step + 1 >= _moves_per_turn()
+		ctx.ends_turn = state.turn_step + 1 >= moves_per_turn()
 		state.begin_step()
 	for i in range(from, phases.size()):
 		if state.status != GameState.Status.PLAYING:

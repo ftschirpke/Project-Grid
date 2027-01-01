@@ -18,3 +18,4 @@ color = Color(0.63, 0, 0.15, 1)
 max_health = 2
 activation_range = 5.0
 behavior = SubResource("behavior")
+threat = 2

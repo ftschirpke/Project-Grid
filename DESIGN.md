@@ -66,9 +66,8 @@ the other as a **run**.
 - **[Decided]** Health, abilities (with their upgrades) and moves carry over from room to
   room. Everything else (enemies, pickups, turn counter, move history) belongs to the room.
 - **[Default]** No healing between rooms; healing is meant to come from end of room rewards.
-- **[Default]** A run is 3 rooms long (`rooms_per_run`, 0 = endless). Until there are more
-  rooms, every room of a run is `room_01`; a random pick from several fixed rooms is next on
-  the TODO list.
+- **[Default]** A run is 3 rooms long (`rooms_per_run`, 0 = endless). Since 2026-12-29
+  every room is generated (see 17).
 
 ### 3.2 Items and inventory (2026-12-12)
 
@@ -481,6 +480,15 @@ Picked by the team from a page of mockups (Session 4).
 - Not yet: the enemies act one after the other, so every lunge in an enemy phase plays at
   the same moment.
 
+### 12.2 Moves of the turn (2026-12-28)
+
+- **[Decided]** A row of big arrows above the board shows the moves of the turn, one arrow
+  per move (`player_moves_per_turn`): green while still to make, grey once made.
+  (`MoveIndicator`, `Game.turn_moves_used()`.)
+- **[Default]** The arrows count world steps, so wading into slow terrain greys out two.
+  All arrows are grey while the enemy phase is shown and once the room is won or lost.
+  The row takes board height: tiles are 32 px instead of 36 px at 1280x720.
+
 ## 13. Open questions for the designers
 
 These were left open on purpose. The developer picks a starting behaviour (the [Default]
@@ -516,6 +524,7 @@ document left a detail open. All of it is data or a switch unless stated otherwi
 | Enemy types and their behaviour parameters | `data/enemies/*.tres` |
 | Tile types, hazard damage, slow cost, pickup options | `data/tiles/*.tres` |
 | Room layout | `data/rooms/room_01.txt` (legend in the file) |
+| Generated rooms (size, rules, budget) | `data/rooms/generated.tres`, threat per enemy in `data/enemies/*.tres` |
 
 A new tile or enemy type is a new file in its folder with its own `symbol`; it is picked up
 automatically and can then be typed into the room file. New effect, behaviour, tile-effect
@@ -605,7 +614,57 @@ the room with the edits; switching only a testing aid does not restart.
   Halberd (rare) and Runeblade (legendary) are placeholders. The end of room rewards offer
   one rolled weapon (see 3.3).
 
-## 17. Decision log
+## 17. Generated rooms (2026-12-29)
+
+Replaces "every room of a run is `room_01`" from 3.1. Reasoning and the Python prototype
+the rules were tuned in are kept outside the repo (developer notes of 2026-12-28).
+
+- **[Decided]** Every room of a run is generated; there is no pool of hand-built rooms.
+  `room_01` stays as the room the sandbox starts from and as the fallback.
+- **[Decided]** The generator keeps, for every tile, the set of things it may still become,
+  and rules remove possibilities (`PossibilityGrid`, `RoomRule`). Rooms are valid by
+  construction as far as possible, not generated and thrown away.
+- **[Decided]** Terrain is decided first, then enemies and pickups, in two passes over the
+  same grid with the same kind of rules, so a rule can move between the passes in data
+  (`data/rooms/generated.tres`). **[Default]** Start and exit are fixed before the
+  terrain, not in the second pass: the route that guarantees a way out runs between them.
+- **[Decided]** Solvable: exit, every enemy and every pickup can be reached, the exit
+  without forced damage, and there are no enclosed spaces.
+- **[Decided]** Start and exit sit on opposite walls. A corner start allows the exit on
+  either wall opposite the corner's walls; never on an adjacent wall.
+- **[Decided]** Enemies come from a budget that grows with the room number. At least 60%
+  of them start 8 or more walking steps from the player. The others may be closer, never
+  adjacent, and the player never takes damage at the start that they cannot prevent.
+  Some enemies start in the fog.
+- **[Decided]** The last room of a run is a boss room.
+- **[Decided]** Works for any room size; 16x16 for now, a random size within a range later.
+  Size does not depend on the length of the run.
+- **[Decided]** Tiles are drawn at a fixed 32 px (see 12.2), with pixel art in mind.
+  **[Default]** A room too large for the board is drawn smaller.
+- **[Default]** Closer enemies keep 4 walking steps; no shooter starts with a clear line
+  onto the start tile; the tiles around the start are floor; the far 60% start out of
+  sight.
+- **[Default]** Threat: chaser 2, shooter 3, boss 8 (`EnemyDef.threat`, 0 = never
+  generated). Budget 10, plus 4 per room after the first, at most 26 and at most 20 per
+  100 tiles of the room.
+- **[Default]** Boss room: the same generator, one boss (`boss_room_only`) near the exit,
+  the rest of the budget in other enemies. An endless run has no boss room.
+- **[Default]** 1 or 2 pickup tiles per room, 6 or more steps from the start. Hazard and
+  slow terrain in small patches, 2 to 6 and up to 5 tiles, the same in every room.
+- **[Default]** Walls grow from a few seeds into straight segments and mostly keep off
+  the room edge. Gaps one tile wide and walls touching only at a corner are kept from
+  forming; where two such rules contradict each other the tile stays open. A sealed
+  pocket gets a door two tiles wide.
+- **[Default]** A room is at least 9 tiles per side, so the far enemies fit.
+- **[Default]** Every generated room is checked once more (`RoomValidator`). A room with
+  a problem is generated again from the next attempt seed, then replaced by `room_01`;
+  both leave a warning in the log, and neither happened in the prototype's test runs.
+- **[Decided]** A run has a seed (`RunState.seed`, from `random_seed` or rolled); the same
+  seed gives the same rooms. The side panel shows it.
+- **[Default]** Sandbox: the Map tab plays generated rooms until the map is edited;
+  "Generate" fills the map with a generated room to edit.
+
+## 18. Decision log
 
 | # | Decision | Reasoning |
 |---|---|---|

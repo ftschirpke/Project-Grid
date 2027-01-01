@@ -1,0 +1,119 @@
+[gd_resource type="Resource" script_class="GeneratedRoomSource" load_steps=31 format=3]
+
+[ext_resource type="Script" path="res://src/core/rooms/generated_room_source.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/rooms/room_rule.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/rooms/rules/anchor_rule.gd" id="3"]
+[ext_resource type="Script" path="res://src/core/rooms/rules/route_rule.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/rooms/rules/forbidden_pattern_rule.gd" id="5"]
+[ext_resource type="Script" path="res://src/core/rooms/rules/wall_shape_rule.gd" id="6"]
+[ext_resource type="Script" path="res://src/core/rooms/rules/patch_rule.gd" id="7"]
+[ext_resource type="Script" path="res://src/core/rooms/rules/pocket_fill_rule.gd" id="8"]
+[ext_resource type="Script" path="res://src/core/rooms/rules/hazard_repair_rule.gd" id="9"]
+[ext_resource type="Script" path="res://src/core/rooms/rules/demand_distance_rule.gd" id="10"]
+[ext_resource type="Script" path="res://src/core/rooms/rules/firing_lane_rule.gd" id="11"]
+[ext_resource type="Script" path="res://src/core/rooms/rules/spacing_rule.gd" id="12"]
+[ext_resource type="Script" path="res://src/core/rooms/rules/guard_exit_rule.gd" id="13"]
+[ext_resource type="Script" path="res://src/core/rooms/fixed_room_source.gd" id="14"]
+
+[sub_resource type="Resource" id="t01_anchor"]
+script = ExtResource("3")
+exit_length = 3
+exit_depth = 2
+exit_depth_room_share = 0.25
+
+[sub_resource type="Resource" id="t02_route"]
+script = ExtResource("4")
+wander = 0.35
+wander_steps_per_tile_of_half_perimeter = 4
+
+[sub_resource type="Resource" id="t03_narrow_gap_across"]
+script = ExtResource("5")
+pattern = PackedStringArray("WOW")
+outside_is_wall = true
+
+[sub_resource type="Resource" id="t04_narrow_gap_down"]
+script = ExtResource("5")
+pattern = PackedStringArray("W", "O", "W")
+outside_is_wall = true
+
+[sub_resource type="Resource" id="t05_diagonal_touch_falling"]
+script = ExtResource("5")
+pattern = PackedStringArray("WO", "OW")
+
+[sub_resource type="Resource" id="t06_diagonal_touch_rising"]
+script = ExtResource("5")
+pattern = PackedStringArray("OW", "WO")
+
+[sub_resource type="Resource" id="t07_wall_shape"]
+script = ExtResource("6")
+seeds_per_100_tiles_min = 1.6
+seeds_per_100_tiles_max = 2.4
+seed_weight = 1000000.0
+line_weight = 2.5
+branch_weight = 0.1
+corner_weight = 0.3
+max_segment = 6
+overlong_weight = 0.1
+max_share = 0.2
+edge_margin = 1
+near_edge_weight = 0.25
+
+[sub_resource type="Resource" id="t08_hazard_patches"]
+script = ExtResource("7")
+tile = &"hazard"
+min_tiles = 2
+max_tiles = 6
+bonus_beside_patch = 200.0
+
+[sub_resource type="Resource" id="t09_slow_patches"]
+script = ExtResource("7")
+tile = &"slow"
+min_tiles = 0
+max_tiles = 5
+bonus_beside_patch = 200.0
+
+[sub_resource type="Resource" id="t10_pocket_fill"]
+script = ExtResource("8")
+largest_filled_pocket = 0
+door_width = 2
+
+[sub_resource type="Resource" id="t11_hazard_repair"]
+script = ExtResource("9")
+
+[sub_resource type="Resource" id="p01_demand_distance"]
+script = ExtResource("10")
+
+[sub_resource type="Resource" id="p02_firing_lane"]
+script = ExtResource("11")
+
+[sub_resource type="Resource" id="p03_spacing"]
+script = ExtResource("12")
+
+[sub_resource type="Resource" id="p04_guard_exit"]
+script = ExtResource("13")
+radius = 5
+elsewhere_weight = 0.000001
+
+[sub_resource type="Resource" id="fallback"]
+script = ExtResource("14")
+room_file = "res://data/rooms/room_01.txt"
+
+[resource]
+script = ExtResource("1")
+width = 16
+height = 16
+min_size = 9
+terrain_rules = Array[ExtResource("2")]([SubResource("t01_anchor"), SubResource("t02_route"), SubResource("t03_narrow_gap_across"), SubResource("t04_narrow_gap_down"), SubResource("t05_diagonal_touch_falling"), SubResource("t06_diagonal_touch_rising"), SubResource("t07_wall_shape"), SubResource("t08_hazard_patches"), SubResource("t09_slow_patches"), SubResource("t10_pocket_fill"), SubResource("t11_hazard_repair")])
+placement_rules = Array[ExtResource("2")]([SubResource("p01_demand_distance"), SubResource("p02_firing_lane"), SubResource("p03_spacing"), SubResource("p04_guard_exit")])
+base_budget = 10
+budget_per_room = 4
+budget_max = 26
+budget_max_per_100_tiles = 20.0
+far_share = 0.6
+far_distance = 8
+close_distance = 4
+pickup_distance = 6
+pickups_min = 1
+pickups_max = 2
+max_attempts = 5
+fallback = SubResource("fallback")

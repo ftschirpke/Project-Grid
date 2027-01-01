@@ -18,6 +18,7 @@ const SHAKE_STRENGTH := 7.0
 const EDGE_TIME := 0.6
 const HIT_RED := Color(0.86, 0.08, 0.12)
 const BLOCK_BLUE := Color(0.3, 0.55, 0.9)
+const TILE_SIZE := 32.0
 
 ## A tile was clicked that one of the player's moves leads to.
 signal move_requested(offset: Vector2i)
@@ -152,7 +153,8 @@ func _process(delta: float) -> void:
 
 func _tile_size() -> float:
 	var s := game.state
-	return floorf(minf(size.x / s.width, size.y / s.height))
+	var fitting := floorf(minf(size.x / s.width, size.y / s.height))
+	return minf(TILE_SIZE, fitting)
 
 
 func _origin() -> Vector2:

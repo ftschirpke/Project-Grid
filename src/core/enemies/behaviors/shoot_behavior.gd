@@ -31,6 +31,10 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 	return null
 
 
+func firing_range() -> int:
+	return max_range
+
+
 ## Direction to fire in, or -1 if there is no clear shot.
 func _firing_direction(from: Vector2i, to: Vector2i, state: GameState) -> int:
 	var delta := to - from

@@ -9,3 +9,7 @@ extends Resource
 
 func decide(_unit: Unit, _state: GameState) -> UnitAction:
 	return null
+
+
+func firing_range() -> int:
+	return 0
