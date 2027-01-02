@@ -302,7 +302,7 @@ func test_new_run_starts_with_original_loadout() -> void:
 func offer_after_room(table: RewardTable, weapons_to_find: Array[WeaponDef], overrides: Dictionary = {}, classes: Array[ClassDef] = []) -> Array[ChoiceOption]:
 	var carried := simple_weapon(&"carried", 1)
 	var to_find: Array[WeaponDef] = weapons_to_find + ([carried] as Array[WeaponDef])
-	var pools := {"weapon_types": to_find, "rarities": [rarity(&"common", 1.0)] as Array[Rarity]}
+	var pools := {"weapons": to_find, "rarities": [rarity(&"common", 1.0)] as Array[Rarity]}
 	var game := carrying([carried] as Array[WeaponDef], 1, overrides, classes, table, pools)
 	walk_to_exit(game)
 	var choice := game.state.current_choice()

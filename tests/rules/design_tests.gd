@@ -5,7 +5,7 @@ func test_default_design_plays_like_the_shipped_game() -> void:
 	check(design.is_usable(), "usable")
 	eq([design.width(), design.height()], [16, 16], "room size")
 	eq(design.abilities.size(), 11, "all abilities listed")
-	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
+	var game := design.make_game(_base)
 	eq(game.state.enemies.size(), 6, "six enemies")
 	eq(game.state.player.pos, Vector2i(5, 15), "player start")
 	eq(game.state.tile_at(Vector2i(13, 0)).id, &"exit", "exit tile")
@@ -31,7 +31,7 @@ func test_design_is_independent_of_the_data_files() -> void:
 	var data_throw := load("res://data/abilities/spear_throw.tres") as AbilityDef
 	eq(data_throw.sequence.size(), 2, "ability pattern untouched")
 	eq(data_throw.effects[0].get("amount"), 1, "ability effect untouched")
-	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
+	var game := design.make_game(_base)
 	eq(game.state.player.max_hp, 7, "the game plays the edited player")
 	eq(game.state.enemies.filter(func(e: Unit) -> bool: return e.def.id == &"chaser")[0].max_hp, 9, "and the edited chaser")
 	eq(game.state.loadout.abilities[0].sequence.size(), 3, "and the edited ability")
@@ -54,7 +54,7 @@ func test_design_room_editing() -> void:
 	design.set_cell(Vector2i(4, 4), "P")
 	design.resize(3, 3)
 	eq(design.player_pos(), Vector2i(2, 2), "a cut-off player start moves inside")
-	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
+	var game := design.make_game(_base)
 	eq([game.state.width, game.state.height], [3, 3], "the game plays the edited room")
 	eq(game.state.player.pos, Vector2i(2, 2), "from the edited start")
 
@@ -79,7 +79,7 @@ func test_design_ability_list() -> void:
 	design.add_ability(joined, [spear, sword] as Array[WeaponDef])
 	eq(design.weapons_with(joined), [spear, sword] as Array[WeaponDef], "or in the weapons named")
 	eq([design.player_has_ability(joined), design.player_has_ability(fresh)], [true, false], "the player has it through the carried spear")
-	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
+	var game := design.make_game(_base)
 	eq(game.state.loadout.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust", joined.id], "and plays it")
 	design.remove_ability(joined)
 	check(not design.abilities.has(joined) and not spear.abilities.has(joined) and not sword.abilities.has(joined), "removed everywhere")
@@ -198,7 +198,7 @@ func test_design_from_before_move_types_is_upgraded() -> void:
 	eq(loaded.player.starting_abilities.size(), 0, "the player has no abilities without a weapon any more")
 	check(loaded.weapon_by_id(&"staff").abilities.all(func(a: AbilityDef) -> bool: return loaded.abilities.has(a)), "weapon abilities are entries of the list")
 	eq(loaded.version, Design.VERSION, "marked as current")
-	var game := Game.new(loaded.make_config(_base), loaded.room_text(), loaded.tiles, loaded.enemies)
+	var game := loaded.make_game(_base)
 	eq(game.try_move(R), true, "and it plays")
 	eq(game.state.loadout.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"hook"], "with the abilities it had")
 
@@ -276,7 +276,7 @@ func test_design_from_before_classes_is_upgraded() -> void:
 	check(loaded.classes.has(custom), "it is an entry of the class list")
 	eq(loaded.class_by_id(&"fighter").moves[0].display_name, "My Step", "default classes use the design's own edited moves")
 	eq(loaded.moves.map(func(m: MoveDef) -> StringName: return m.id), [&"step", &"leap", &"stay", &"diagonal"], "moves the default classes need are added")
-	var game := Game.new(loaded.make_config(_base), loaded.room_text(), loaded.tiles, loaded.enemies)
+	var game := loaded.make_game(_base)
 	eq(game.try_offset(Vector2i(0, -2)), true, "and the old leap still plays")
 	eq(loaded.save(path), OK, "saved in the new format")
 	var again := Design.load_saved(path, _base)
@@ -302,7 +302,7 @@ func test_design_moves() -> void:
 	var fighter := design.class_by_id(&"fighter")
 	design.set_class_move(fighter, dash, true)
 	eq(design.has_move(dash), true, "the player has it through their class")
-	var game := Game.new(design.make_config(_base), "...\n...\nP..", design.tiles, design.enemies)
+	var game := design.make_game(_base, "...\n...\nP..")
 	eq(game.try_offset(Vector2i(0, -2)), true, "and it is played")
 	design.remove_move(dash)
 	eq([design.moves.size(), fighter.moves.size()], [4, 1], "removed from the list and from the class")
@@ -329,7 +329,7 @@ func test_design_classes() -> void:
 	var knight := design.move_by_id(&"knight")
 	design.set_class_move(mage, knight, true)
 	eq(mage.moves.map(func(m: MoveDef) -> StringName: return m.id), [&"knight", &"stay", &"step"], "a class's moves keep move-list order")
-	var game := Game.new(design.make_config(_base), "...\n...\nP..", design.tiles, design.enemies)
+	var game := design.make_game(_base, "...\n...\nP..")
 	eq(game.state.loadout.classes.map(func(c: ClassDef) -> StringName: return c.id), [&"mage", &"ranger"], "the game plays the classes")
 	eq(game.state.loadout.moves.size(), 4, "with all their moves")
 	eq(game.try_offset(Vector2i(1, -2)), true, "the knight jump is played")
@@ -360,7 +360,7 @@ func test_design_weapons() -> void:
 	var lance: AbilityDef = Design._by_id(design.abilities, &"lance")
 	design.set_weapon_ability(sword, lance, true)
 	eq(sword.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"l_strike", &"lance", &"loop"], "a weapon's abilities keep ability-list order")
-	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
+	var game := design.make_game(_base)
 	eq(game.state.loadout.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"l_strike", &"lance", &"loop", &"piercing_shot", &"volley"], "the game plays the abilities of the carried weapons")
 	design.remove_ability(lance)
 	eq(sword.abilities.size(), 2, "a deleted ability leaves its weapons")
@@ -660,7 +660,7 @@ func play(design: Design, rule_overrides: Dictionary = {}) -> Game:
 	base.rules.win_on_all_enemies_dead = false
 	for rule in rule_overrides:
 		base.rules.set(rule, rule_overrides[rule])
-	return Game.new(design.make_config(base), design.room_text(), design.tiles, design.enemies)
+	return design.make_game(base)
 
 
 func save_and_load(design: Design) -> Design:

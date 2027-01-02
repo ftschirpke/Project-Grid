@@ -10,15 +10,7 @@ var config: GameConfig
 var state: GameState
 ## The run of rooms `state` belongs to.
 var run: RunState
-var tile_types: Array[TileDef] = []
-var enemy_types: Array[EnemyDef] = []
-## Every item in the content folder: the pool rewards are drawn from.
-var item_types: Array[ItemDef] = []
-## The rarity tiers (data/rarities), most common first.
-var rarities: Array[Rarity] = []
-## Every weapon (data/weapons): the pool weapon rewards are rolled from.
-## The sandbox replaces this and `rarities` with its edited copies.
-var weapon_types: Array[WeaponDef] = []
+var content: GameContent
 var room_is_fallback := false
 var _room_text := ""
 ## Stop before the enemy phase of each turn until resume_enemy_phase() is
@@ -35,19 +27,11 @@ var _room_entry: Dictionary = {}
 
 ## A non-empty `room_text` is every room of the run (used by tests and the
 ## sandbox). Otherwise the rooms come from `config.room_source`, or without
-## one from `config.room_file`. `tiles` and `enemies` together override the
-## content folders (used by the sandbox, which plays its own edited copies).
-func _init(game_config: GameConfig, room_text: String = "", tiles: Array[TileDef] = [], enemies: Array[EnemyDef] = []) -> void:
+## one from `config.room_file`. Without `own_content` the game plays the
+## content of the data folders.
+func _init(game_config: GameConfig, room_text: String = "", own_content: GameContent = null) -> void:
 	config = game_config
-	if tiles.is_empty():
-		tile_types.assign(ContentLoader.load_dir(config.tiles_dir, TileDef))
-		enemy_types.assign(ContentLoader.load_dir(config.enemies_dir, EnemyDef))
-	else:
-		tile_types = tiles
-		enemy_types = enemies
-	item_types.assign(ContentLoader.load_dir(config.items_dir, ItemDef))
-	rarities.assign(ContentLoader.load_dir(config.rarities_dir, Rarity))
-	weapon_types.assign(ContentLoader.load_dir(config.weapons_dir, WeaponDef))
+	content = own_content if own_content != null else GameContent.from_folders(config)
 	_room_text = room_text
 	if _room_text == "" and config.room_source == null:
 		_room_text = FileAccess.get_file_as_string(config.room_file)
@@ -118,7 +102,7 @@ func _next_room_text() -> String:
 
 
 func room_context() -> RoomContext:
-	return RoomContext.make(config, tile_types, enemy_types, run.seed, run.room_number, run.is_last_room())
+	return RoomContext.make(config, content, run.seed, run.room_number, run.is_last_room())
 
 
 static func _rolled_seed() -> int:
@@ -158,7 +142,7 @@ func _restart_room(used: ItemDef) -> void:
 func _build_room(text: String) -> void:
 	_queue.clear()
 	_paused_at = -1
-	state = RoomLoader.build(config, text, tile_types, enemy_types)
+	state = RoomLoader.build(config, text, content)
 	state.idle_rng.seed = room_context().room_seed()
 	state.run = run
 
@@ -350,7 +334,7 @@ func _offer_rewards() -> void:
 	state.rewards_offered = true
 	if config.rewards == null:
 		return
-	var choice := config.rewards.make_choice(state, item_types, rarities, weapon_types)
+	var choice := config.rewards.make_choice(state, content)
 	if choice != null:
 		state.offer_choice(choice)
 
@@ -401,16 +385,3 @@ func _finish_step(ctx: StepContext) -> void:
 	else:
 		state.turn_step += 1
 	state.emit_event(&"step_finished")
-
-
-func rarity_by_id(id: StringName) -> Rarity:
-	for rarity in rarities:
-		if rarity != null and rarity.id == id:
-			return rarity
-	return null
-
-
-## The colour of the rarity `id`, grey if there is no such rarity.
-func rarity_color(id: StringName) -> Color:
-	var rarity := rarity_by_id(id)
-	return rarity.color if rarity != null else Color(0.5, 0.5, 0.5)

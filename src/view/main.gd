@@ -89,10 +89,7 @@ func _set_aside_unusable_design() -> void:
 ## Starts the room from the current design with a fresh Game.
 func _start_game() -> void:
 	var room_text := "" if _plays_generated_rooms() else _design.room_text()
-	game = Game.new(_design.make_config(config), room_text, _design.tiles, _design.enemies)
-	# Rewards roll from the edited weapons and rarities too.
-	game.weapon_types = _design.weapons
-	game.rarities = _design.rarities
+	game = _design.make_game(config, room_text)
 	game.pause_before_enemies = _show_enemy_phase
 	_log.clear()
 	_shown_choice = null

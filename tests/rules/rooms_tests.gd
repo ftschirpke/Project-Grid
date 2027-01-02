@@ -96,7 +96,7 @@ func sized_source(width: int, height: int) -> GeneratedRoomSource:
 
 
 func room_context(run_seed: int, room_number: int) -> RoomContext:
-	return RoomContext.make(_shipped, _tiles, _enemies, run_seed, room_number, room_number == ROOMS_PER_RUN)
+	return RoomContext.make(_shipped, own_content(_tiles, _enemies), run_seed, room_number, room_number == ROOMS_PER_RUN)
 
 
 func room_problems(room: String) -> PackedStringArray:
@@ -220,7 +220,7 @@ func test_generated_room_uses_the_symbols_of_the_given_types() -> void:
 		if copy.id == &"wall":
 			copy.symbol = "X"
 		tiles.append(copy)
-	var context := RoomContext.make(_shipped, tiles, _enemies, 1, 1, false)
+	var context := RoomContext.make(_shipped, own_content(tiles, _enemies), 1, 1, false)
 	var text := source.make_room(context)
 	eq(RoomValidator.problems(text, context, source), PackedStringArray(), "no problem with another wall symbol")
 	eq(text, source.make_room(room_context(1, 1)).replace("#", "X"), "the same room in the other symbol")
@@ -329,7 +329,7 @@ func test_last_room_without_a_boss_type_gets_no_boss() -> void:
 	for enemy in _enemies:
 		if not enemy.boss_room_only:
 			regulars.append(enemy)
-	var context := RoomContext.make(_shipped, _tiles, regulars, 1, ROOMS_PER_RUN, true)
+	var context := RoomContext.make(_shipped, own_content(_tiles, regulars), 1, ROOMS_PER_RUN, true)
 	var text := source.make_room(context)
 	eq(source.last_used_fallback, false, "generated, not the fallback")
 	eq(RoomValidator.problems(text, context, source), PackedStringArray(), "no problem")
@@ -346,8 +346,8 @@ func test_room_source_without_a_room_falls_back_to_the_room_file() -> void:
 	var cfg: GameConfig = _shipped.duplicate()
 	cfg.room_source = source
 	cfg.random_seed = 1
-	eq(source.make_room(RoomContext.make(cfg, _tiles, harmless, 1)), "", "the source has no room to give")
-	var game := Game.new(cfg, "", _tiles, harmless)
+	eq(source.make_room(RoomContext.make(cfg, own_content(_tiles, harmless), 1)), "", "the source has no room to give")
+	var game := build_game(cfg, "", _tiles, harmless)
 	eq([game.room_is_fallback, game.state.status], [true, GameState.Status.PLAYING], "the game plays a fallback room")
 	eq(layout(game), layout(Game.new(_base)), "the room of the room file")
 
@@ -414,7 +414,7 @@ func own_context(enemies: Array[EnemyDef], last_room := false, run_seed := 1) ->
 	var cfg: GameConfig = _base.duplicate()
 	cfg.player = _base.player.duplicate()
 	cfg.player.vision_radius = OWN_VISION
-	return RoomContext.make(cfg, _tiles, enemies, run_seed, 1, last_room)
+	return RoomContext.make(cfg, own_content(_tiles, enemies), run_seed, 1, last_room)
 
 
 func symbol_of_tile(id: StringName) -> String:
@@ -526,7 +526,7 @@ func test_room_that_cannot_be_generated_is_replaced_by_the_fallback() -> void:
 	eq(source.make_room(own_context(without_threat)), "P..E", "no enemy type to place: the fallback room")
 	eq([source.last_used_fallback, source.last_attempts], [true, 0], "without an attempt")
 	var without_exit := own_context(placeable)
-	without_exit.tile_types = _tiles.filter(func(tile: TileDef) -> bool: return tile.id != &"exit")
+	without_exit.content.tiles = _tiles.filter(func(tile: TileDef) -> bool: return tile.id != &"exit")
 	eq(source.make_room(without_exit), "P..E", "no exit type: the fallback room")
 
 	check(source.make_room(own_context(placeable)) != "P..E", "a room that can be generated")

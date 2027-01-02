@@ -5,7 +5,7 @@ extends RefCounted
 ## Lines starting with ';' are comments.
 
 
-static func build(config: GameConfig, text: String, tile_types: Array[TileDef], enemy_types: Array[EnemyDef]) -> GameState:
+static func build(config: GameConfig, text: String, content: GameContent) -> GameState:
 	var state := GameState.new()
 	state.rules = config.rules
 	state.vision_radius = config.player.vision_radius
@@ -16,9 +16,9 @@ static func build(config: GameConfig, text: String, tile_types: Array[TileDef], 
 		state.rng.randomize()
 
 	var enemy_by_symbol := {}
-	for t in tile_types:
+	for t in content.tiles:
 		state.tile_types[t.symbol] = t
-	for e in enemy_types:
+	for e in content.enemies:
 		enemy_by_symbol[e.symbol] = e
 	var floor_tile: TileDef = state.tile_types.get(config.default_tile_symbol)
 	assert(floor_tile != null, "No tile type uses the default tile symbol")

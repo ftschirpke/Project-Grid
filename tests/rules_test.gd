@@ -70,10 +70,18 @@ func eq(actual: Variant, expected: Variant, what: String) -> void:
 
 ## The one place that knows how own content gets into a game.
 func build_game(cfg: GameConfig, room: String, tiles := _tiles, enemies := _enemies, pools: Dictionary = {}) -> Game:
-	var game := Game.new(cfg, room, tiles, enemies)
+	return Game.new(cfg, room, own_content(tiles, enemies, pools))
+
+
+## Shipped content, except for the lists given. `pools` maps the names of
+## further lists of GameContent to their content.
+func own_content(tiles: Array[TileDef], enemies: Array[EnemyDef], pools: Dictionary = {}) -> GameContent:
+	var content := GameContent.from_folders(_base)
+	content.tiles = tiles
+	content.enemies = enemies
 	for pool: String in pools:
-		game.set(pool, pools[pool])
-	return game
+		content.set(pool, pools[pool])
+	return content
 
 
 ## Game on an inline room, with optional rule overrides.

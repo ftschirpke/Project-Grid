@@ -42,10 +42,10 @@ var _enemies: Dictionary = {}
 func _init(room_context: RoomContext, attempt: int) -> void:
 	context = room_context
 	rng.seed = context.room_seed(attempt)
-	for tile in context.tile_types:
+	for tile in context.content.tiles:
 		if tile != null and not _symbols.has(tile.id):
 			_symbols[tile.id] = tile.symbol
-	for enemy in context.enemy_types:
+	for enemy in context.content.enemies:
 		if enemy != null and not _enemies.has(enemy.symbol):
 			_enemies[enemy.symbol] = enemy
 

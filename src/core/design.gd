@@ -3,7 +3,7 @@ extends Resource
 ## Everything the sandbox layer can edit, as one self-contained resource: the
 ## room, the ability list, the player, and its own copies of the enemy and
 ## tile types. Built from the defaults in `data/` and never writes back to
-## them. A Game is started from a design with make_config() and room_text().
+## them. make_game() plays it.
 
 const MIN_SIZE := 3
 const MAX_SIZE := 40
@@ -278,6 +278,21 @@ func make_config(base: GameConfig) -> GameConfig:
 	apply_testing_aids(config.rules, base.rules)
 	config.player = player
 	return config
+
+
+## The design's own content. Items are not part of a design.
+func make_content(base: GameConfig) -> GameContent:
+	var content := GameContent.from_folders(base)
+	content.tiles = tiles
+	content.enemies = enemies
+	content.weapons = weapons
+	content.rarities = rarities
+	return content
+
+
+## Every room of the game is `room`; with "" the rooms come from `base`.
+func make_game(base: GameConfig, room := room_text()) -> Game:
+	return Game.new(make_config(base), room, make_content(base))
 
 
 ## Sets the switches of the testing aids on `rules`, a copy of `base_rules`.

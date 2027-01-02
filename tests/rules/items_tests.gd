@@ -74,9 +74,9 @@ func test_gain_item_option() -> void:
 
 func test_shipped_items_load() -> void:
 	var game := Game.new(_base)
-	var ids := game.item_types.map(func(i: ItemDef) -> StringName: return i.id)
+	var ids := game.content.items.map(func(i: ItemDef) -> StringName: return i.id)
 	eq(ids, [&"bomb", &"buckler", &"giants_heart", &"healing_potion", &"heart_charm", &"hourglass", &"shockwave_amulet", &"teleport_scroll", &"thunder_horn"], "all items in data/items")
-	for def: ItemDef in game.item_types:
+	for def: ItemDef in game.content.items:
 		check(def.describe() != "", "%s has a description" % def.id)
 
 

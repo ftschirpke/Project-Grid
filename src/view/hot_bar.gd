@@ -131,7 +131,7 @@ func _item_slot(rect: Rect2, item: ItemDef, key: String, font: Font) -> void:
 		DrawUtil.text_centered(self, font, rect, str(left), 18, Color.WHITE)
 	elif item.is_usable() and not game.can_use_item(item):
 		draw_rect(rect, Color(BACK, 0.55))
-	draw_rect(rect, game.rarity_color(item.rarity), false, 2.5)
+	draw_rect(rect, game.content.rarity_color(item.rarity), false, 2.5)
 	if key != "":
 		_key(rect, key, false)
 
@@ -145,7 +145,7 @@ func _weapon_slot(rect: Rect2, weapon: WeaponDef, font: Font) -> void:
 	var width := rect.end.x - text_x - 6
 	draw_string(font, Vector2(text_x, rect.position.y + 19), weapon.display_name, HORIZONTAL_ALIGNMENT_LEFT, width, 14, Color(0.94, 0.94, 0.96))
 	draw_string(font, Vector2(text_x, rect.position.y + 35), "%d moves" % weapon.abilities.size(), HORIZONTAL_ALIGNMENT_LEFT, width, 11, LABEL)
-	draw_rect(rect, game.rarity_color(weapon.rarity), false, 2.5)
+	draw_rect(rect, game.content.rarity_color(weapon.rarity), false, 2.5)
 
 
 ## Shade over the part of the cooldown still to wait, like a clock running

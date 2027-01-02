@@ -83,8 +83,8 @@ func test_rewards_go_from_common_to_rare() -> void:
 		game.state.rng.seed = i
 		moves(game, "R")
 		var ranks := game.state.current_choice().options.map(func(o: ChoiceOption) -> int:
-			var rarity := game.rarity_by_id(o.get_rarity())
-			return game.rarities.find(rarity) if rarity != null else -1)
+			var rarity := game.content.rarity_by_id(o.get_rarity())
+			return game.content.rarities.find(rarity) if rarity != null else -1)
 		var in_order := ranks.duplicate()
 		in_order.sort()
 		eq(ranks, in_order, "the offered rewards are sorted (seed %d)" % i)
@@ -190,10 +190,10 @@ func test_shipped_rewards() -> void:
 	if rewards == null:
 		return
 	var game := Game.new(_base)
-	for item_def: ItemDef in game.item_types:
-		check(game.rarity_by_id(item_def.rarity) != null, "%s has a known rarity" % item_def.id)
+	for item_def: ItemDef in game.content.items:
+		check(game.content.rarity_by_id(item_def.rarity) != null, "%s has a known rarity" % item_def.id)
 	for id: StringName in rewards.flawless_weight_factors:
-		check(game.rarity_by_id(id) != null, "flawless factor for a known rarity: %s" % id)
+		check(game.content.rarity_by_id(id) != null, "flawless factor for a known rarity: %s" % id)
 	check(rewards.extra_options.any(func(o: ChoiceOption) -> bool: return o is HealOption), "healing on offer")
 
 
@@ -209,7 +209,7 @@ func offering(table: RewardTable, items: Array[ItemDef], weights: Dictionary, ov
 	cfg.rules = _base.rules.duplicate()
 	for key in o:
 		cfg.rules.set(key, o[key])
-	return build_game(cfg, "PE.....c", _tiles, _enemies, {"item_types": items, "rarities": tiers(weights)})
+	return build_game(cfg, "PE.....c", _tiles, _enemies, {"items": items, "rarities": tiers(weights)})
 
 
 func item_table(count: int) -> RewardTable:

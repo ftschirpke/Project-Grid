@@ -116,9 +116,9 @@ func _draw() -> void:
 	y += 8
 	var column := 0
 	var entries: Array = [[s.player_color, "You (health)"]]
-	for enemy in game.enemy_types:
+	for enemy in game.content.enemies:
 		entries.append([enemy.color, "%s (%d hp)" % [enemy.display_name, enemy.max_health]])
-	for tile in game.tile_types:
+	for tile in game.content.tiles:
 		if tile.id != &"floor":
 			entries.append([tile.color, tile.display_name])
 	for entry in entries:

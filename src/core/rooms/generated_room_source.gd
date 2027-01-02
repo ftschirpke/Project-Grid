@@ -65,7 +65,7 @@ func make_room(context: RoomContext) -> String:
 
 func generate(context: RoomContext, attempt := 0) -> RoomGeneration:
 	var generation := RoomGeneration.new(context, attempt)
-	for enemy in context.enemy_types:
+	for enemy in context.content.enemies:
 		if enemy != null:
 			generation.objects.append(enemy.symbol)
 	for pickup_symbol: String in _pickup_symbols(generation):
@@ -107,14 +107,14 @@ func _obstacle(context: RoomContext) -> String:
 	for tile_id: StringName in [floor_tile, wall_tile, exit_tile]:
 		if context.tile_symbol(tile_id) == "":
 			return "no tile type has the id %s" % [tile_id]
-	for enemy in context.enemy_types:
+	for enemy in context.content.enemies:
 		if enemy != null and enemy.threat > 0 and not enemy.boss_room_only:
 			return ""
 	return "no enemy type outside boss rooms has a threat"
 
 
 func _has_boss(context: RoomContext) -> bool:
-	for enemy in context.enemy_types:
+	for enemy in context.content.enemies:
 		if enemy != null and enemy.threat > 0 and enemy.boss_room_only:
 			return true
 	return false
@@ -250,7 +250,7 @@ func _enemy_demands(generation: RoomGeneration) -> Array[RoomGeneration.Demand]:
 	var budget := enemy_budget(context.room_number)
 	var bosses: Array[EnemyDef] = []
 	var regulars: Array[EnemyDef] = []
-	for enemy in context.enemy_types:
+	for enemy in context.content.enemies:
 		if enemy == null or enemy.threat <= 0:
 			continue
 		if enemy.boss_room_only:
