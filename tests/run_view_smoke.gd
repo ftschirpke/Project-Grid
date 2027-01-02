@@ -140,8 +140,11 @@ func _run() -> void:
 	var start: Vector2i = main.game.state.player.pos
 	var indicator: MoveIndicator = main._move_indicator
 	check(indicator.arrow_rects().size() == main.game.moves_per_turn() and indicator.used_count() == 0, "an arrow per move of the turn, none used yet")
-	check(indicator.get_global_rect().end.y <= main._board.get_global_rect().position.y, "the arrows sit above the board")
-	check(Rect2(Vector2.ZERO, indicator.size).encloses(indicator.arrow_rects()[0].merge(indicator.arrow_rects()[-1])), "and fit their row")
+	var arrow_row: Rect2 = indicator.arrow_rects()[0].merge(indicator.arrow_rects()[-1])
+	var board_top: float = main._board.board_rect().position.y + main._board.global_position.y - indicator.global_position.y
+	check(arrow_row.end.y <= board_top, "the arrows sit above the board")
+	check(board_top - arrow_row.end.y <= 30.0, "close to it, not up at the window's top (gap %d)" % int(board_top - arrow_row.end.y))
+	check(arrow_row.position.x >= 0.0 and arrow_row.end.x <= indicator.size.x, "and fit their row")
 	check(indicator.boss_bar_rect() == Rect2() and indicator.size.y == MoveIndicator.HEIGHT, "no boss seen yet: no health bar, one row of arrows")
 	_key(KEY_D)
 	await process_frame
@@ -568,12 +571,13 @@ func _check_boss_bar() -> void:
 	var bar := indicator.boss_bar_rect()
 	var arrows := indicator.arrow_rects()
 	check(bar.size.x > 100.0, "the eye's health bar shows at once")
-	check(Rect2(Vector2.ZERO, indicator.size).encloses(bar) and arrows[0].end.y < bar.position.y, "above the board, under the arrows")
+	var top_of_board: float = main._board.board_rect().position.y + main._board.global_position.y - indicator.global_position.y
+	check(arrows[0].end.y < bar.position.y and bar.end.y <= top_of_board, "above the board, under the arrows")
+	check(top_of_board - bar.end.y <= 20.0, "close to the board (gap %d)" % int(top_of_board - bar.end.y))
 	var board: Rect2 = main._board.board_rect()
 	var board_middle: float = board.get_center().x + main._board.global_position.x - indicator.global_position.x
 	check(absf(bar.get_center().x - board_middle) < 1.0, "centred over the board")
 	check(absf((arrows[0].position.x + arrows[-1].end.x) * 0.5 - indicator.size.x * 0.5) < 1.0, "the arrows stay centred")
-	check(main._board.get_global_rect().position.y >= indicator.get_global_rect().end.y, "and nothing reaches into the board")
 	main.queue_free()
 	await process_frame
 

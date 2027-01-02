@@ -2,7 +2,9 @@ class_name MoveIndicator
 extends Control
 ## Above the board: one arrow per move of the turn, grey once made, centred.
 ## While a boss is in the room its health bar follows in a second row,
-## centred over the board, so nothing covers the board.
+## centred over the board, so nothing covers the board. Both rows are placed
+## up from the board's top edge with a small gap (drop()), so they keep close
+## to the board instead of to the top of the window.
 
 const HEIGHT := 44.0
 const ARROW_SIZE := Vector2(72, 36)
@@ -17,6 +19,8 @@ const LINE_WIDTH := 2.0
 const BOSS_ROW := 36.0
 const BOSS_BAR_HEIGHT := 28.0
 const BOSS_BAR_WIDTH := 440.0
+## Space between the lowest row and the board.
+const BOARD_GAP := 8.0
 const BOSS_BAR_BACK := Color(0.1, 0.1, 0.12, 0.92)
 const BOSS_TICK := Color(0.95, 0.72, 0.2)
 
@@ -29,6 +33,12 @@ var enemy_phase_shown := false
 func _init() -> void:
 	custom_minimum_size = Vector2(0, HEIGHT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+# The rows follow the board, so redraw whenever the layout moves either.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		queue_redraw()
 
 
 func bind(new_game: Game) -> void:
@@ -51,7 +61,7 @@ func arrow_rects() -> Array[Rect2]:
 	var width_per_arrow := (size.x - gaps) / count
 	var arrow := Vector2(minf(ARROW_SIZE.x, width_per_arrow), minf(ARROW_SIZE.y, HEIGHT))
 	var left := (size.x - arrow.x * count - gaps) * 0.5
-	var top := (HEIGHT - arrow.y) * 0.5
+	var top := drop() + (HEIGHT - arrow.y) * 0.5
 	for i in count:
 		out.append(Rect2(Vector2(left + i * (arrow.x + GAP), top), arrow))
 	return out
@@ -85,7 +95,18 @@ func boss_bar_rect() -> Rect2:
 		return Rect2()
 	var span := _board_span()
 	var width := minf(BOSS_BAR_WIDTH, span.size.x)
-	return Rect2(span.get_center().x - width * 0.5, HEIGHT + (BOSS_ROW - BOSS_BAR_HEIGHT) * 0.5, width, BOSS_BAR_HEIGHT)
+	return Rect2(span.get_center().x - width * 0.5, drop() + HEIGHT + (BOSS_ROW - BOSS_BAR_HEIGHT) * 0.5, width, BOSS_BAR_HEIGHT)
+
+
+## How far below this control's top the rows are drawn: as far as it takes
+## for the lowest row to end BOARD_GAP above the board (never above the
+## control's top).
+func drop() -> float:
+	if board == null or board.game == null:
+		return 0.0
+	var board_top := board.board_rect().position.y + board.global_position.y - global_position.y
+	var rows := HEIGHT + (BOSS_ROW if _boss() != null else 0.0)
+	return maxf(0.0, board_top - BOARD_GAP - rows)
 
 
 func _boss() -> Unit:
