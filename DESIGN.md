@@ -417,6 +417,10 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   chases and bites for 2. When it falls, every other enemy skips two actions
   (`followers_stunned_on_death`). **[Open]** The ambush around an exit in the middle of the
   room needs a generator rule; for now the alpha guards the exit like every boss.
+- **[Decided] (2027-01-02)** **Mirror Shade** (mini boss, German working title "Spiegel"):
+  walks the player's moves of each turn mirrored left to right (`MirrorBehavior`), into
+  hazards too, so the player can steer it. Every ability the player fires is marked again
+  around the shade, mirrored, and hits for 1 on its next action (`EchoAttack`).
 - **[Decided] (2027-01-02)** The sandbox has a **Bosses** tab: the boss plan per room,
   and per enemy type whether it is a boss (none, mini, main), its numbers, what it does
   between attacks, its shield and its attacks (add, remove, tune). A new kind of attack is a script

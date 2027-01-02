@@ -1327,6 +1327,38 @@ func test_pack_scatters_when_the_alpha_falls() -> void:
 	check(state.enemies.all(func(e: Unit) -> bool: return e.stun == 2), "the rest of the pack skips two actions")
 
 
+func test_mirror_shade_walks_the_players_moves_mirrored() -> void:
+	var game := quiet(".......\n.P...M.\n.......")
+	give(game, ["step"])
+	var shade := game.state.enemies[0]
+	shade.alerted = true
+	moves(game, "R")
+	eq(shade.pos, Vector2i(4, 1), "a step right: the shade steps left")
+	moves(game, "D")
+	eq(shade.pos, Vector2i(4, 2), "down stays down")
+	var lured := quiet("P....^M")
+	give(lured, ["step"])
+	lured.state.enemies[0].alerted = true
+	var health := lured.state.enemies[0].hp
+	moves(lured, "R")
+	eq([lured.state.enemies[0].pos, lured.state.enemies[0].hp], [Vector2i(5, 0), health - 1], "steered onto the hazard, it gets hurt")
+
+
+func test_mirror_shade_throws_abilities_back() -> void:
+	var echo := EchoAttack.new()
+	var game := boss_game(".........\n.P.....M.\n.........", [echo] as Array[BossAttack])
+	var shade := game.state.enemies[0]
+	stand_still(game)
+	eq(shade.telegraph.size(), 0, "nothing fired, nothing to echo")
+	game.state.fired_log.append({"step": game.state.step_count, "tiles": [Vector2i(2, 1), Vector2i(2, 0)] as Array[Vector2i], "anchor": Vector2i(1, 1)})
+	stand_still(game)
+	eq(shade.telegraph, [Vector2i(6, 1), Vector2i(6, 0)] as Array[Vector2i], "the player's ability, mirrored around the shade")
+	eq(shade.telegraph_damage, 1, "for 1 damage")
+	stand_still(game)
+	stand_still(game)
+	eq(shade.telegraph.size(), 0, "each ability is echoed once")
+
+
 func test_slam_countdown_waits_for_player_in_range() -> void:
 	var game := quiet("E.B....P")
 	var boss := game.state.enemies[0]
@@ -3300,8 +3332,8 @@ func test_validator_rejects_broken_rooms() -> void:
 	check(mentions(RoomValidator.problems(SOUND_ROOM, room_context(1, 1), generated_source(), left_out), "unplaced"), "an unplaced demand")
 
 
-const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_belladonna": 10, &"ram": 8, &"pack_alpha": 8}
-const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_belladonna": EnemyDef.BossKind.MAIN, &"ram": EnemyDef.BossKind.MINI, &"pack_alpha": EnemyDef.BossKind.MINI}
+const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_belladonna": 10, &"ram": 8, &"pack_alpha": 8, &"mirror_shade": 8}
+const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_belladonna": EnemyDef.BossKind.MAIN, &"ram": EnemyDef.BossKind.MINI, &"pack_alpha": EnemyDef.BossKind.MINI, &"mirror_shade": EnemyDef.BossKind.MINI}
 
 
 func enemy_values(enemies: Array[EnemyDef], property: StringName) -> Dictionary:
@@ -3317,7 +3349,7 @@ func test_shipped_enemies_have_threat() -> void:
 		firing_range[enemy.id] = enemy.behavior.firing_range()
 	eq(enemy_values(_enemies, &"threat"), SHIPPED_THREAT, "threat; the shooter is kept out of generated rooms")
 	eq(enemy_values(_enemies, &"boss"), SHIPPED_BOSS, "the warden is a mini boss, the death belladonna a main boss, the others are no bosses")
-	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_belladonna": 0, &"ram": 0, &"pack_alpha": 0}, "the ranged types fire along a lane")
+	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_belladonna": 0, &"ram": 0, &"pack_alpha": 0, &"mirror_shade": 0}, "the ranged types fire along a lane")
 	var shooting := ShootBehavior.new()
 	shooting.max_range = 5
 	var boss := BossBehavior.new()
