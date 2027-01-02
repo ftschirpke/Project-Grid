@@ -100,8 +100,8 @@ room_file = "res://data/rooms/room_01.txt"
 
 [resource]
 script = ExtResource("1")
-width = 16
-height = 16
+width = 12
+height = 12
 min_size = 9
 terrain_rules = Array[ExtResource("2")]([SubResource("t01_anchor"), SubResource("t02_route"), SubResource("t03_narrow_gap_across"), SubResource("t04_narrow_gap_down"), SubResource("t05_diagonal_touch_falling"), SubResource("t06_diagonal_touch_rising"), SubResource("t07_wall_shape"), SubResource("t08_hazard_patches"), SubResource("t09_slow_patches"), SubResource("t10_pocket_fill"), SubResource("t11_hazard_repair")])
 placement_rules = Array[ExtResource("2")]([SubResource("p01_demand_distance"), SubResource("p02_firing_lane"), SubResource("p03_spacing"), SubResource("p04_guard_exit")])
