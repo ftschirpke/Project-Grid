@@ -1464,18 +1464,19 @@ func test_eye_only_takes_damage_after_striking() -> void:
 	eq(eye.hp, health - 2, "4 moves later it is closed again")
 
 
-func test_gaze_sweeps_the_players_quarter_but_not_the_shadows() -> void:
+func test_gaze_sweeps_half_the_room_but_not_the_shadows() -> void:
 	var game := quiet(".......\n...I...\n...Y...\n.......\n..P....")
 	var state := game.state
 	var eye := state.enemies[0]
 	var gaze := GazeAttack.new()
+	eq([gaze.angle, gaze.wide_angle], [180, 270], "half the room, in phase 2 three quarters")
 	var seen := gaze.tiles(eye, state)
-	check(seen.has(Vector2i(2, 4)) and seen.has(Vector2i(3, 3)), "the player is further off downwards: the lower quarter is in sight")
-	check(not seen.has(Vector2i(3, 0)) and not seen.has(Vector2i(0, 2)), "the other quarters are not")
-	check(GazeAttack.in_cone(eye.pos, Vector2i(5, 4), Vector2i.DOWN) and not GazeAttack.in_cone(eye.pos, Vector2i(6, 3), Vector2i.DOWN), "a cone 90 degrees wide")
+	check(seen.has(Vector2i(2, 4)) and seen.has(Vector2i(6, 3)) and seen.has(Vector2i(0, 2)), "the player is further off downwards: the lower half and the eye's own row are in sight")
+	check(not seen.has(Vector2i(3, 0)) and not seen.has(Vector2i(0, 1)), "the upper half is not")
+	check(GazeAttack.in_sector(eye.pos, Vector2i(6, 3), Vector2i.DOWN, 180) and not GazeAttack.in_sector(eye.pos, Vector2i(6, 3), Vector2i.DOWN, 90), "180 reaches past the 90 degree cone")
 	eye.hp = eye.max_hp / 2
-	var both := gaze.tiles(eye, state)
-	check(both.has(Vector2i(2, 0)) and not both.has(Vector2i(3, 0)), "in phase 2 it also looks up, where the pillar casts a shadow")
+	var wide := gaze.tiles(eye, state)
+	check(wide.has(Vector2i(0, 0)) and wide.has(Vector2i(6, 1)) and not wide.has(Vector2i(3, 0)), "in phase 2 three quarters: only the quarter behind it and the pillar's shadow stay free")
 
 
 func test_a_gaze_hurts_in_sight_and_cracks_the_sheltering_pillar() -> void:

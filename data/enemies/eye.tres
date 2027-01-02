@@ -17,7 +17,9 @@ script = ExtResource("4")
 interval = 2
 damage = 2
 windup = 2
-opposite_below_health_percent = 50
+angle = 180
+wide_angle = 270
+wide_below_health_percent = 50
 
 [sub_resource type="Resource" id="blink"]
 script = ExtResource("5")

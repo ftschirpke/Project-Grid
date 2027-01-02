@@ -438,8 +438,10 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   after the first playtest (it was beaten in moments and the pillars were decoration):
   a fight about lines of sight.
   - **Gaze** (`GazeAttack`, every other action): it marks every tile it can see in the
-    quarter of the room the player is in (a 90 degree cone); the shadows behind pillars
-    stay free. It winds up for a whole action (`windup` 2: drawn faint, then full) and
+    half of the room towards the player, its own row or column included (180 degrees);
+    the shadows behind pillars stay free. Worked out on the chamber: the half hits 46% of
+    the room, and from 40% of the tiles in sight only a shadow can be reached in time (a
+    quarter hit 24%, and almost everyone could just step aside). It winds up for a whole action (`windup` 2: drawn faint, then full) and
     strikes on the action after that, so the player has four moves to reach a shadow;
     everyone still in sight takes 2 damage.
   - A pillar that shelters the player from a gaze **cracks**, the second time it
@@ -448,8 +450,10 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
     glance off (blue bubble). It keeps watching when it cannot see the player.
   - **Blink**: whoever stands next to it is pushed 2 tiles away, 2 damage on a slam; it
     does not open the eye, so camping next to it does not pay.
-  - **Phase 2** (from half health): it gazes into the opposite quarter too, and after each
-    gaze the 3 pillars nearest to the player crack (`PillarCrackAttack`).
+  - **Phase 2** (from half health): the gaze covers three quarters of the room (270
+    degrees: 65% of the room, a shadow the only way out from 54% of the tiles in sight),
+    and after each gaze the 3 pillars nearest to the player crack (`PillarCrackAttack`).
+    From no tile is a gaze unavoidable.
   - Chamber 15x15: three free tiles around the Eye in every direction, then a ring of 8
     pillars and 4 more near the walls; 8 health. A main boss's telegraph shows on every known tile of its chamber.
 - **[Decided] (2027-01-02)** **Patchwork** (main boss, German working title "Flickwerk",
