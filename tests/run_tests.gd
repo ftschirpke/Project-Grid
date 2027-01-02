@@ -1102,6 +1102,107 @@ func test_old_slam_settings_become_a_slam_attack() -> void:
 	check(warden.attacks[0] is SlamAttack and warden.base is GuardBehavior, "a slam, with a guard between slams")
 
 
+func test_boss_shield_swallows_a_hit_and_throws_the_player_back() -> void:
+	var game := quiet(".P.G.")
+	var state := game.state
+	var bell := state.enemies[0]
+	var shield := bell.def.boss_shield()
+	check(shield != null, "the death knell has a shield")
+	if shield == null:
+		return
+	eq([shield.charges, shield.recharge_moves, shield.knockback], [1, 3, 1], "one charge, back after 3 moves, pushes 1 tile")
+	var health := bell.hp
+	state.damage_unit(bell, 3, state.player)
+	eq(bell.hp, health, "the first hit is swallowed")
+	eq(state.player.pos, Vector2i(1, 0), "the push waits for the end of the attack")
+	state.damage_unit(bell, 2, state.player)
+	eq(bell.hp, health - 2, "a second hit of the same attack lands")
+	state.resolve_pushes()
+	eq(state.player.pos, Vector2i(0, 0), "then the player is thrown one tile away from the boss")
+	eq(shield.moves_until_back(bell, state), 3, "three moves until it is back")
+	state.step_count += 3
+	eq([shield.charges_left(bell, state), shield.moves_until_back(bell, state)], [0, 0], "during the third move it is still down, and after it shows as back")
+	state.step_count += 1
+	eq(shield.charges_left(bell, state), 1, "the fourth move meets it again")
+	state.damage_unit(bell, 1, null)
+	eq([bell.hp, state.pending_pushes.size()], [health - 2, 0], "it swallows any hit, but only the player's push back")
+
+
+func test_push_stops_at_walls_and_hurts_at_the_abyss() -> void:
+	eq(GameState.push_direction(Vector2i(2, 2), Vector2i(4, 3)), Vector2i(1, 0), "away along the farther axis")
+	eq(GameState.push_direction(Vector2i(2, 2), Vector2i(3, 3)), Vector2i(1, 1), "diagonally when both are equal")
+	var walled := quiet("#P.G")
+	walled.state.push_away(walled.state.player, Vector2i(3, 0), 1)
+	eq(walled.state.player.pos, Vector2i(1, 0), "a wall behind: the player stays")
+	var edge := quiet("VP.G")
+	edge.state.player.hp = 5
+	edge.state.push_away(edge.state.player, Vector2i(3, 0), 1)
+	eq([edge.state.player.pos, edge.state.player.hp], [Vector2i(1, 0), 4], "the abyss behind: 1 damage, the player stays at the edge")
+	var free := quiet("...P.G")
+	free.state.push_away(free.state.player, Vector2i(5, 0), 2)
+	eq(free.state.player.pos, Vector2i(1, 0), "a push of 2 moves two tiles")
+
+
+func test_main_boss_seals_the_exit() -> void:
+	var game := quiet("PE..G")
+	eq(game.state.exit_sealed(), true, "sealed while the death knell lives")
+	moves(game, "R")
+	eq([game.state.status, game.state.exit_reached], [GameState.Status.PLAYING, false], "stepping onto it does nothing")
+	game.state.enemies[0].hp = 0
+	game.state.remove_dead_enemies()
+	eq(game.state.exit_sealed(), false, "open once it is beaten")
+	moves(game, "RL")
+	eq(game.state.status, GameState.Status.WON, "then the exit leads on")
+	var warden := quiet("PE..B")
+	eq(warden.state.exit_sealed(), false, "a mini boss does not seal the exit")
+
+
+func test_death_knell_tolls_close_and_sends_waves_far() -> void:
+	var knell: EnemyDef = load("res://data/enemies/death_knell.tres")
+	var parts := knell.behavior as BossBehavior
+	eq([knell.boss, knell.sigil, parts.base], [EnemyDef.BossKind.MAIN, &"bell", null], "a main boss with the bell symbol that stands still between attacks")
+	check(parts.attacks[0] is SlamAttack and parts.attacks[1] is LineAttack, "a toll around it first, a sound wave second")
+	var game := quiet("P.....G")
+	var wave := parts.attacks[1] as LineAttack
+	eq(wave.in_reach(game.state.enemies[0], game.state), true, "6 tiles away in its row: the wave reaches")
+	var close := quiet("....P.G")
+	eq(wave.in_reach(close.state.enemies[0], close.state), false, "2 tiles away: too close for the wave")
+
+
+func test_main_boss_plays_its_chamber() -> void:
+	var cfg: GameConfig = _shipped.duplicate()
+	cfg.rewards = null
+	cfg.random_seed = 3
+	var game := Game.new(cfg)
+	eq(game.upcoming_main_boss(), null, "room 1: the warden comes next, no main boss")
+	enter_next_room(game)
+	eq(game.upcoming_main_boss().id if game.upcoming_main_boss() != null else &"", &"death_knell", "room 2: the death knell waits behind the exit")
+	enter_next_room(game)
+	eq(game.run.room_number, 3, "room 3")
+	var knell := game.state.enemies.filter(func(e: Unit) -> bool: return e.def.id == &"death_knell")
+	eq(knell.size(), 1, "the death knell is there")
+	eq([game.state.width, game.state.height], [13, 13], "in its chamber")
+	eq(game.state.tile_at(Vector2i(0, 0)).id, &"abyss", "over the abyss")
+	check(game.state.exit_sealed(), "with a sealed exit")
+
+
+func test_design_from_before_the_main_boss_is_upgraded() -> void:
+	var path := "user://_test_design_v9.tres"
+	var old := Design.from_defaults(_base)
+	old.version = 9
+	old.enemies = old.enemies.filter(func(e: EnemyDef) -> bool: return e.id != &"death_knell")
+	old.tiles = old.tiles.filter(func(t: TileDef) -> bool: return t.id != &"abyss")
+	old.boss_plan = [&"boss", &"boss", &"boss"] as Array[StringName]
+	eq(old.save(path), OK, "saved as it was before the main boss")
+	var loaded := Design.load_saved(path, _base)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	check(loaded != null, "it loads")
+	if loaded == null:
+		return
+	check(loaded.enemy_by_symbol("G") != null and loaded.tile_by_symbol("V") != null, "it gets the death knell and the abyss")
+	eq(loaded.boss_plan, _base.boss_plan, "and the default plan")
+
+
 func test_slam_countdown_waits_for_player_in_range() -> void:
 	var game := quiet("E.B....P")
 	var boss := game.state.enemies[0]
@@ -1159,7 +1260,7 @@ func test_design_from_before_idle_patterns_is_upgraded() -> void:
 	check(loaded != null, "it loads")
 	if loaded == null:
 		return
-	eq([loaded.version, loaded.enemies.size()], [Design.VERSION, 5], "current, with turret and kiter added")
+	eq([loaded.version, loaded.enemies.size()], [Design.VERSION, 6], "current, with turret, kiter and the death knell added")
 	check(loaded.enemy_by_symbol("t") != null and loaded.enemy_by_symbol("k") != null, "under their own symbols")
 	check(loaded.enemy_by_symbol("c").idle is WanderBehavior, "the chaser gets its wandering")
 	check(loaded.enemy_by_symbol("B").idle is PatrolBehavior, "the boss its patrol")
@@ -2675,7 +2776,7 @@ func test_killing_a_boss_is_remembered() -> void:
 
 func test_boss_plan_picks_the_boss_per_room() -> void:
 	var cfg: GameConfig = _shipped.duplicate()
-	eq(cfg.boss_plan, [&"boss", &"boss", &"boss"] as Array[StringName], "shipped: the warden ends every room until there is a main boss")
+	eq(cfg.boss_plan, [&"boss", &"boss", &"death_knell"] as Array[StringName], "shipped: the warden ends rooms 1 and 2, the death knell room 3")
 	cfg.boss_plan = [&"", &"boss"] as Array[StringName]
 	eq(RoomContext.planned_boss(cfg, _enemies, 1), null, "an empty entry: no boss")
 	eq(RoomContext.planned_boss(cfg, _enemies, 2).id, &"boss", "the named boss")
@@ -2687,7 +2788,7 @@ func test_boss_plan_picks_the_boss_per_room() -> void:
 	eq(design.planned_boss(5).id, &"boss", "and names the boss there")
 	design.set_planned_boss(1, null)
 	eq([design.planned_boss(1), design.make_config(_base).boss_plan[0]], [null, &""], "no boss in room 1, in the design and its game")
-	eq(design.bosses().map(func(e: EnemyDef) -> StringName: return e.id), [&"boss"], "the design's boss types")
+	eq(design.bosses().map(func(e: EnemyDef) -> StringName: return e.id), [&"boss", &"death_knell"], "the design's boss types")
 
 
 func test_rewards_go_from_common_to_rare() -> void:
@@ -2922,8 +3023,19 @@ func sized_source(width: int, height: int) -> GeneratedRoomSource:
 	return source
 
 
+## The generator tests play a plan with the warden in every room: a main boss
+## brings its own chamber instead of a generated room.
+const GENERATED_PLAN: Array[StringName] = [&"boss", &"boss", &"boss"]
+
+
+func generated_config() -> GameConfig:
+	var cfg: GameConfig = _shipped.duplicate()
+	cfg.boss_plan = GENERATED_PLAN.duplicate()
+	return cfg
+
+
 func room_context(run_seed: int, room_number: int) -> RoomContext:
-	return RoomContext.make(_shipped, _tiles, _enemies, run_seed, room_number, room_number == ROOMS_PER_RUN)
+	return RoomContext.make(generated_config(), _tiles, _enemies, run_seed, room_number, room_number == ROOMS_PER_RUN)
 
 
 func room_problems(room: String) -> PackedStringArray:
@@ -2946,7 +3058,7 @@ func first_attempt_room(source: GeneratedRoomSource, context: RoomContext, room:
 
 
 func generated_game(run_seed: int, rooms_per_run := ROOMS_PER_RUN) -> Game:
-	var cfg: GameConfig = _shipped.duplicate()
+	var cfg := generated_config()
 	cfg.rules = _shipped.rules.duplicate()
 	cfg.rules.rooms_per_run = rooms_per_run
 	cfg.rewards = null
@@ -3064,8 +3176,8 @@ func test_validator_rejects_broken_rooms() -> void:
 	check(mentions(RoomValidator.problems(SOUND_ROOM, room_context(1, 1), generated_source(), left_out), "unplaced"), "an unplaced demand")
 
 
-const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8}
-const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI}
+const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_knell": 10}
+const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_knell": EnemyDef.BossKind.MAIN}
 
 
 func enemy_values(enemies: Array[EnemyDef], property: StringName) -> Dictionary:
@@ -3080,8 +3192,8 @@ func test_shipped_enemies_have_threat() -> void:
 	for enemy in _enemies:
 		firing_range[enemy.id] = enemy.behavior.firing_range()
 	eq(enemy_values(_enemies, &"threat"), SHIPPED_THREAT, "threat; the shooter is kept out of generated rooms")
-	eq(enemy_values(_enemies, &"boss"), SHIPPED_BOSS, "the old boss is a mini boss now, the others are no bosses")
-	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0}, "the ranged types fire along a lane")
+	eq(enemy_values(_enemies, &"boss"), SHIPPED_BOSS, "the warden is a mini boss, the death knell a main boss, the others are no bosses")
+	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_knell": 0}, "the ranged types fire along a lane")
 	var shooting := ShootBehavior.new()
 	shooting.max_range = 5
 	var boss := BossBehavior.new()

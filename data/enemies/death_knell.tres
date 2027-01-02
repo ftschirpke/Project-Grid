@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/enemies/behaviors/boss_behavior.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/boss_attack.gd" id="3"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/slam_attack.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/line_attack.gd" id="5"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/boss_shield.gd" id="6"]
+
+[sub_resource type="Resource" id="toll"]
+script = ExtResource("4")
+interval = 1
+damage = 2
+radius = 1
+reach = 1
+
+[sub_resource type="Resource" id="wave"]
+script = ExtResource("5")
+interval = 2
+damage = 1
+reach = 6
+min_reach = 3
+
+[sub_resource type="Resource" id="shield"]
+script = ExtResource("6")
+charges = 1
+recharge_moves = 3
+knockback = 1
+
+[sub_resource type="Resource" id="behavior"]
+script = ExtResource("2")
+attacks = Array[ExtResource("3")]([SubResource("toll"), SubResource("wave")])
+shield = SubResource("shield")
+
+[resource]
+script = ExtResource("1")
+id = &"death_knell"
+display_name = "Death Knell"
+symbol = "G"
+color = Color(0.72, 0.52, 0.18, 1)
+max_health = 10
+sight_range = 12.0
+pursuit_steps = 3
+behavior = SubResource("behavior")
+threat = 10
+boss = 2
+chamber = "res://data/rooms/chamber_death_knell.txt"
+sigil = &"bell"

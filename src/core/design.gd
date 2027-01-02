@@ -9,9 +9,9 @@ const MIN_SIZE := 3
 const MAX_SIZE := 40
 ## Format of a saved design. 2 added move types, 3 classes, 4 weapons, 5 made
 ## weapons the only source of abilities, 6 added rarities, 7 generated rooms,
-## 8 idle patterns and the turret and kiter, 9 the boss plan; older files are
-## upgraded when they are loaded (see upgrade()).
-const VERSION := 9
+## 8 idle patterns and the turret and kiter, 9 the boss plan, 10 the first
+## main boss; older files are upgraded when they are loaded (see upgrade()).
+const VERSION := 10
 const UPGRADED_CLASS_NAME := "Custom"
 const UPGRADED_WEAPON_NAME := "Custom"
 
@@ -149,6 +149,9 @@ static func load_saved(path: String, base: GameConfig = null) -> Design:
 ## Before version 9 there was no boss plan: the design gets the default one.
 ## (Its boss, marked `boss_room_only`, becomes a mini boss by itself, see
 ## EnemyDef.)
+## Before version 10 there was no main boss: the default enemy and tile types
+## the design lacks (the Death Knell, the abyss of its chamber) are added
+## where their symbol is free, and the design gets the default boss plan.
 func upgrade(base: GameConfig = null) -> void:
 	if version >= VERSION:
 		return
@@ -215,6 +218,14 @@ func upgrade(base: GameConfig = null) -> void:
 			if tile != null and tile.is_exit():
 				tile.enemies_avoid = true
 	if version < 9 and base != null:
+		boss_plan = base.boss_plan.duplicate()
+	if version < 10 and base != null:
+		for res in ContentLoader.load_dir(base.tiles_dir, TileDef):
+			if _by_id(tiles, res.id) == null and _symbol_free(res.symbol):
+				tiles.append(deep_copy(res))
+		for res in ContentLoader.load_dir(base.enemies_dir, EnemyDef):
+			if _by_id(enemies, res.id) == null and _symbol_free(res.symbol):
+				enemies.append(deep_copy(res))
 		boss_plan = base.boss_plan.duplicate()
 	version = VERSION
 

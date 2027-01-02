@@ -117,12 +117,31 @@ func _add_enemy(enemy: EnemyDef) -> void:
 	if behavior.base != null:
 		detail.add_child(_subheading("Between attacks: %s" % PropertyForm.type_title(behavior.base)))
 		PropertyForm.add_fields(detail, behavior.base, changed.emit)
+	if behavior.shield != null:
+		var shield_row := HBoxContainer.new()
+		shield_row.add_child(_subheading("Shield"))
+		shield_row.add_child(Ui.button("Remove", func() -> void:
+			behavior.shield = null
+			refresh()
+			changed.emit()))
+		detail.add_child(shield_row)
+		var shield_fields := VBoxContainer.new()
+		var shield_indent := MarginContainer.new()
+		shield_indent.add_theme_constant_override("margin_left", 18)
+		shield_indent.add_child(shield_fields)
+		detail.add_child(shield_indent)
+		PropertyForm.add_fields(shield_fields, behavior.shield, changed.emit)
 	for i in behavior.attacks.size():
 		_add_attack(detail, behavior, i)
 	var adders := HBoxContainer.new()
 	for kind: String in ATTACK_KINDS:
 		adders.add_child(Ui.button("+ %s attack" % kind, func() -> void:
 			behavior.attacks.append(ATTACK_KINDS[kind].new())
+			refresh()
+			changed.emit()))
+	if behavior.shield == null:
+		adders.add_child(Ui.button("+ Shield", func() -> void:
+			behavior.shield = BossShield.new()
 			refresh()
 			changed.emit()))
 	detail.add_child(adders)

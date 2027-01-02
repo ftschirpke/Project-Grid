@@ -385,9 +385,27 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   far: **slam** (the square around the boss, `radius`, `reach` in walking steps) and
   **line** (a beam along the player's row or column, up to `reach` tiles or a wall).
   Every attack has `interval` and `damage`.
+- **[Decided] (2027-01-02)** The first main boss is the **Death Knell** (Jakob's design,
+  German working title "Totenglocke"): a bell that stands still in the middle of its chamber.
+  A **shield** (`BossShield`) swallows one hit whole; a hit swallowed from the player
+  throws the player one tile straight away from the boss (after the attack, so the rest of
+  it lands where aimed). The shield is back after 3 player moves from the break (the 4th
+  move meets it again); an attack that hits several times breaks it with its first hit and
+  lands the rest. Close by it **tolls** (slam on the 3x3 the moment the player stands next
+  to it, 2 damage); from 3 tiles on it sends a **sound wave** along the player's row or
+  column (line attack, every 2 actions, 1 damage, up to 6 tiles, pillars block it).
+- **[Decided] (2027-01-02)** A push onto the **abyss** (tile `fall_damage`) costs 1 health
+  and the player stays at the edge; nobody walks onto the abyss.
+- **[Decided] (2027-01-02)** A main boss brings its **chamber** (`EnemyDef.chamber`, a room
+  file) instead of a generated room; its exit is **sealed** while it lives (drawn crossed
+  out). The exit tiles of the room before carry the boss's **symbol** on their usual
+  colour, and hovering one names the boss. **[Default]** The symbols are placeholders
+  (`EnemyDef.sigil`: the Death Knell a bell); every boss gets its own art later.
+- **[Open]** Phase 2 of the Death Knell (a pushing ring when the shield returns, below half
+  health) is not built yet.
 - **[Decided] (2027-01-02)** The sandbox has a **Bosses** tab: the boss plan per room,
   and per enemy type whether it is a boss (none, mini, main), its numbers, what it does
-  between attacks, and its attacks (add, remove, tune). A new kind of attack is a script
+  between attacks, its shield and its attacks (add, remove, tune). A new kind of attack is a script
   plus one line in the tab; its numbers show up by themselves.
 
 ### 8.4 Turret (ranged, 2027-01-01)

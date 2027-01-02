@@ -19,3 +19,4 @@ func run(state: GameState, ctx: StepContext) -> void:
 			effect.apply(state, state.player, state.effect_tiles(m.ability, state.player.pos, m.rotation, effect, m.mirrored))
 		if state.rules.abilities_destroy_projectiles:
 			state.destroy_projectiles_on(tiles)
+	state.resolve_pushes()

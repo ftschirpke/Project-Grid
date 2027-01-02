@@ -15,6 +15,8 @@ const LEGACY_SLAM := {&"slam_interval": &"interval", &"slam_radius": &"radius", 
 ## What the boss does between attacks (for example a GuardBehavior).
 @export var base: EnemyBehavior
 @export var attacks: Array[BossAttack] = []
+## Swallows hits and pushes the player back; none if null.
+@export var shield: BossShield
 
 
 func decide(unit: Unit, state: GameState) -> UnitAction:

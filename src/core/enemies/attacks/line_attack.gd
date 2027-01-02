@@ -7,13 +7,17 @@ extends BossAttack
 ## leaving the line.
 
 @export_range(1, 99) var reach := 6
+## The player must be at least this many tiles away; closer, the boss uses
+## its other attacks.
+@export_range(1, 99) var min_reach := 1
 
 
 func in_reach(unit: Unit, state: GameState) -> bool:
 	var dir := _direction(unit.pos, state.player.pos)
 	if dir == Vector2i.ZERO:
 		return false
-	return _beam(unit.pos, dir, state).has(state.player.pos)
+	var distance := absi(state.player.pos.x - unit.pos.x) + absi(state.player.pos.y - unit.pos.y)
+	return distance >= min_reach and _beam(unit.pos, dir, state).has(state.player.pos)
 
 
 func tiles(unit: Unit, state: GameState) -> Array[Vector2i]:

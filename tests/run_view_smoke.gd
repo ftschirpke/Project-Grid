@@ -348,7 +348,9 @@ func _run() -> void:
 	var attacks_before: int = (warden.behavior as BossBehavior).attacks.size()
 	for button: Button in bosses.find_children("*", "Button", true, false):
 		if button.text == "+ Line attack":
+			# The first is the warden's: enemies are listed in file order.
 			bosses.ensure_control_visible(button)
+			break
 	await process_frame
 	await _click_button(bosses, "+ Line attack")
 	check((warden.behavior as BossBehavior).attacks.size() == attacks_before + 1 and (warden.behavior as BossBehavior).attacks[-1] is LineAttack, "clicking + Line attack gives the boss a line attack")

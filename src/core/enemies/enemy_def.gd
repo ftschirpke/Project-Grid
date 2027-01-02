@@ -23,10 +23,26 @@ const RENAMED_PROPERTIES := {&"activation_range": &"sight_range"}
 @export var idle: EnemyBehavior
 @export_range(0, 99) var threat := 0
 @export var boss := BossKind.NONE
+## Main bosses: the room file of their chamber, played instead of a
+## generated room when the boss plan puts them into a room.
+@export_file("*.txt") var chamber := ""
+## Placeholder symbol drawn on the exit of the room before a main boss
+## (see DrawUtil.boss_sigil), e.g. &"bell".
+@export var sigil := &""
 
 
 func is_boss() -> bool:
 	return boss != BossKind.NONE
+
+
+func is_main_boss() -> bool:
+	return boss == BossKind.MAIN
+
+
+## The shield of a boss, or null.
+func boss_shield() -> BossShield:
+	var parts := behavior as BossBehavior
+	return parts.shield if parts != null else null
 
 
 func decide(unit: Unit, state: GameState) -> UnitAction:

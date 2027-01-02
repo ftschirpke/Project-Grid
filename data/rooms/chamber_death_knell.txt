@@ -1,0 +1,17 @@
+; Chamber of the Death Knell (main boss): a bell tower platform over an abyss.
+; V abyss (blocks walking; pushed onto it = 1 damage, you stay at the edge)
+; # pillar (blocks the sound wave)   E exit, sealed while the bell lives
+; G the Death Knell                   P player start
+VVVVVEEEVVVVV
+V...........V
+V..#.....#..V
+V...........V
+V.#.......#.V
+V...........V
+V.....G.....V
+V...........V
+V.#.......#.V
+V...........V
+V..#.....#..V
+V.....P.....V
+VVVVVVVVVVVVV

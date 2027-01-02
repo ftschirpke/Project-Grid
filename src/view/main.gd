@@ -510,6 +510,16 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 			if data.unit.is_player:
 				_board.float_text(data.pos, "blocked", BoardView.BLOCK_BLUE)
 				_add_log("Your shield blocks %d damage" % data.amount)
+			elif state.is_visible(data.pos):
+				_board.float_text(data.pos, "shielded", BoardView.SHIELD_GOLD)
+				_add_log("%s shrugs off the hit" % data.unit.display_name())
+		&"pushed":
+			if data.unit.is_player:
+				_add_log("You are thrown back")
+		&"fell":
+			if data.unit.is_player:
+				_board.shake()
+				_add_log("You stagger at the edge of the abyss")
 		&"item_gained":
 			_add_log("Gained %s" % data.item.display_name)
 		&"item_used":

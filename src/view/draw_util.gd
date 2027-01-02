@@ -85,3 +85,25 @@ static func item_tile(ci: CanvasItem, rect: Rect2, color: Color, kind: StringNam
 	ci.draw_rect(rect, color)
 	kind_glyph(ci, rect, kind)
 	ci.draw_rect(rect, Color.BLACK, false, 1.5)
+
+
+## Placeholder symbol of a main boss, drawn into `rect` (on the exit of the
+## room before its chamber). Each boss will get its own art; until then
+## `sigil` picks a simple shape: &"bell", anything else a crown.
+static func boss_sigil(ci: CanvasItem, rect: Rect2, sigil: StringName, color: Color) -> void:
+	var p := func(x: float, y: float) -> Vector2: return rect.position + Vector2(x, y) * rect.size
+	var outline := Color(0.08, 0.06, 0.02)
+	if sigil == &"bell":
+		var bell := PackedVector2Array([p.call(0.5, 0.1), p.call(0.66, 0.16), p.call(0.74, 0.34), p.call(0.76, 0.6),
+				p.call(0.9, 0.74), p.call(0.1, 0.74), p.call(0.24, 0.6), p.call(0.26, 0.34), p.call(0.34, 0.16)])
+		ci.draw_colored_polygon(bell, color)
+		bell.append(bell[0])
+		ci.draw_polyline(bell, outline, maxf(1.5, rect.size.x * 0.05))
+		ci.draw_circle(p.call(0.5, 0.84), rect.size.x * 0.08, color)
+		ci.draw_arc(p.call(0.5, 0.84), rect.size.x * 0.08, 0.0, TAU, 16, outline, maxf(1.0, rect.size.x * 0.04))
+		return
+	var crown := PackedVector2Array([p.call(0.12, 0.78), p.call(0.12, 0.3), p.call(0.32, 0.52), p.call(0.5, 0.2),
+			p.call(0.68, 0.52), p.call(0.88, 0.3), p.call(0.88, 0.78)])
+	ci.draw_colored_polygon(crown, color)
+	crown.append(crown[0])
+	ci.draw_polyline(crown, outline, maxf(1.5, rect.size.x * 0.05))

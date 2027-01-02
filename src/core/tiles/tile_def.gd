@@ -25,6 +25,9 @@ extends Resource
 @export var enemies_avoid := false
 ## Shown on the map from the start, even under fog.
 @export var always_visible := false
+## A unit pushed onto this tile takes this much damage and stays where it
+## was (an abyss). 0: a push onto it is blocked like any other.
+@export_range(0, 99) var fall_damage := 0
 ## Run when a unit moves onto the tile.
 @export var on_enter: Array[TileEffect] = []
 ## Run for a unit standing on the tile at the end of every step.

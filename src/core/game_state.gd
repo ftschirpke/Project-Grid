@@ -60,6 +60,9 @@ var health_lost := 0
 var rewards_offered := false
 ## Boss types the player has beaten in this room.
 var defeated_bosses: Array[EnemyDef] = []
+## Pushes waiting for the end of the attack that caused them, so the rest of
+## the attack still lands where it was aimed: [{unit, from, tiles}].
+var pending_pushes: Array[Dictionary] = []
 ## The room was won and the player went back into it: no more win for an
 ## empty room, only entering the exit again (or Enter) ends it.
 var exploring := false
@@ -273,6 +276,12 @@ func damage_unit(unit: Unit, amount: int, source: Unit = null) -> void:
 		return
 	if unit.is_player and rules.player_invulnerable:
 		return
+	var boss_shield := unit.def.boss_shield() if unit.def != null else null
+	if boss_shield != null and boss_shield.absorb(unit, self):
+		emit_event(&"shield_blocked", {"unit": unit, "amount": amount, "pos": unit.pos})
+		if source != null and source.is_player and boss_shield.knockback > 0:
+			pending_pushes.append({"unit": source, "from": unit.pos, "tiles": boss_shield.knockback})
+		return
 	if unit.shield > 0:
 		var blocked := mini(unit.shield, amount)
 		unit.shield -= blocked
@@ -287,6 +296,58 @@ func damage_unit(unit: Unit, amount: int, source: Unit = null) -> void:
 	if hit_by_player and unit.is_alive() and rules.damage_alerts_enemies:
 		alert(unit)
 	emit_event(&"damaged", {"unit": unit, "amount": amount, "pos": unit.pos, "source": source})
+
+
+## Carries out the pushes of the attack that just ended (see pending_pushes).
+func resolve_pushes() -> void:
+	var pushes := pending_pushes.duplicate()
+	pending_pushes.clear()
+	for push: Dictionary in pushes:
+		push_away(push.unit, push.from, push.tiles)
+
+
+## Pushes `unit` up to `tiles` tiles straight away from `from`: along the
+## axis it is farther off on, diagonally when both are equal. It stops before
+## anything that blocks or holds a unit. A tile with fall damage (an abyss)
+## hurts it instead, and it stays.
+func push_away(unit: Unit, from: Vector2i, tiles: int) -> void:
+	var dir := push_direction(from, unit.pos)
+	if dir == Vector2i.ZERO or not unit.is_alive():
+		return
+	var start := unit.pos
+	for i in tiles:
+		var target := unit.pos + dir
+		if not in_bounds(target) or unit_at(target) != null:
+			break
+		var tile := tile_at(target)
+		if tile.fall_damage > 0:
+			emit_event(&"fell", {"unit": unit, "pos": target})
+			damage_unit(unit, tile.fall_damage)
+			break
+		if tile.blocks_movement:
+			break
+		unit.pos = target
+		if unit.is_player:
+			trail.append(target)
+		run_tile_effects(tile.on_enter, unit, target)
+	if unit.pos != start:
+		emit_event(&"pushed", {"unit": unit, "from": start, "to": unit.pos})
+
+
+static func push_direction(from: Vector2i, to: Vector2i) -> Vector2i:
+	var d := to - from
+	if d == Vector2i.ZERO:
+		return d
+	if absi(d.x) > absi(d.y):
+		return Vector2i(signi(d.x), 0)
+	if absi(d.y) > absi(d.x):
+		return Vector2i(0, signi(d.y))
+	return Vector2i(signi(d.x), signi(d.y))
+
+
+## True while a main boss is alive: its chamber's exit does not open.
+func exit_sealed() -> bool:
+	return enemies.any(func(e: Unit) -> bool: return e.is_alive() and e.def != null and e.def.is_main_boss())
 
 
 func stun_unit(unit: Unit, turns: int) -> void:

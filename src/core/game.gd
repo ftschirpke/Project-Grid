@@ -89,6 +89,15 @@ func keep_exploring() -> bool:
 	return true
 
 
+## The main boss the plan puts into the next room of the run, or null. Its
+## symbol stands on this room's exit.
+func upcoming_main_boss() -> EnemyDef:
+	if run.is_last_room():
+		return null
+	var boss := RoomContext.planned_boss(config, enemy_types, run.room_number + 1)
+	return boss if boss != null and boss.is_main_boss() else null
+
+
 ## True once the last room of a run of fixed length is won.
 func is_run_complete() -> bool:
 	return state.status == GameState.Status.WON and run.is_last_room()
@@ -108,6 +117,9 @@ func _next_room_text() -> String:
 	room_is_fallback = false
 	if _room_text != "" or config.room_source == null:
 		return _room_text
+	var boss := RoomContext.planned_boss(config, enemy_types, run.room_number)
+	if boss != null and boss.chamber != "" and FileAccess.file_exists(boss.chamber):
+		return FileAccess.get_file_as_string(boss.chamber)
 	var text := config.room_source.make_room(room_context())
 	room_is_fallback = config.room_source.last_used_fallback
 	if RoomLoader.parse_rows(text).is_empty():
@@ -184,6 +196,7 @@ func use_item(item: ItemDef) -> bool:
 	if not can_use_item(item):
 		return false
 	state.use_item(item)
+	state.resolve_pushes()
 	if state.restart_requested:
 		_restart_room(item)
 		return true

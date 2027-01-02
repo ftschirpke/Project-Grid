@@ -18,6 +18,8 @@ const SHAKE_STRENGTH := 7.0
 const EDGE_TIME := 0.6
 const HIT_RED := Color(0.86, 0.08, 0.12)
 const BLOCK_BLUE := Color(0.3, 0.55, 0.9)
+const SHIELD_GOLD := Color(0.95, 0.72, 0.2)
+const SEALED_LINE := Color(0.02, 0.3, 0.32)
 const SEARCHING_YELLOW := Color(1.0, 0.85, 0.0)
 const AWARENESS_SIGN_SHARE := 0.45
 const AWARENESS_FONT_SHARE := 0.9
@@ -194,6 +196,7 @@ func _draw() -> void:
 	_draw_units(s, ts, font)
 	_draw_flashes()
 	_draw_attackers_of_hover(s, ts, font)
+	_draw_sigil_hover(s, ts, font)
 	_draw_floats(ts, font)
 	draw_rect(Rect2(_origin(), Vector2(s.width, s.height) * ts), Color.BLACK, false, 2.0)
 	draw_set_transform(Vector2.ZERO)
@@ -239,7 +242,42 @@ func _draw_tiles(s: GameState, ts: float, font: Font) -> void:
 				_draw_tile_label(tile, rect, ts, font, 0.4)
 			else:
 				draw_rect(rect, FOG)
+			if tile.is_exit() and (s.is_visible(pos) or s.is_seen(pos)):
+				_draw_exit_marks(s, rect, ts)
 			draw_rect(rect, GRID_LINE, false, 1.0)
+
+
+## A sealed exit (main boss alive) is crossed out; the exit before a main
+## boss's chamber carries the boss's symbol on its usual colour.
+func _draw_exit_marks(s: GameState, rect: Rect2, ts: float) -> void:
+	if s.exit_sealed():
+		var inset := rect.grow(-ts * 0.18)
+		draw_line(inset.position, inset.end, SEALED_LINE, maxf(2.0, ts * 0.08))
+		draw_line(Vector2(inset.end.x, inset.position.y), Vector2(inset.position.x, inset.end.y), SEALED_LINE, maxf(2.0, ts * 0.08))
+		return
+	var boss := game.upcoming_main_boss()
+	if boss != null:
+		DrawUtil.boss_sigil(self, rect.grow(-ts * 0.1), boss.sigil, boss.color)
+
+
+## Hovering an exit that carries a boss symbol names the boss behind it.
+func _draw_sigil_hover(s: GameState, ts: float, font: Font) -> void:
+	if _hover == GameState.NO_TILE or not s.in_bounds(_hover) or not (s.is_visible(_hover) or s.is_seen(_hover)) or not s.tile_at(_hover).is_exit():
+		return
+	var boss := game.upcoming_main_boss()
+	if boss == null:
+		return
+	var text := "%s  -  main boss, next room" % boss.display_name
+	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 16.0
+	var tile := _rect(_hover)
+	var board := Rect2(_origin(), Vector2(s.width, s.height) * ts)
+	var box := Rect2(Vector2(tile.get_center().x - width * 0.5, tile.position.y - 28.0), Vector2(width, 24))
+	box.position.x = clampf(box.position.x, board.position.x, board.end.x - width)
+	if box.position.y < board.position.y:
+		box.position.y = tile.end.y + 4.0
+	draw_rect(box, Color(0.1, 0.1, 0.12, 0.94))
+	draw_rect(box, boss.color, false, 2.0)
+	DrawUtil.text_centered(self, font, box, text, 14, Color.WHITE)
 
 
 func _draw_tile_label(tile: TileDef, rect: Rect2, ts: float, font: Font, alpha: float) -> void:
@@ -408,6 +446,7 @@ func _draw_units(s: GameState, ts: float, font: Font) -> void:
 			draw_rect(rect.grow(3.0), Color(1.0, 0.85, 0.0), false, 3.0)
 		DrawUtil.text_centered(self, font, rect, str(enemy.hp), font_size, Color.WHITE)
 		_draw_awareness(enemy, rect, font)
+		_draw_boss_shield(s, enemy, rect)
 
 	for p in s.projectiles:
 		if not s.is_visible(p.pos):
@@ -421,6 +460,28 @@ func _draw_units(s: GameState, ts: float, font: Font) -> void:
 	draw_rect(player_rect, s.player_color)
 	draw_rect(player_rect, Color.BLACK, false, 1.5)
 	DrawUtil.text_centered(self, font, player_rect, str(maxi(s.player.hp, 0)), font_size, Color.WHITE)
+
+
+## A boss shield: a gold diamond in the top left corner while it holds,
+## otherwise one dot per player move until it is back.
+func _draw_boss_shield(s: GameState, enemy: Unit, rect: Rect2) -> void:
+	var shield := enemy.def.boss_shield()
+	if shield == null:
+		return
+	var r := rect.size.x * 0.16
+	var c := rect.position + Vector2(r * 0.9, r * 0.9)
+	var left := shield.moves_until_back(enemy, s)
+	if left == 0:
+		var diamond := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
+		draw_colored_polygon(diamond, SHIELD_GOLD)
+		diamond.append(diamond[0])
+		draw_polyline(diamond, Color.BLACK, 1.5)
+		return
+	var dot := rect.size.x * 0.1
+	for i in shield.recharge_moves:
+		var pos := Vector2(rect.get_center().x + (i - (shield.recharge_moves - 1) * 0.5) * dot * 2.4, rect.end.y + dot * 1.4)
+		draw_circle(pos, dot, SHIELD_GOLD if i < left else Color(0.3, 0.3, 0.34))
+		draw_arc(pos, dot, 0.0, TAU, 12, Color.BLACK, 1.0)
 
 
 ## "!" on red in the corner of an enemy that sees the player, "?" on yellow
