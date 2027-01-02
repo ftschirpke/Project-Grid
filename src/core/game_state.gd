@@ -58,6 +58,8 @@ var step_count := 0
 var health_lost := 0
 ## The end of room rewards have been offered.
 var rewards_offered := false
+## Boss types the player has beaten in this room.
+var defeated_bosses: Array[EnemyDef] = []
 ## The room was won and the player went back into it: no more win for an
 ## empty room, only entering the exit again (or Enter) ends it.
 var exploring := false
@@ -310,6 +312,8 @@ func remove_dead_enemies() -> void:
 	for e in enemies.duplicate():
 		if not e.is_alive():
 			enemies.erase(e)
+			if e.def != null and e.def.is_boss():
+				defeated_bosses.append(e.def)
 			emit_event(&"died", {"unit": e, "pos": e.pos})
 
 

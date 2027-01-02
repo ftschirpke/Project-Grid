@@ -4,7 +4,8 @@ extends Resource
 ## common option to the rarest. Each item and weapon
 ## slot rolls through RarityPool: a rarity by its weight in data/rarities,
 ## then an item or weapon of that rarity. A room cleared without losing health
-## ("flawless") scales the weights by `flawless_weight_factors`.
+## ("flawless") scales the weights by `flawless_weight_factors`. Beating a
+## boss in the room moves every rolled rarity `boss_tiers_up` steps rarer.
 ## See data/rewards.tres.
 
 @export var title := "Room cleared - pick a reward"
@@ -15,6 +16,8 @@ extends Resource
 @export_range(0, 9) var weapon_count := 1
 ## Rarity id -> factor on its roll weight after a flawless room.
 @export var flawless_weight_factors: Dictionary = {&"rare": 2.0, &"legendary": 3.0}
+## Rarity steps up for item and weapon slots after a boss was beaten.
+@export_range(0, 9) var boss_tiers_up := 1
 ## Ability upgrades: `upgrade_count` of them, picked at random among those
 ## that fit abilities the player has, follow the items.
 @export var upgrades: Array[ChoiceOption] = []
@@ -28,14 +31,20 @@ func factors_for(state: GameState) -> Dictionary:
 	return flawless_weight_factors if state.is_flawless() else {}
 
 
+## Rarity steps up for the room `state` has just cleared.
+func tiers_up_for(state: GameState) -> int:
+	return boss_tiers_up if not state.defeated_bosses.is_empty() else 0
+
+
 ## The reward choice for the room `state` has just cleared, drawing items
 ## from `pool` and weapons from `weapons`. Null if there is nothing to offer.
 func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity], weapons: Array[WeaponDef] = []) -> Choice:
 	var options: Array[ChoiceOption] = []
 	var taken: Array[ItemDef] = []
 	var factors := factors_for(state)
+	var tiers_up := tiers_up_for(state)
 	for i in item_count:
-		var drawn := draw_item(pool, rarities, state.rng, taken, factors)
+		var drawn := draw_item(pool, rarities, state.rng, taken, factors, tiers_up)
 		if drawn == null:
 			break
 		taken.append(drawn)
@@ -44,7 +53,7 @@ func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity]
 		options.append(option)
 	var weapon_pool := WeaponPool.obtainable(weapons, state)
 	for i in weapon_count:
-		var weapon := WeaponPool.roll(weapon_pool, rarities, state.rng, factors)
+		var weapon := WeaponPool.roll(weapon_pool, rarities, state.rng, factors, tiers_up)
 		if weapon == null:
 			break
 		weapon_pool.erase(weapon)
@@ -59,6 +68,8 @@ func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity]
 		return null
 	options = sort_by_rarity(options, rarities)
 	var heading := title + ("  (flawless: better odds)" if state.is_flawless() else "")
+	if tiers_up > 0:
+		heading += "  (boss beaten: rarer rewards)"
 	return Choice.new(heading, options)
 
 
@@ -83,9 +94,9 @@ static func sort_by_rarity(options: Array[ChoiceOption], rarities: Array[Rarity]
 
 
 ## One item of `pool` that is not in `taken`, rolled by rarity.
-static func draw_item(pool: Array[ItemDef], rarities: Array[Rarity], rng: RandomNumberGenerator, taken: Array[ItemDef] = [], factors: Dictionary = {}) -> ItemDef:
+static func draw_item(pool: Array[ItemDef], rarities: Array[Rarity], rng: RandomNumberGenerator, taken: Array[ItemDef] = [], factors: Dictionary = {}, tiers_up := 0) -> ItemDef:
 	var left := pool.filter(func(def: ItemDef) -> bool: return def != null and not taken.has(def))
-	return RarityPool.roll(left, rarities, rng, factors) as ItemDef
+	return RarityPool.roll(left, rarities, rng, factors, tiers_up) as ItemDef
 
 
 ## Up to `count` options from `list` that are available, in random order.

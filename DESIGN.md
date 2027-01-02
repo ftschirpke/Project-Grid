@@ -369,6 +369,15 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   saw the player. Unaware it patrols 3 stops within 3 steps of the exit.
 - **[Default] (2027-01-01)** The countdown to a slam only runs while the player is within
   3 walking steps (`slam_range`).
+- **[Decided] (2027-01-02)** Bosses come in two kinds (`EnemyDef.boss`). **Mini bosses**
+  are strong enemies at the end of a normal generated room; the exit stays open, but
+  beating one moves every rolled rarity of that room's reward one step rarer
+  (`RewardTable.boss_tiers_up`). **Main bosses** get their own chamber with a sealed exit
+  (not built yet); their symbol stands on the exit tiles of the room before.
+- **[Decided] (2027-01-02)** Rooms 1 and 2 of a run end with a mini boss, room 3 with a
+  main boss. The run's **boss plan** (`GameConfig.boss_plan`, editable in the sandbox)
+  names the boss of each room by enemy id. **[Default]** Until a main boss exists the
+  boss of today, now called the **Warden** (a mini boss), ends all three rooms.
 
 ### 8.4 Turret (ranged, 2027-01-01)
 - **[Decided]** Never moves. **[Default]** Fires like the shooter (same projectile, once
@@ -693,7 +702,8 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
   of them start 8 or more walking steps from the player. The others may be closer, never
   adjacent, and the player never takes damage at the start that they cannot prevent.
   Some enemies start in the fog.
-- **[Decided]** The last room of a run is a boss room.
+- **[Decided]** The last room of a run is a boss room. (2027-01-02: every room has the
+  boss the boss plan names, see 8.3.)
 - **[Decided]** Works for any room size; 16x16 for now, a random size within a range later.
   Size does not depend on the length of the run.
 - **[Decided]** Tiles are drawn at a fixed 32 px (see 12.2), with pixel art in mind.
@@ -704,8 +714,9 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
 - **[Default]** Threat: chaser 2, turret 3, kiter 4, boss 8, shooter 0
   (`EnemyDef.threat`, 0 = never generated). Budget 10, plus 4 per room after the first, at most 26 and at most 20 per
   100 tiles of the room.
-- **[Default]** Boss room: the same generator, one boss (`boss_room_only`) near the exit,
-  the rest of the budget in other enemies. An endless run has no boss room.
+- **[Default]** Boss rooms: the same generator, the planned boss near the exit, the rest
+  of the budget in other enemies. Bosses are never drawn as regular enemies. An endless
+  run follows the plan as far as it goes.
 - **[Default]** 1 or 2 pickup tiles per room, 6 or more steps from the start. Hazard and
   slow terrain in small patches, 2 to 6 and up to 5 tiles, the same in every room.
 - **[Default]** Walls grow from a few seeds into straight segments and mostly keep off

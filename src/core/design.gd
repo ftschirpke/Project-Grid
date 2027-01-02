@@ -9,9 +9,9 @@ const MIN_SIZE := 3
 const MAX_SIZE := 40
 ## Format of a saved design. 2 added move types, 3 classes, 4 weapons, 5 made
 ## weapons the only source of abilities, 6 added rarities, 7 generated rooms,
-## 8 idle patterns and the turret and kiter; older files are upgraded when
-## they are loaded (see upgrade()).
-const VERSION := 8
+## 8 idle patterns and the turret and kiter, 9 the boss plan; older files are
+## upgraded when they are loaded (see upgrade()).
+const VERSION := 9
 const UPGRADED_CLASS_NAME := "Custom"
 const UPGRADED_WEAPON_NAME := "Custom"
 
@@ -35,6 +35,8 @@ const UPGRADED_WEAPON_NAME := "Custom"
 @export var player: PlayerConfig
 @export var version := 0
 @export var enemies: Array[EnemyDef] = []
+## Enemy id of the boss of each room of a run (see GameConfig.boss_plan).
+@export var boss_plan: Array[StringName] = []
 @export var tiles: Array[TileDef] = []
 @export var floor_symbol := "."
 @export var player_symbol := "P"
@@ -74,6 +76,7 @@ static func from_defaults(base: GameConfig) -> Design:
 		design.tiles.append(deep_copy(res, memo))
 	for res in ContentLoader.load_dir(base.enemies_dir, EnemyDef):
 		design.enemies.append(deep_copy(res, memo))
+	design.boss_plan = base.boss_plan.duplicate()
 	design.floor_symbol = base.default_tile_symbol
 	design.player_symbol = base.player_symbol
 	design.set_room_text(FileAccess.get_file_as_string(base.room_file))
@@ -143,6 +146,9 @@ static func load_saved(path: String, base: GameConfig = null) -> Design:
 ## Before version 8 enemies stood still until they noticed the player: those
 ## known by id get their default idle pattern, and the default enemy types
 ## the design lacks are added where their symbol is free.
+## Before version 9 there was no boss plan: the design gets the default one.
+## (Its boss, marked `boss_room_only`, becomes a mini boss by itself, see
+## EnemyDef.)
 func upgrade(base: GameConfig = null) -> void:
 	if version >= VERSION:
 		return
@@ -196,7 +202,7 @@ func upgrade(base: GameConfig = null) -> void:
 				var own := _by_id(enemies, res.id) as EnemyDef
 				if own != null:
 					own.threat = res.threat
-					own.boss_room_only = res.boss_room_only
+					own.boss = res.boss
 	if version < 8 and base != null:
 		for res in ContentLoader.load_dir(base.enemies_dir, EnemyDef):
 			var shipped := res as EnemyDef
@@ -208,6 +214,8 @@ func upgrade(base: GameConfig = null) -> void:
 		for tile in tiles:
 			if tile != null and tile.is_exit():
 				tile.enemies_avoid = true
+	if version < 9 and base != null:
+		boss_plan = base.boss_plan.duplicate()
 	version = VERSION
 
 
@@ -273,7 +281,34 @@ func make_config(base: GameConfig) -> GameConfig:
 	config.rules = base.rules.duplicate()
 	apply_testing_aids(config.rules, base.rules)
 	config.player = player
+	config.boss_plan = boss_plan.duplicate()
 	return config
+
+
+## The boss of room `number` (counted from 1) in the plan, among this
+## design's enemies; null for none.
+func planned_boss(number: int) -> EnemyDef:
+	if number < 1 or number > boss_plan.size() or boss_plan[number - 1] == &"":
+		return null
+	return _by_id(enemies, boss_plan[number - 1]) as EnemyDef
+
+
+## Puts `enemy` (null for none) into the plan for room `number`, growing the
+## plan as needed.
+func set_planned_boss(number: int, enemy: EnemyDef) -> void:
+	if number < 1:
+		return
+	while boss_plan.size() < number:
+		boss_plan.append(&"")
+	boss_plan[number - 1] = enemy.id if enemy != null else &""
+
+
+func bosses() -> Array[EnemyDef]:
+	var out: Array[EnemyDef] = []
+	for enemy in enemies:
+		if enemy != null and enemy.is_boss():
+			out.append(enemy)
+	return out
 
 
 ## Sets the switches of the testing aids on `rules`, a copy of `base_rules`.

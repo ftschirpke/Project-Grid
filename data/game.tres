@@ -11,6 +11,7 @@ script = ExtResource("1")
 rules = ExtResource("2")
 player = ExtResource("3")
 rewards = ExtResource("4")
+boss_plan = Array[StringName]([&"boss", &"boss", &"boss"])
 room_file = "res://data/rooms/room_01.txt"
 room_source = ExtResource("5")
 tiles_dir = "res://data/tiles"

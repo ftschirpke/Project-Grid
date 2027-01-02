@@ -33,7 +33,7 @@ avoid_hazards = true
 [resource]
 script = ExtResource("1")
 id = &"boss"
-display_name = "Boss"
+display_name = "Warden"
 symbol = "B"
 color = Color(0.4, 0, 0.35, 1)
 max_health = 6
@@ -42,4 +42,4 @@ pursuit_steps = 3
 behavior = SubResource("behavior")
 idle = SubResource("idle")
 threat = 8
-boss_room_only = true
+boss = 1

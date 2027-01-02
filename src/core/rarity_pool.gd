@@ -4,14 +4,17 @@ extends RefCounted
 ## in two steps: first a rarity by its roll weight, then one piece of that
 ## rarity, all equally likely. Rarities without any content are left out of
 ## the roll. `factors` (rarity id -> number) scale single weights, e.g. to
-## make rare rewards likelier after a flawless room.
+## make rare rewards likelier after a flawless room. `tiers_up` moves the
+## rolled rarity that many steps towards the rarest one that has content
+## (after beating a mini boss, for example).
 
 
-static func roll(content: Array, rarities: Array[Rarity], rng: RandomNumberGenerator, factors: Dictionary = {}) -> Resource:
+static func roll(content: Array, rarities: Array[Rarity], rng: RandomNumberGenerator, factors: Dictionary = {}, tiers_up := 0) -> Resource:
 	var tiers := _rollable_tiers(content, rarities, factors)
 	if tiers.is_empty():
 		return null
-	var picked: Array = _roll_tier(tiers, rng).content
+	var rolled := tiers.find(_roll_tier(tiers, rng))
+	var picked: Array = tiers[mini(rolled + maxi(tiers_up, 0), tiers.size() - 1)].content
 	return picked[rng.randi_range(0, picked.size() - 1)]
 
 
