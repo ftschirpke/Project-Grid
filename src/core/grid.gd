@@ -67,6 +67,14 @@ static func offset_name(offset: Vector2i) -> String:
 	return ", ".join(parts)
 
 
+## The eight tiles around `pos`, orthogonal ones first.
+static func neighbors8(pos: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for offset: Vector2i in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+		out.append(pos + offset)
+	return out
+
+
 static func manhattan(a: Vector2i, b: Vector2i) -> int:
 	return absi(a.x - b.x) + absi(a.y - b.y)
 

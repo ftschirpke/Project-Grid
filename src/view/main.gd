@@ -522,6 +522,9 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 			if state.is_visible(data.pos):
 				_board.float_text(data.pos, "crumbles", BoardView.SHIELD_GOLD)
 				_add_log("A pillar crumbles")
+		&"tiles_changed":
+			_board.flash(data.tiles, Color(0.1, 0.13, 0.25))
+			_add_log("The ground gives way")
 		&"crashed":
 			if state.is_visible(data.pos):
 				_board.float_text(data.pos, "crash!", BoardView.SHIELD_GOLD)

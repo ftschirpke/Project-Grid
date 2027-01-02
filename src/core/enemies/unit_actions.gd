@@ -157,3 +157,83 @@ class Summon extends UnitAction:
 	func execute(_unit: Unit, state: GameState) -> void:
 		for pos in positions:
 			state.spawn_enemy(def, pos)
+
+
+## Throw a minion onto the marked tile: whoever stands there takes the
+## damage, then the minion lands there or on the nearest free tile next to it.
+class Throw extends UnitAction:
+	var tiles: Array[Vector2i]
+	var damage: int
+	var minion: EnemyDef
+
+	func _init(marked: Array[Vector2i], amount: int, thrown: EnemyDef) -> void:
+		tiles = marked
+		damage = amount
+		minion = thrown
+
+	func execute(unit: Unit, state: GameState) -> void:
+		unit.telegraph = []
+		unit.telegraph_damage = 0
+		if tiles.is_empty():
+			return
+		state.emit_event(&"attack", {"unit": unit, "tiles": tiles})
+		for target in state.targets_on(tiles, unit):
+			state.damage_unit(target, damage, unit)
+		var landing := tiles[0]
+		for pos: Vector2i in [landing] + Grid.neighbors8(landing):
+			if state.spawn_enemy(minion, pos) != null:
+				return
+
+
+## Jump onto the marked square: hit everyone on it, land in the middle or on
+## another free marked tile, then rest.
+class Leap extends UnitAction:
+	var tiles: Array[Vector2i]
+	var damage: int
+	var rest: int
+
+	func _init(marked: Array[Vector2i], amount: int, rest_actions: int) -> void:
+		tiles = marked
+		damage = amount
+		rest = rest_actions
+
+	func execute(unit: Unit, state: GameState) -> void:
+		unit.telegraph = []
+		unit.telegraph_damage = 0
+		if tiles.is_empty():
+			return
+		state.emit_event(&"attack", {"unit": unit, "tiles": tiles})
+		for target in state.targets_on(tiles, unit):
+			state.damage_unit(target, damage, unit)
+		var middle := tiles[tiles.size() / 2]
+		var spots := [middle] + tiles
+		for pos: Vector2i in spots:
+			if state.can_enemy_enter(pos, unit):
+				unit.pos = pos
+				break
+		if rest > 0:
+			state.stun_unit(unit, rest)
+
+
+## Turn every tile of one type into another, except where someone stands.
+class ChangeTiles extends UnitAction:
+	var from_id: StringName
+	var to_id: StringName
+
+	func _init(from_tile: StringName, to_tile: StringName) -> void:
+		from_id = from_tile
+		to_id = to_tile
+
+	func execute(_unit: Unit, state: GameState) -> void:
+		var into := state.tile_type(to_id)
+		if into == null:
+			return
+		var changed: Array[Vector2i] = []
+		for y in state.height:
+			for x in state.width:
+				var pos := Vector2i(x, y)
+				if state.tile_at(pos).id == from_id and state.unit_at(pos) == null:
+					state.set_tile(pos, into)
+					changed.append(pos)
+		if not changed.is_empty():
+			state.emit_event(&"tiles_changed", {"tiles": changed, "to": to_id})

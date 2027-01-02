@@ -1,0 +1,15 @@
+; Chamber of Patchwork (main boss): Patchwork throws gnomes from a raised
+; platform, reached over two bridges (H). Each gnome cage (Q) destroyed slows
+; the throws. Below half health the bridges fall and Patchwork leaps down.
+; V abyss   E exit, sealed while Patchwork lives   F Patchwork   P player start
+#######EEE#######
+#VVV.........VVV#
+#VVV....F....VVV#
+#VVV.........VVV#
+#VVVVVHVVVHVVVVV#
+#Q.............Q#
+#...............#
+#..#.........#..#
+#...............#
+#.......P.......#
+#################

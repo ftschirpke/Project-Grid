@@ -427,6 +427,14 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   column (2 damage, up to 12 tiles). Hits glance off it except for 4 player moves after
   each of its strikes (`exposed_moves`). A **pillar** (tile `breaks_after_hits`) cracks on
   the first hit of the beam and crumbles on the second, so cover runs out.
+- **[Decided] (2027-01-02)** **Patchwork** (main boss, German working title "Flickwerk",
+  after Oskar's Frankenstein idea): stands on a raised platform over the abyss, reached
+  over two bridges. It throws a **gnome** at the tile the player stands on (1 damage, the
+  gnome lands there and chases; `ThrowAttack`). The gnomes come out of two **gnome cages**
+  (enemies with 2 health): each cage broken adds an action between throws, with none left
+  it stops. From half health the bridges fall (`CollapseAttack`) and it **leaps** onto the
+  3x3 around the player (2 damage, then it rests one action; `LeapAttack`). **[Default]**
+  It takes one tile, not 2x2 as in the mockup: units are one tile for now.
 - **[Decided] (2027-01-02)** The sandbox has a **Bosses** tab: the boss plan per room,
   and per enemy type whether it is a boss (none, mini, main), its numbers, what it does
   between attacks, its shield and its attacks (add, remove, tune). A new kind of attack is a script

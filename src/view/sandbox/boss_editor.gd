@@ -15,6 +15,9 @@ const ATTACK_KINDS := {
 	"Charge": preload("res://src/core/enemies/attacks/charge_attack.gd"),
 	"Summon": preload("res://src/core/enemies/attacks/summon_attack.gd"),
 	"Echo": preload("res://src/core/enemies/attacks/echo_attack.gd"),
+	"Throw": preload("res://src/core/enemies/attacks/throw_attack.gd"),
+	"Leap": preload("res://src/core/enemies/attacks/leap_attack.gd"),
+	"Collapse": preload("res://src/core/enemies/attacks/collapse_attack.gd"),
 }
 ## Labels of EnemyDef.BossKind, in its order.
 const KIND_NAMES: Array[String] = ["No boss", "Mini boss", "Main boss"]
@@ -137,7 +140,9 @@ func _add_enemy(enemy: EnemyDef) -> void:
 		PropertyForm.add_fields(shield_fields, behavior.shield, changed.emit)
 	for i in behavior.attacks.size():
 		_add_attack(detail, behavior, i)
-	var adders := HBoxContainer.new()
+	# Wraps: there are more kinds of attack than fit in one row.
+	var adders := HFlowContainer.new()
+	adders.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for kind: String in ATTACK_KINDS:
 		adders.add_child(Ui.button("+ %s attack" % kind, func() -> void:
 			behavior.attacks.append(ATTACK_KINDS[kind].new())

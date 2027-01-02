@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/enemies/behaviors/boss_behavior.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/boss_attack.gd" id="3"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/collapse_attack.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/leap_attack.gd" id="5"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/throw_attack.gd" id="6"]
+[ext_resource type="Resource" path="res://data/enemies/gnome.tres" id="7"]
+
+[sub_resource type="Resource" id="collapse"]
+script = ExtResource("4")
+below_health_percent = 50
+from_tile = &"bridge"
+to_tile = &"abyss"
+
+[sub_resource type="Resource" id="leap"]
+script = ExtResource("5")
+interval = 3
+damage = 2
+below_health_percent = 50
+radius = 1
+reach = 12
+rest = 1
+
+[sub_resource type="Resource" id="throw"]
+script = ExtResource("6")
+interval = 2
+damage = 1
+minion = ExtResource("7")
+cage_id = &"gnome_cage"
+slowdown_per_cage = 1
+reach = 9
+
+[sub_resource type="Resource" id="behavior"]
+script = ExtResource("2")
+attacks = Array[ExtResource("3")]([SubResource("collapse"), SubResource("leap"), SubResource("throw")])
+
+[resource]
+script = ExtResource("1")
+id = &"patchwork"
+display_name = "Patchwork"
+symbol = "F"
+color = Color(0.25, 0.42, 0.18, 1)
+max_health = 10
+sight_range = 14.0
+pursuit_steps = 3
+behavior = SubResource("behavior")
+threat = 10
+boss = 2
+chamber = "res://data/rooms/chamber_patchwork.txt"
+sigil = &"patch"

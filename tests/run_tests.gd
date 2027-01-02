@@ -1403,6 +1403,65 @@ func test_eye_plays_its_chamber() -> void:
 	check(game.state.exit_sealed() and game.state.enemies.any(func(e: Unit) -> bool: return e.def.id == &"eye"), "the eye seals the exit")
 
 
+func test_patchwork_throws_gnomes_while_cages_stand() -> void:
+	var game := quiet("Q.......Q\n.........\n.P.....F.")
+	var state := game.state
+	state.player.hp = 99
+	var patchwork: Unit = state.enemies.filter(func(e: Unit) -> bool: return e.def.id == &"patchwork")[0]
+	var gnomes := func() -> int: return state.enemies.filter(func(e: Unit) -> bool: return e.def.id == &"gnome").size()
+	for i in 6:
+		stand_still(game)
+		if gnomes.call() > 0:
+			break
+	eq(gnomes.call(), 1, "a gnome lands")
+	eq(state.player.hp, 98, "on the player, for 1 damage")
+	var throw := (patchwork.def.behavior as BossBehavior).attacks[2] as ThrowAttack
+	eq(throw.interval_for(patchwork, state), 2, "both cages stand: every 2 actions")
+	var cages := state.enemies.filter(func(e: Unit) -> bool: return e.def.id == &"gnome_cage")
+	cages[0].hp = 0
+	state.remove_dead_enemies()
+	eq(throw.interval_for(patchwork, state), 3, "one cage broken: every 3")
+	cages[1].hp = 0
+	state.remove_dead_enemies()
+	eq(throw.in_reach(patchwork, state), false, "no cage left: no more gnomes")
+
+
+func test_patchwork_leaps_and_the_bridges_fall_in_phase_two() -> void:
+	var game := quiet("P.H.H...F")
+	var state := game.state
+	var patchwork := state.enemies[0]
+	var parts := patchwork.def.behavior as BossBehavior
+	var collapse := parts.attacks[0] as CollapseAttack
+	var leap := parts.attacks[1] as LeapAttack
+	eq([collapse.usable(patchwork), leap.usable(patchwork)], [false, false], "above half health: no leap, the bridges hold")
+	patchwork.hp = patchwork.max_hp / 2
+	eq([collapse.usable(patchwork), leap.usable(patchwork)], [true, true], "at half health both are on")
+	state.player.pos = Vector2i(2, 0)
+	collapse.act(patchwork, state).execute(patchwork, state)
+	eq([state.tile_at(Vector2i(2, 0)).id, state.tile_at(Vector2i(4, 0)).id], [&"bridge", &"abyss"], "the bridges fall, except where someone stands")
+	eq(collapse.is_due(patchwork, state), false, "only once")
+	state.player.pos = Vector2i(6, 0)
+	state.player.hp = 5
+	patchwork.telegraph = leap.tiles(patchwork, state)
+	leap.strike(patchwork, state).execute(patchwork, state)
+	eq(state.player.hp, 3, "the leap hits for 2")
+	check(Grid.manhattan(patchwork.pos, state.player.pos) == 1 and patchwork.stun == 1, "it lands next to the player and rests")
+
+
+func test_patchwork_plays_its_chamber() -> void:
+	var cfg: GameConfig = _shipped.duplicate()
+	cfg.rewards = null
+	cfg.boss_plan = [&"patchwork"] as Array[StringName]
+	cfg.rules = _shipped.rules.duplicate()
+	cfg.rules.rooms_per_run = 1
+	var game := Game.new(cfg)
+	var ids := game.state.enemies.map(func(e: Unit) -> StringName: return e.def.id)
+	ids.sort()
+	eq(ids, [&"gnome_cage", &"gnome_cage", &"patchwork"], "patchwork and two gnome cages")
+	eq([game.state.width, game.state.height, game.state.tile_at(Vector2i(6, 4)).id], [17, 11, &"bridge"], "in its chamber with the bridges")
+	check(game.state.exit_sealed(), "the exit is sealed")
+
+
 func test_slam_countdown_waits_for_player_in_range() -> void:
 	var game := quiet("E.B....P")
 	var boss := game.state.enemies[0]
@@ -3376,8 +3435,8 @@ func test_validator_rejects_broken_rooms() -> void:
 	check(mentions(RoomValidator.problems(SOUND_ROOM, room_context(1, 1), generated_source(), left_out), "unplaced"), "an unplaced demand")
 
 
-const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_belladonna": 10, &"ram": 8, &"pack_alpha": 8, &"mirror_shade": 8, &"eye": 10}
-const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_belladonna": EnemyDef.BossKind.MAIN, &"ram": EnemyDef.BossKind.MINI, &"pack_alpha": EnemyDef.BossKind.MINI, &"mirror_shade": EnemyDef.BossKind.MINI, &"eye": EnemyDef.BossKind.MAIN}
+const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_belladonna": 10, &"ram": 8, &"pack_alpha": 8, &"mirror_shade": 8, &"eye": 10, &"gnome": 0, &"gnome_cage": 0, &"patchwork": 10}
+const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_belladonna": EnemyDef.BossKind.MAIN, &"ram": EnemyDef.BossKind.MINI, &"pack_alpha": EnemyDef.BossKind.MINI, &"mirror_shade": EnemyDef.BossKind.MINI, &"eye": EnemyDef.BossKind.MAIN, &"gnome": EnemyDef.BossKind.NONE, &"gnome_cage": EnemyDef.BossKind.NONE, &"patchwork": EnemyDef.BossKind.MAIN}
 
 
 func enemy_values(enemies: Array[EnemyDef], property: StringName) -> Dictionary:
@@ -3393,7 +3452,7 @@ func test_shipped_enemies_have_threat() -> void:
 		firing_range[enemy.id] = enemy.behavior.firing_range()
 	eq(enemy_values(_enemies, &"threat"), SHIPPED_THREAT, "threat; the shooter is kept out of generated rooms")
 	eq(enemy_values(_enemies, &"boss"), SHIPPED_BOSS, "the warden is a mini boss, the death belladonna a main boss, the others are no bosses")
-	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_belladonna": 0, &"ram": 0, &"pack_alpha": 0, &"mirror_shade": 0, &"eye": 0}, "the ranged types fire along a lane")
+	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_belladonna": 0, &"ram": 0, &"pack_alpha": 0, &"mirror_shade": 0, &"eye": 0, &"gnome": 0, &"gnome_cage": 0, &"patchwork": 0}, "the ranged types fire along a lane")
 	var shooting := ShootBehavior.new()
 	shooting.max_range = 5
 	var boss := BossBehavior.new()
