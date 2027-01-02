@@ -28,6 +28,9 @@ const LEGACY_SLAM := {&"slam_interval": &"interval", &"slam_radius": &"radius", 
 ## a new position) before it may mark the next attack. Without it a boss
 ## whose attacks are always due never moves.
 @export var moves_after_strike := false
+## Keeps attacking while the player is out of sight (an eye that watches the
+## whole room); otherwise it only searches with `base`.
+@export var attacks_unseen := false
 ## When the boss dies, every other enemy skips this many actions (a pack
 ## that loses its leader).
 @export_range(0, 9) var followers_stunned_on_death := 0
@@ -44,10 +47,11 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 	var armed: int = unit.memory.get(ARMED, -1)
 	if armed >= 0:
 		unit.memory[ARMED] = -1
-		unit.memory[STRUCK_AT] = state.step_count
+		var attack: BossAttack = attacks[armed] if armed < attacks.size() else null
+		if attack == null or attack.opens_boss:
+			unit.memory[STRUCK_AT] = state.step_count
 		if moves_after_strike:
 			unit.memory[REPOSITION] = true
-		var attack: BossAttack = attacks[armed] if armed < attacks.size() else null
 		if attack == null:
 			return UnitActions.Attack.new(unit.telegraph.duplicate(), unit.telegraph_damage)
 		return attack.strike(unit, state)
@@ -91,6 +95,8 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 
 
 func search(unit: Unit, state: GameState) -> UnitAction:
+	if attacks_unseen:
+		return decide(unit, state)
 	return base.search(unit, state) if base != null else null
 
 

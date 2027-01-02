@@ -434,8 +434,11 @@ func _draw_telegraphs(s: GameState) -> void:
 		var color := enemy.def.color if enemy.def != null else HIT_RED
 		var inset := 2.0 + (slot % 4) * maxf(3.0, ts * 0.08)
 		slot += 1
+		# A main boss's attack shows on every known tile: in its chamber the
+		# player must see the whole danger (and the shadows) to dodge.
+		var main_boss := enemy.def != null and enemy.def.is_main_boss()
 		for pos in enemy.telegraph:
-			if not s.is_visible(pos):
+			if not s.is_visible(pos) and not (main_boss and s.is_seen(pos)):
 				continue
 			var rect := _rect(pos, inset)
 			draw_rect(rect, Color(color, 0.2))

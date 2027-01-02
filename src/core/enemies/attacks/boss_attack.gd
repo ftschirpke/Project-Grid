@@ -15,6 +15,10 @@ extends Resource
 @export_range(1, 100) var below_health_percent := 100
 
 
+## A strike of this attack opens the boss up (see BossBehavior.exposed_moves).
+@export var opens_boss := true
+
+
 func usable(unit: Unit) -> bool:
 	return unit.hp * 100 <= unit.max_hp * below_health_percent
 

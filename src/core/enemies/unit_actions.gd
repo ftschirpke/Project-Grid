@@ -277,3 +277,38 @@ class ChangeTiles extends UnitAction:
 					changed.append(pos)
 		if not changed.is_empty():
 			state.emit_event(&"tiles_changed", {"tiles": changed, "to": to_id})
+
+
+## A gaze over the marked tiles: everyone still there takes the damage. A
+## player out of sight behind a breaking tile (a pillar) cracks it instead.
+class Gaze extends UnitAction:
+	var tiles: Array[Vector2i]
+	var damage: int
+
+	func _init(marked: Array[Vector2i], amount: int) -> void:
+		tiles = marked
+		damage = amount
+
+	func execute(unit: Unit, state: GameState) -> void:
+		UnitActions.clear_telegraph(unit)
+		state.emit_event(&"gaze", {"unit": unit, "tiles": tiles})
+		for target in state.targets_on(tiles, unit):
+			state.damage_unit(target, damage, unit)
+		var player := state.player
+		if not tiles.has(player.pos):
+			var cover := GazeAttack.shelter(state, unit.pos, player.pos)
+			if cover != GameState.NO_TILE:
+				state.hit_tile(cover)
+
+
+## Short beams at the given tiles: each takes a hit (see GameState.hit_tile).
+class CrackTiles extends UnitAction:
+	var targets: Array[Vector2i]
+
+	func _init(tiles: Array[Vector2i]) -> void:
+		targets = tiles
+
+	func execute(unit: Unit, state: GameState) -> void:
+		state.emit_event(&"attack", {"unit": unit, "tiles": targets})
+		for pos in targets:
+			state.hit_tile(pos)

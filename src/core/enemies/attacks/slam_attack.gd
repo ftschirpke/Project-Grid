@@ -5,6 +5,10 @@ extends BossAttack
 
 @export_range(1, 9) var radius := 1
 @export_range(1, 99) var reach := 3
+## Tiles everyone hit is pushed away from the boss, and the damage of a slam
+## into a wall or pillar (a blink that throws the player off).
+@export_range(0, 9) var push := 0
+@export_range(0, 9) var impact := 0
 
 
 func in_reach(unit: Unit, state: GameState) -> bool:
@@ -20,3 +24,11 @@ func tiles(unit: Unit, state: GameState) -> Array[Vector2i]:
 			if state.in_bounds(pos) and not state.tile_at(pos).blocks_movement:
 				out.append(pos)
 	return out
+
+
+func push_tiles() -> int:
+	return push
+
+
+func impact_damage() -> int:
+	return impact

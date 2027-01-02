@@ -522,6 +522,13 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 				_add_log("%s comes running" % data.unit.display_name())
 		&"followers_scattered":
 			_add_log("%s falls: the others scatter" % data.unit.display_name())
+		&"gaze":
+			_board.flash(data.tiles, Color(data.unit.def.color, 0.8))
+			_add_log("%s looks around" % data.unit.display_name())
+		&"tile_cracked":
+			if state.is_visible(data.pos) or state.is_seen(data.pos):
+				_board.flash([data.pos], BoardView.SHIELD_GOLD)
+				_board.float_text(data.pos, "crack", BoardView.SHIELD_GOLD)
 		&"tile_broke":
 			if state.is_visible(data.pos):
 				_board.float_text(data.pos, "crumbles", BoardView.SHIELD_GOLD)

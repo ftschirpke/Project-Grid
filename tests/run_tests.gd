@@ -1452,16 +1452,62 @@ func test_eye_only_takes_damage_after_striking() -> void:
 	var state := game.state
 	var eye := state.enemies[0]
 	var parts := eye.def.behavior as BossBehavior
-	eq(parts.exposed_moves, 4, "the eye opens for 4 moves after a strike")
+	eq(parts.exposed_moves, 3, "the eye opens for 3 moves after a gaze")
 	var health := eye.hp
 	state.damage_unit(eye, 2, state.player)
 	eq(eye.hp, health, "closed: the hit glances off")
 	eye.memory[BossBehavior.STRUCK_AT] = state.step_count
 	state.damage_unit(eye, 2, state.player)
 	eq(eye.hp, health - 2, "right after its strike it takes damage")
-	state.step_count += 5
+	state.step_count += 4
 	state.damage_unit(eye, 2, state.player)
-	eq(eye.hp, health - 2, "5 moves later it is closed again")
+	eq(eye.hp, health - 2, "4 moves later it is closed again")
+
+
+func test_gaze_sweeps_the_players_quarter_but_not_the_shadows() -> void:
+	var game := quiet(".......\n...I...\n...Y...\n.......\n..P....")
+	var state := game.state
+	var eye := state.enemies[0]
+	var gaze := GazeAttack.new()
+	var seen := gaze.tiles(eye, state)
+	check(seen.has(Vector2i(2, 4)) and seen.has(Vector2i(3, 3)), "the player is further off downwards: the lower quarter is in sight")
+	check(not seen.has(Vector2i(3, 0)) and not seen.has(Vector2i(0, 2)), "the other quarters are not")
+	check(GazeAttack.in_cone(eye.pos, Vector2i(5, 4), Vector2i.DOWN) and not GazeAttack.in_cone(eye.pos, Vector2i(6, 3), Vector2i.DOWN), "a cone 90 degrees wide")
+	eye.hp = eye.max_hp / 2
+	var both := gaze.tiles(eye, state)
+	check(both.has(Vector2i(2, 0)) and not both.has(Vector2i(3, 0)), "in phase 2 it also looks up, where the pillar casts a shadow")
+
+
+func test_a_gaze_hurts_in_sight_and_cracks_the_sheltering_pillar() -> void:
+	var game := quiet(".......\n...Y...\n.......\n...I...\n...P...")
+	var state := game.state
+	state.player.hp = 9
+	var eye := state.enemies[0]
+	var gaze := GazeAttack.new()
+	var marked := gaze.tiles(eye, state)
+	eq(marked.has(Vector2i(3, 4)), false, "the player behind the pillar is in its shadow")
+	UnitActions.Gaze.new(marked, 2).execute(eye, state)
+	eq([state.player.hp, state.tile_hits.get(Vector2i(3, 3), 0)], [9, 1], "unhurt, but the pillar that saved them cracks")
+	UnitActions.Gaze.new(marked, 2).execute(eye, state)
+	eq(state.tile_at(Vector2i(3, 3)).id, &"floor", "the second time it crumbles")
+	marked = gaze.tiles(eye, state)
+	UnitActions.Gaze.new(marked, 2).execute(eye, state)
+	eq(state.player.hp, 7, "now the gaze finds them: 2 damage")
+
+
+func test_eye_keeps_watching_and_blinks_off_who_stands_next_to_it() -> void:
+	var eye_def: EnemyDef = load("res://data/enemies/eye.tres")
+	var parts := eye_def.behavior as BossBehavior
+	check(parts.attacks_unseen and eye_def.pursuit_steps >= 99, "it keeps attacking when it cannot see the player")
+	var blink := parts.attacks[2] as SlamAttack
+	eq([blink.damage, blink.push, blink.impact, blink.opens_boss], [0, 2, 2, false], "the blink: no damage, a push of 2 with slams, and it does not open the eye")
+	var crack := parts.attacks[0] as PillarCrackAttack
+	var game := quiet("I......\n.......\n...Y...\n.....II\n....P..")
+	var eye := game.state.enemies[0]
+	eye.memory[GazeAttack.GAZED_AT] = true
+	eye.hp = eye.max_hp / 2
+	crack.act(eye, game.state).execute(eye, game.state)
+	eq([game.state.tile_hits.get(Vector2i(5, 3), 0), game.state.tile_hits.get(Vector2i(6, 3), 0), game.state.tile_hits.get(Vector2i(0, 0), 0)], [1, 1, 1], "in phase 2 the pillars nearest to the player crack after each gaze")
 
 
 func test_eye_plays_its_chamber() -> void:

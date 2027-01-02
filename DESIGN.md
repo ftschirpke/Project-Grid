@@ -434,12 +434,22 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   walks the player's moves of each turn mirrored left to right (`MirrorBehavior`), into
   hazards too, so the player can steer it. Every ability the player fires is marked again
   around the shade, mirrored, and hits for 1 on its next action (`EchoAttack`).
-- **[Decided] (2027-01-02)** **The Eye** (main boss, German working title "Das Auge"): sits
-  in the middle of a square chamber with pillars in a checker pattern. It glares on the
-  3x3 around it when the player comes within 2 steps, and beams along the player's row or
-  column (2 damage, up to 12 tiles). Hits glance off it except for 4 player moves after
-  each of its strikes (`exposed_moves`). A **pillar** (tile `breaks_after_hits`) cracks on
-  the first hit of the beam and crumbles on the second, so cover runs out.
+- **[Decided] (2027-01-02)** **The Eye** (main boss, German working title "Das Auge"). Reworked
+  after the first playtest (it was beaten in moments and the pillars were decoration):
+  a fight about lines of sight.
+  - **Gaze** (`GazeAttack`, every other action): it marks every tile it can see in the
+    quarter of the room the player is in (a 90 degree cone); the shadows behind pillars
+    stay free. On its next action everyone still in sight takes 2 damage.
+  - A pillar that shelters the player from a gaze **cracks**, the second time it
+    crumbles, so the player has to move from pillar to pillar.
+  - After each gaze it is **open for 3 player moves** (`exposed_moves`); otherwise hits
+    glance off (blue bubble). It keeps watching when it cannot see the player.
+  - **Blink**: whoever stands next to it is pushed 2 tiles away, 2 damage on a slam; it
+    does not open the eye, so camping next to it does not pay.
+  - **Phase 2** (from half health): it gazes into the opposite quarter too, and after each
+    gaze the 3 pillars nearest to the player crack (`PillarCrackAttack`).
+  - Chamber with 12 pillars spread evenly, so a shadow is at most two moves away; 8
+    health. A main boss's telegraph shows on every known tile of its chamber.
 - **[Decided] (2027-01-02)** **Patchwork** (main boss, German working title "Flickwerk",
   after Oskar's Frankenstein idea): stands on a raised platform over the abyss, reached
   over two bridges. It throws a **gnome** at the tile the player stands on (1 damage, the
