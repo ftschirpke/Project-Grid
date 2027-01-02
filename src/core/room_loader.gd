@@ -51,7 +51,6 @@ static func build(config: GameConfig, text: String, tile_types: Array[TileDef], 
 			if tile.always_visible:
 				state.seen_tiles[pos] = true
 
-	state.player.prev_pos = state.player.pos
 	state.trail.append(state.player.pos)
 	state.classes = config.player.classes.duplicate()
 	state.moves = config.player.move_list()
@@ -74,7 +73,6 @@ static func _make_enemy(def: EnemyDef, pos: Vector2i) -> Unit:
 	var unit := Unit.new()
 	unit.def = def
 	unit.pos = pos
-	unit.prev_pos = pos
 	unit.post = pos
 	unit.max_hp = def.max_health
 	unit.hp = def.max_health

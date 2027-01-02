@@ -203,14 +203,16 @@ func test_crowd_never_shares_a_tile() -> void:
 	var game := arena("e.s.e.k\n.......\ns.%.%.e\n...P...\ne.%.%.s\n.......\nk.e.s.e", types)
 	var shared := 0
 	var moved := 0
+	var before := {}
 	for c in "URDDLLUURRDDLURD":
 		moves(game, c)
 		var taken := {}
 		for unit in game.state.all_units():
 			if taken.has(unit.pos):
 				shared += 1
-			if unit.pos != unit.prev_pos:
+			if before.get(unit, unit.pos) != unit.pos:
 				moved += 1
+			before[unit] = unit.pos
 			taken[unit.pos] = true
 	check(moved > 20, "the crowd is on the move (%d)" % moved)
 	eq(shared, 0, "one unit per tile at every turn end")
@@ -384,3 +386,9 @@ func test_idle_enemy_never_heads_for_the_exit() -> void:
 		idle.set("rest_steps", 0)
 		var game := arena("P#.e..E", [idler(idle)], {"terrain_affects_enemies": false})
 		eq(columns(watch(game, 60)).max(), 5, "%s stops in front of it" % kind.get_global_name())
+
+
+func test_enemy_walks_around_the_exit() -> void:
+	for terrain_rule: bool in [true, false]:
+		var game := arena("PEe\n...", [enemy_type(melee())], {"terrain_affects_enemies": terrain_rule})
+		eq(watch(game, 2), [Vector2i(2, 1), Vector2i(1, 1)] as Array[Vector2i], "terrain affects enemies: %s" % terrain_rule)

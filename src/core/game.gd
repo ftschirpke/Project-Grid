@@ -258,9 +258,10 @@ func resume_enemy_phase() -> bool:
 	return true
 
 
-## Applies option `index` of the open pick-one-of-N choice.
+## Applies option `index` of the open pick-one-of-N choice. Not before a
+## pending enemy phase has run.
 func choose(index: int) -> bool:
-	return state.resolve_choice(index)
+	return not is_enemy_phase_pending() and state.resolve_choice(index)
 
 
 ## What a step in direction `dir` would do right now. See preview_offset().
@@ -360,7 +361,7 @@ func _run_step(ctx: StepContext, from := 0) -> bool:
 	var phases := config.rules.phases
 	if from == 0:
 		ctx.ends_turn = state.turn_step + 1 >= moves_per_turn()
-		state.begin_step()
+		state.step_count += 1
 	for i in range(from, phases.size()):
 		if state.status != GameState.Status.PLAYING:
 			break

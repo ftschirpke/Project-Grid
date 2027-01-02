@@ -14,7 +14,6 @@ func on_use(state: GameState) -> void:
 	if to == GameState.NO_TILE:
 		return
 	state.player.pos = to
-	state.player.prev_pos = to
 	state.trail.append(to)
 	state.emit_event(&"teleported", {"from": from, "to": to})
 

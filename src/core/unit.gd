@@ -5,7 +5,6 @@ extends RefCounted
 var is_player := false
 var def: EnemyDef ## null for the player
 var pos := Vector2i.ZERO
-var prev_pos := Vector2i.ZERO ## position at the start of the current step
 var hp := 1
 var max_hp := 1
 ## Blocks this many points of damage before health is lost.

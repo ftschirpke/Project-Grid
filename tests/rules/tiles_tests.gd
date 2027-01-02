@@ -269,3 +269,36 @@ func test_player_starts_as_configured() -> void:
 	game.restart()
 	var state := game.state
 	eq([state.player.hp, state.player.max_hp, state.vision_radius, state.player_color], [7, 7, 2.5, Color.ORANGE], "health, vision and colour")
+
+
+func test_pickup_waits_for_the_enemy_phase() -> void:
+	var option := pick()
+	var game := with_tile(quiet("P..c"), Vector2i(1, 0), entering(pickup([option])))
+	game.pause_before_enemies = true
+	moves(game, "R")
+	eq([game.is_enemy_phase_pending(), game.choose(0), option.applied], [true, false, 0], "no pick before the enemies acted")
+	game.resume_enemy_phase()
+	eq([game.choose(0), option.applied], [true, 1], "pick afterwards")
+
+
+func test_player_killed_on_a_pickup_gets_nothing() -> void:
+	var spot := Vector2i(1, 0)
+	var option := pick()
+	var game := with_tile(quiet("P.c"), spot, entering(pickup([option])))
+	scripted(game.state.enemies[0], [UnitActions.Attack.new([spot] as Array[Vector2i], 99)])
+	moves(game, "R")
+	eq(game.state.status, GameState.Status.LOST, "killed in the step onto the pickup")
+	eq([game.state.current_choice(), game.choose(0), option.applied], [null, false, 0], "nothing to pick")
+
+
+func test_healing_option_is_announced() -> void:
+	var option := HealOption.new()
+	option.amount = 2
+	var game := quiet("P..")
+	game.state.player.max_hp = 9
+	game.state.player.hp = 1
+	var healed := record_events(game, &"healed")
+	game.state.offer_choice(Choice.new("Test", [option] as Array[ChoiceOption]))
+	game.choose(0)
+	eq(game.state.player.hp, 3, "healed")
+	eq(healed.map(func(data: Dictionary) -> int: return data.amount), [2], "announced like healing by an item")

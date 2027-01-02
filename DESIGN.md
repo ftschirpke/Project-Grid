@@ -350,7 +350,7 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   steps. Otherwise it moves one tile to line up with the player.
 - **[Default]** Projectiles move 1 tile per step, deal 1 damage, and are destroyed by walls
   and on hitting the player. A projectile hits if it enters the player's tile or if the two
-  swap tiles in the same step. Projectiles pass through other enemies and are not affected
+  meet head-on in the same step. Projectiles pass through other enemies and are not affected
   by player abilities.
   - Note: at 1 tile per step a projectile can never catch a player running straight away
     from it. Speed 2 is the obvious variant to try.
@@ -631,10 +631,11 @@ the room with the edits; switching only a testing aid does not restart.
   alongside or toward it, or is cornered.
 - **Shooter**: the projectile appears on the shooter's tile and already advances one tile in
   the step it is fired. While lined up but reloading, the shooter stands still.
-- **Projectile and sidestep**: a player who steps *into* a projectile's tile from the side
-  is not hit (only entering the player's tile or swapping counts, as written).
-- **Boss**: chases; every 4th action it marks the 3x3 around itself instead of moving, and
-  on its next action deals 2 damage there. A stun delays the slam, it does not cancel it.
+- **Projectile and sidestep**: a player who steps into a projectile's tile is hit, from any
+  side (section 4).
+- **Boss**: on its 4th action it marks the 3x3 around itself instead of moving, and on its
+  next action deals 2 damage there. Then the count starts again, so a slam comes every 5
+  actions. A stun delays the slam, it does not cancel it.
 - **Win check runs twice**, after abilities and again after enemies and hazards, both before
   the lose check, so every simultaneous kill goes to the player.
 - **Moving into an enemy**: besides "invalid" there is a "swap places" variant to try.

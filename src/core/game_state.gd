@@ -211,12 +211,6 @@ func is_seen(pos: Vector2i) -> bool:
 
 # --- Units -------------------------------------------------------------------
 
-func begin_step() -> void:
-	step_count += 1
-	for unit in all_units():
-		unit.prev_pos = unit.pos
-
-
 func move_player(target: Vector2i) -> void:
 	var from := player.pos
 	if target == from:
@@ -641,7 +635,6 @@ func heal_player(amount: int) -> int:
 	return healed
 
 
-## Enemies within `radius` tiles of `center`, diagonals included.
 ## Living enemies whose telegraphed attack covers `pos`.
 func attackers_of(pos: Vector2i) -> Array[Unit]:
 	var out: Array[Unit] = []
@@ -742,5 +735,6 @@ func lose(reason: String) -> void:
 	if status != Status.PLAYING:
 		return
 	status = Status.LOST
+	pending_choices.clear()
 	end_reason = reason
 	emit_event(&"lost", {"reason": reason})

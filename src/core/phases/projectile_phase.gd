@@ -1,17 +1,13 @@
 class_name ProjectilePhase
 extends StepPhase
 ## Step 5b: projectiles advance. A projectile hits when it enters the player's
-## tile or when the two swap tiles in the same step. Walls destroy it.
+## tile; the player walking into one is GameState.move_player. Walls destroy it.
 
 
 func run(state: GameState, _ctx: StepContext) -> void:
 	var player := state.player
 	for p in state.projectiles:
 		var step := Grid.vec(p.dir)
-		var swapped := player.pos != player.prev_pos and p.pos == player.pos and p.pos + step == player.prev_pos
-		if swapped:
-			_hit(state, p)
-			continue
 		for i in p.speed:
 			var next := p.pos + step
 			if not state.in_bounds(next) or state.tile_at(next).blocks_projectiles:

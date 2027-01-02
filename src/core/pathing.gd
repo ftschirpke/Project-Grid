@@ -6,7 +6,7 @@ const UNREACHABLE := 1 << 30
 
 
 ## Breadth-first distances (in tiles) from `target` to every reachable tile.
-## Units do not block; `avoid` skips tiles flagged `enemies_avoid`.
+## Units do not block; `avoid` skips the tiles that are `avoided`.
 static func distance_map(state: GameState, target: Vector2i, avoid: bool) -> Dictionary:
 	var sources: Array[Vector2i] = [target]
 	return distances_from(state, sources, avoid)
@@ -26,7 +26,7 @@ static func distances_from(state: GameState, sources: Array[Vector2i], avoid: bo
 			if dist.has(next) or not state.in_bounds(next):
 				continue
 			var tile := state.tile_at(next)
-			if tile.blocks_movement or (avoid and tile.enemies_avoid):
+			if tile.blocks_movement or (avoid and avoided(state, next)):
 				continue
 			dist[next] = dist[cur] + 1
 			queue.append(next)
@@ -36,7 +36,7 @@ static func distances_from(state: GameState, sources: Array[Vector2i], avoid: bo
 ## The neighbouring tile that brings `unit` closer to `target` along a
 ## shortest path, or the unit's own tile if it cannot get closer.
 static func next_step(state: GameState, unit: Unit, target: Vector2i, avoid_hazards: bool) -> Vector2i:
-	if avoid_hazards and state.rules.terrain_affects_enemies:
+	if avoid_hazards:
 		var safe := distance_map(state, target, true)
 		if _reachable(safe, unit.pos):
 			return _best_neighbour(state, unit, safe)
@@ -65,3 +65,9 @@ static func _best_neighbour(state: GameState, unit: Unit, dist: Dictionary) -> V
 			best = next
 			best_dist = dist[next]
 	return best
+
+
+## Enemies keep off exits even if terrain does not affect them.
+static func avoided(state: GameState, pos: Vector2i) -> bool:
+	var tile := state.tile_at(pos)
+	return tile.enemies_avoid and (state.rules.terrain_affects_enemies or tile.is_exit())

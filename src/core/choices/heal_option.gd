@@ -18,7 +18,7 @@ func is_available(state: GameState) -> bool:
 
 
 func apply(state: GameState) -> void:
-	state.player.hp = mini(state.player.max_hp, state.player.hp + amount)
+	state.heal_player(amount)
 
 
 func get_kind() -> StringName:
