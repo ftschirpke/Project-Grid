@@ -1236,6 +1236,7 @@ func test_death_belladonna_tolls_close_and_sends_waves_far() -> void:
 func test_main_boss_plays_its_chamber() -> void:
 	var cfg: GameConfig = _shipped.duplicate()
 	cfg.rewards = null
+	cfg.boss_plan = [&"boss", &"boss", &"death_belladonna"] as Array[StringName]
 	cfg.random_seed = 3
 	var game := Game.new(cfg)
 	eq(game.upcoming_main_boss(), null, "room 1: the warden comes next, no main boss")
@@ -3035,7 +3036,7 @@ func test_killing_a_boss_is_remembered() -> void:
 
 func test_boss_plan_picks_the_boss_per_room() -> void:
 	var cfg: GameConfig = _shipped.duplicate()
-	eq(cfg.boss_plan, [&"boss", &"boss", &"death_belladonna"] as Array[StringName], "shipped: the warden ends rooms 1 and 2, the death belladonna room 3")
+	eq(cfg.boss_plan, [RoomContext.RANDOM_MINI, RoomContext.RANDOM_MINI, RoomContext.RANDOM_MAIN] as Array[StringName], "shipped: a random mini boss ends rooms 1 and 2, a random main boss room 3")
 	cfg.boss_plan = [&"", &"boss"] as Array[StringName]
 	eq(RoomContext.planned_boss(cfg, _enemies, 1), null, "an empty entry: no boss")
 	eq(RoomContext.planned_boss(cfg, _enemies, 2).id, &"boss", "the named boss")
@@ -3418,7 +3419,7 @@ func test_generated_room_uses_the_symbols_of_the_given_types() -> void:
 		if copy.id == &"wall":
 			copy.symbol = "X"
 		tiles.append(copy)
-	var context := RoomContext.make(_shipped, tiles, _enemies, 1, 1, false)
+	var context := RoomContext.make(generated_config(), tiles, _enemies, 1, 1, false)
 	var text := source.make_room(context)
 	eq(RoomValidator.problems(text, context, source), PackedStringArray(), "no problem with another wall symbol")
 	eq(text, source.make_room(room_context(1, 1)).replace("#", "X"), "the same room in the other symbol")
@@ -3459,6 +3460,41 @@ func test_shipped_enemies_have_threat() -> void:
 	eq(boss.firing_range(), 0, "a boss without a base behaviour does not fire")
 	boss.base = shooting
 	eq(boss.firing_range(), 5, "a boss fires as far as its base behaviour")
+
+
+func test_random_plan_entries_pick_a_boss_of_their_kind_per_run() -> void:
+	var cfg: GameConfig = _shipped.duplicate()
+	var minis: Array[StringName] = []
+	var mains := {}
+	for run_seed in range(1, 31):
+		var first := RoomContext.planned_boss(cfg, _enemies, 1, run_seed)
+		var second := RoomContext.planned_boss(cfg, _enemies, 2, run_seed)
+		var last := RoomContext.planned_boss(cfg, _enemies, 3, run_seed)
+		check(first.boss == EnemyDef.BossKind.MINI and second.boss == EnemyDef.BossKind.MINI and last.boss == EnemyDef.BossKind.MAIN, "seed %d: mini, mini, main" % run_seed)
+		check(first != second, "seed %d: two different mini bosses" % run_seed)
+		eq(RoomContext.planned_boss(cfg, _enemies, 3, run_seed), last, "seed %d: the same pick every time" % run_seed)
+		if not minis.has(first.id):
+			minis.append(first.id)
+		mains[last.id] = true
+	eq(minis.size(), _enemies.filter(func(e: EnemyDef) -> bool: return e.boss == EnemyDef.BossKind.MINI).size(), "every mini boss comes up")
+	eq(mains.size(), _enemies.filter(func(e: EnemyDef) -> bool: return e.boss == EnemyDef.BossKind.MAIN).size(), "every main boss comes up")
+	var design := Design.from_defaults(_base)
+	design.set_plan_entry(1, RoomContext.RANDOM_MAIN)
+	eq([design.plan_entry(1), design.planned_boss(1)], [RoomContext.RANDOM_MAIN, null], "a design keeps a random entry, with no boss fixed")
+
+
+func test_every_mini_boss_gets_a_generated_room() -> void:
+	var source := generated_source()
+	for boss in _enemies.filter(func(e: EnemyDef) -> bool: return e.boss == EnemyDef.BossKind.MINI):
+		var cfg := generated_config()
+		cfg.boss_plan = [boss.id, boss.id] as Array[StringName]
+		for run_seed in range(1, 6):
+			for room_number in [1, 2]:
+				var context := RoomContext.make(cfg, _tiles, _enemies, run_seed, room_number, false)
+				var text := source.make_room(context)
+				var where := "%s, seed %d, room %d" % [boss.id, run_seed, room_number]
+				eq(source.last_used_fallback, false, "%s: generated, not the fallback" % where)
+				check(text.contains(boss.symbol), "%s: the boss is placed" % where)
 
 
 func test_design_from_before_the_boss_plan_is_upgraded() -> void:

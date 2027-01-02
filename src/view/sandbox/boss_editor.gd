@@ -68,7 +68,7 @@ func room_count() -> int:
 
 func _add_plan() -> void:
 	_body.add_child(Ui.heading("Run plan"))
-	_body.add_child(Ui.note("The boss at the end of each room of a generated run. Mini bosses guard a normal room, main bosses belong in the last one.", 520))
+	_body.add_child(Ui.note("The boss at the end of each room of a generated run. Mini bosses guard a normal room, main bosses belong in the last one. A random entry picks a boss of that kind per run, one the run has not met yet.", 520))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 16)
@@ -83,13 +83,16 @@ func _add_plan() -> void:
 func _plan_picker(number: int) -> OptionButton:
 	var picker := OptionButton.new()
 	picker.name = "Room%d" % number
-	var bosses := design.bosses()
+	var entries: Array[StringName] = [&"", RoomContext.RANDOM_MINI, RoomContext.RANDOM_MAIN]
 	picker.add_item("None")
-	for boss in bosses:
+	picker.add_item("Random mini boss")
+	picker.add_item("Random main boss")
+	for boss in design.bosses():
+		entries.append(boss.id)
 		picker.add_item("%s (%s)" % [boss.display_name, KIND_SHORT[boss.boss]])
-	picker.select(bosses.find(design.planned_boss(number)) + 1)
+	picker.select(maxi(0, entries.find(design.plan_entry(number))))
 	picker.item_selected.connect(func(index: int) -> void:
-		design.set_planned_boss(number, bosses[index - 1] if index > 0 else null)
+		design.set_plan_entry(number, entries[index])
 		changed.emit())
 	return picker
 

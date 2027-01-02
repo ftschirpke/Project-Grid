@@ -376,8 +376,12 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   (not built yet); their symbol stands on the exit tiles of the room before.
 - **[Decided] (2027-01-02)** Rooms 1 and 2 of a run end with a mini boss, room 3 with a
   main boss. The run's **boss plan** (`GameConfig.boss_plan`, editable in the sandbox)
-  names the boss of each room by enemy id. **[Default]** Until a main boss exists the
-  boss of today, now called the **Warden** (a mini boss), ends all three rooms.
+  names the boss of each room by enemy id. The boss of today is now called the **Warden**
+  (a mini boss).
+- **[Decided] (2027-01-02)** A plan entry can also be **random mini** or **random main**
+  (`@mini`, `@main`): a boss of that kind from the run's seed, one the run has not met yet
+  while there are others. **[Default]** The shipped plan is random mini, random mini,
+  random main, so a run meets two different mini bosses and one main boss.
 - **[Decided] (2027-01-02)** A boss is built from parts: a behaviour for between attacks
   (the Warden: a guard) plus a list of telegraphed attacks (`BossAttack`). Each attack
   counts down while the player is in its reach, marks its tiles, and hits them on the

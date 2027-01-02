@@ -296,22 +296,33 @@ func make_config(base: GameConfig) -> GameConfig:
 	return config
 
 
-## The boss of room `number` (counted from 1) in the plan, among this
-## design's enemies; null for none.
+## The boss the plan names for room `number` (counted from 1), among this
+## design's enemies; null for none and for a random entry (see plan_entry()).
 func planned_boss(number: int) -> EnemyDef:
-	if number < 1 or number > boss_plan.size() or boss_plan[number - 1] == &"":
+	var entry := plan_entry(number)
+	if entry == &"" or entry.begins_with("@"):
 		return null
-	return _by_id(enemies, boss_plan[number - 1]) as EnemyDef
+	return _by_id(enemies, entry) as EnemyDef
+
+
+## The plan's entry for room `number`: an enemy id, RoomContext.RANDOM_MINI,
+## RoomContext.RANDOM_MAIN or empty.
+func plan_entry(number: int) -> StringName:
+	return boss_plan[number - 1] if number >= 1 and number <= boss_plan.size() else &""
+
+
+func set_plan_entry(number: int, entry: StringName) -> void:
+	if number < 1:
+		return
+	while boss_plan.size() < number:
+		boss_plan.append(&"")
+	boss_plan[number - 1] = entry
 
 
 ## Puts `enemy` (null for none) into the plan for room `number`, growing the
 ## plan as needed.
 func set_planned_boss(number: int, enemy: EnemyDef) -> void:
-	if number < 1:
-		return
-	while boss_plan.size() < number:
-		boss_plan.append(&"")
-	boss_plan[number - 1] = enemy.id if enemy != null else &""
+	set_plan_entry(number, enemy.id if enemy != null else &"")
 
 
 func bosses() -> Array[EnemyDef]:

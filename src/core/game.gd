@@ -94,7 +94,7 @@ func keep_exploring() -> bool:
 func upcoming_main_boss() -> EnemyDef:
 	if run.is_last_room():
 		return null
-	var boss := RoomContext.planned_boss(config, enemy_types, run.room_number + 1)
+	var boss := RoomContext.planned_boss(config, enemy_types, run.room_number + 1, run.seed)
 	return boss if boss != null and boss.is_main_boss() else null
 
 
@@ -117,7 +117,7 @@ func _next_room_text() -> String:
 	room_is_fallback = false
 	if _room_text != "" or config.room_source == null:
 		return _room_text
-	var boss := RoomContext.planned_boss(config, enemy_types, run.room_number)
+	var boss := RoomContext.planned_boss(config, enemy_types, run.room_number, run.seed)
 	if boss != null and boss.chamber != "" and FileAccess.file_exists(boss.chamber):
 		return FileAccess.get_file_as_string(boss.chamber)
 	var text := config.room_source.make_room(room_context())
