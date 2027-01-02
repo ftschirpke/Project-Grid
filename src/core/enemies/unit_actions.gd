@@ -39,17 +39,24 @@ class MoveAndAttack extends UnitAction:
 class Attack extends UnitAction:
 	var tiles: Array[Vector2i]
 	var damage: int
+	## Tiles everyone hit is pushed away from the attacker afterwards.
+	var push: int
 
-	func _init(target_tiles: Array[Vector2i], amount: int) -> void:
+	func _init(target_tiles: Array[Vector2i], amount: int, push_tiles := 0) -> void:
 		tiles = target_tiles
 		damage = amount
+		push = push_tiles
 
 	func execute(unit: Unit, state: GameState) -> void:
 		unit.telegraph = []
 		unit.telegraph_damage = 0
 		state.emit_event(&"attack", {"unit": unit, "tiles": tiles})
-		for target in state.targets_on(tiles, unit):
+		var targets := state.targets_on(tiles, unit)
+		for target in targets:
 			state.damage_unit(target, damage, unit)
+		if push > 0:
+			for target in targets:
+				state.push_away(target, unit.pos, push)
 
 
 ## Launch a projectile from the unit's tile.

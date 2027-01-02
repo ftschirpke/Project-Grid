@@ -401,8 +401,10 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   out). The exit tiles of the room before carry the boss's **symbol** on their usual
   colour, and hovering one names the boss. **[Default]** The symbols are placeholders
   (`EnemyDef.sigil`: the Death Knell a bell); every boss gets its own art later.
-- **[Open]** Phase 2 of the Death Knell (a pushing ring when the shield returns, below half
-  health) is not built yet.
+- **[Decided] (2027-01-02)** As its shield returns the Death Knell rings: the 3x3 around it
+  is marked on its last action before the shield is back, then everyone there is pushed
+  one tile away (`ShieldRingAttack`). Above half health the ring only pushes, so the
+  player learns it safely; from half health on (phase 2) it also deals 1 damage.
 - **[Decided] (2027-01-02)** The sandbox has a **Bosses** tab: the boss plan per room,
   and per enemy type whether it is a boss (none, mini, main), its numbers, what it does
   between attacks, its shield and its attacks (add, remove, tune). A new kind of attack is a script

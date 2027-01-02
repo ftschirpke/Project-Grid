@@ -23,12 +23,23 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 	var armed: int = unit.memory.get(ARMED, -1)
 	if armed >= 0:
 		unit.memory[ARMED] = -1
-		var damage := attacks[armed].damage if armed < attacks.size() and attacks[armed] != null else unit.telegraph_damage
-		return UnitActions.Attack.new(unit.telegraph.duplicate(), damage)
+		var attack: BossAttack = attacks[armed] if armed < attacks.size() else null
+		if attack == null:
+			return UnitActions.Attack.new(unit.telegraph.duplicate(), unit.telegraph_damage)
+		return UnitActions.Attack.new(unit.telegraph.duplicate(), attack.damage_for(unit), attack.push_tiles())
 
 	for i in attacks.size():
 		var attack := attacks[i]
-		if attack == null or not attack.in_reach(unit, state):
+		if attack == null:
+			continue
+		if not attack.is_timed():
+			if attack.is_due(unit, state):
+				var ring := attack.tiles(unit, state)
+				if not ring.is_empty():
+					unit.memory[ARMED] = i
+					return UnitActions.Telegraph.new(ring, attack.damage_for(unit))
+			continue
+		if not attack.in_reach(unit, state):
 			continue
 		var key := timer_key(i)
 		var timer: int = unit.memory.get(key, attack.interval) - 1
@@ -41,7 +52,7 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 			continue
 		unit.memory[key] = attack.interval
 		unit.memory[ARMED] = i
-		return UnitActions.Telegraph.new(marked, attack.damage)
+		return UnitActions.Telegraph.new(marked, attack.damage_for(unit))
 
 	return base.decide(unit, state) if base != null else null
 

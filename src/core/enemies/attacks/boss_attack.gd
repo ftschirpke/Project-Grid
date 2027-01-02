@@ -19,3 +19,28 @@ func in_reach(_unit: Unit, _state: GameState) -> bool:
 func tiles(_unit: Unit, _state: GameState) -> Array[Vector2i]:
 	return []
 
+
+## False for attacks that decide themselves when they are due (is_due())
+## instead of counting down `interval` while in reach.
+func is_timed() -> bool:
+	return true
+
+
+func is_due(_unit: Unit, _state: GameState) -> bool:
+	return false
+
+
+## Damage when it lands; may depend on the boss (its health, for example).
+func damage_for(_unit: Unit) -> int:
+	return damage
+
+
+## Tiles everyone hit is pushed away from the boss.
+func push_tiles() -> int:
+	return 0
+
+
+## Exported properties the sandbox leaves out because this kind ignores them.
+func hidden_fields() -> Array[StringName]:
+	return []
+

@@ -1128,6 +1128,70 @@ func test_boss_shield_swallows_a_hit_and_throws_the_player_back() -> void:
 	eq([bell.hp, state.pending_pushes.size()], [health - 2, 0], "it swallows any hit, but only the player's push back")
 
 
+## A death knell next to the player with only its shield and ring.
+func ring_game() -> Game:
+	var ring := ShieldRingAttack.new()
+	var game := boss_game(".....\n..PG.\n.....", [ring] as Array[BossAttack])
+	var bell := game.state.enemies[0]
+	(bell.def.behavior as BossBehavior).shield = BossShield.new()
+	return game
+
+
+func test_shield_ring_pushes_as_the_shield_returns() -> void:
+	var game := ring_game()
+	var state := game.state
+	var bell := state.enemies[0]
+	var ring := (bell.def.behavior as BossBehavior).attacks[0] as ShieldRingAttack
+	eq(ring.is_due(bell, state), false, "nothing while the shield holds")
+	state.damage_unit(bell, 1, state.player)
+	state.pending_pushes.clear()
+	stand_still(game)
+	eq(bell.telegraph.size(), 0, "two moves until the shield is back: not yet")
+	stand_still(game)
+	eq(bell.telegraph.size(), 8, "one move left: the ring around the bell is marked")
+	eq(bell.telegraph_damage, 0, "in phase 1 it does no damage")
+	var health := state.player.hp
+	stand_still(game)
+	eq([state.player.pos, state.player.hp], [Vector2i(1, 1), health], "as the shield returns the player is pushed away, unhurt")
+	eq(bell.def.boss_shield().moves_until_back(bell, state), 0, "and the shield is back")
+
+
+func test_shield_ring_keeps_time_with_two_moves_a_turn() -> void:
+	var game := make(".....\n..PG.\n.....", {"player_moves_per_turn": 2, "win_on_all_enemies_dead": false})
+	game.state.abilities = [] as Array[AbilityDef]
+	give(game, ["stay"])
+	game.state.player.hp = 99
+	var bell := game.state.enemies[0]
+	var def: EnemyDef = bell.def.duplicate()
+	var behavior := BossBehavior.new()
+	behavior.attacks = [ShieldRingAttack.new()] as Array[BossAttack]
+	behavior.shield = BossShield.new()
+	def.behavior = behavior
+	bell.def = def
+	bell.alerted = true
+	game.state.damage_unit(bell, 1, game.state.player)
+	game.state.pending_pushes.clear()
+	stand_still(game, 2)
+	eq(bell.telegraph.size(), 8, "end of the first turn: the shield is back before the next enemy phase, so the ring is marked")
+	stand_still(game, 2)
+	eq(game.state.player.pos, Vector2i(1, 1), "end of the second turn: it pushes")
+	eq(bell.def.boss_shield().charges_left(bell, game.state), 1, "with the shield back")
+
+
+func test_shield_ring_hurts_below_half_health() -> void:
+	var game := ring_game()
+	var state := game.state
+	var bell := state.enemies[0]
+	bell.hp = bell.max_hp / 2
+	state.damage_unit(bell, 1, state.player)
+	state.pending_pushes.clear()
+	stand_still(game, 2)
+	eq(bell.telegraph_damage, 1, "at half health the ring announces 1 damage")
+	var health := state.player.hp
+	stand_still(game)
+	eq([state.player.pos, state.player.hp], [Vector2i(1, 1), health - 1], "and hits and pushes")
+
+
 func test_push_stops_at_walls_and_hurts_at_the_abyss() -> void:
 	eq(GameState.push_direction(Vector2i(2, 2), Vector2i(4, 3)), Vector2i(1, 0), "away along the farther axis")
 	eq(GameState.push_direction(Vector2i(2, 2), Vector2i(3, 3)), Vector2i(1, 1), "diagonally when both are equal")
@@ -1161,9 +1225,9 @@ func test_death_knell_tolls_close_and_sends_waves_far() -> void:
 	var knell: EnemyDef = load("res://data/enemies/death_knell.tres")
 	var parts := knell.behavior as BossBehavior
 	eq([knell.boss, knell.sigil, parts.base], [EnemyDef.BossKind.MAIN, &"bell", null], "a main boss with the bell symbol that stands still between attacks")
-	check(parts.attacks[0] is SlamAttack and parts.attacks[1] is LineAttack, "a toll around it first, a sound wave second")
+	check(parts.attacks[0] is ShieldRingAttack and parts.attacks[1] is SlamAttack and parts.attacks[2] is LineAttack, "the shield ring first, then a toll around it, then a sound wave")
 	var game := quiet("P.....G")
-	var wave := parts.attacks[1] as LineAttack
+	var wave := parts.attacks[2] as LineAttack
 	eq(wave.in_reach(game.state.enemies[0], game.state), true, "6 tiles away in its row: the wave reaches")
 	var close := quiet("....P.G")
 	eq(wave.in_reach(close.state.enemies[0], close.state), false, "2 tiles away: too close for the wave")

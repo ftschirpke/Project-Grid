@@ -11,6 +11,7 @@ signal changed
 const ATTACK_KINDS := {
 	"Slam": preload("res://src/core/enemies/attacks/slam_attack.gd"),
 	"Line": preload("res://src/core/enemies/attacks/line_attack.gd"),
+	"Shield ring": preload("res://src/core/enemies/attacks/shield_ring_attack.gd"),
 }
 ## Labels of EnemyDef.BossKind, in its order.
 const KIND_NAMES: Array[String] = ["No boss", "Mini boss", "Main boss"]
@@ -163,7 +164,7 @@ func _add_attack(parent: VBoxContainer, behavior: BossBehavior, index: int) -> v
 	indent.add_theme_constant_override("margin_left", 18)
 	indent.add_child(fields)
 	parent.add_child(indent)
-	PropertyForm.add_fields(fields, attack, changed.emit)
+	PropertyForm.add_fields(fields, attack, changed.emit, attack.hidden_fields())
 
 
 func _kind_picker(enemy: EnemyDef) -> OptionButton:
