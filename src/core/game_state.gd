@@ -12,7 +12,12 @@ extends RefCounted
 ## item_gained {item} · item_used {item} · healed {unit, amount}
 ## shield_blocked {unit, amount, pos} · area_hit {tiles, color} · teleported {from, to}
 ## won {reason} · lost {reason} · exploring {} · step_finished {}
+## pushed {unit, from, to} · fell {unit, pos} · spawned {unit, pos} · followers_scattered {unit}
+## tile_cracked {pos} · tile_broke {pos} · crashed {unit, pos}
 signal event(type: StringName, data: Dictionary)
+
+## unit.memory key: damage factor while the unit is stunned (a crashed ram).
+const STUNNED_DAMAGE_FACTOR := "stunned_damage_factor"
 
 enum Status { PLAYING, WON, LOST }
 
@@ -60,6 +65,11 @@ var health_lost := 0
 var rewards_offered := false
 ## Boss types the player has beaten in this room.
 var defeated_bosses: Array[EnemyDef] = []
+## Abilities the player fired: [{step, tiles, anchor}] (anchor: where the
+## player stood). Bosses that echo the player read it.
+var fired_log: Array[Dictionary] = []
+## Tiles hit by attacks that break tiles: position -> hits so far.
+var tile_hits: Dictionary = {}
 ## Pushes waiting for the end of the attack that caused them, so the rest of
 ## the attack still lands where it was aimed: [{unit, from, tiles}].
 var pending_pushes: Array[Dictionary] = []
@@ -276,6 +286,12 @@ func damage_unit(unit: Unit, amount: int, source: Unit = null) -> void:
 		return
 	if unit.is_player and rules.player_invulnerable:
 		return
+	var parts := unit.def.behavior as BossBehavior if unit.def != null else null
+	if parts != null and not parts.is_exposed(unit, self):
+		emit_event(&"shield_blocked", {"unit": unit, "amount": amount, "pos": unit.pos})
+		return
+	if unit.stun > 0 and unit.memory.has(STUNNED_DAMAGE_FACTOR):
+		amount *= int(unit.memory[STUNNED_DAMAGE_FACTOR])
 	var boss_shield := unit.def.boss_shield() if unit.def != null else null
 	if boss_shield != null and boss_shield.absorb(unit, self):
 		emit_event(&"shield_blocked", {"unit": unit, "amount": amount, "pos": unit.pos})
@@ -345,6 +361,43 @@ static func push_direction(from: Vector2i, to: Vector2i) -> Vector2i:
 	return Vector2i(signi(d.x), signi(d.y))
 
 
+## A new enemy of type `def` on `pos`, aware of the player (it was called
+## in by a boss). Returns it, or null if the tile is taken or blocked.
+func spawn_enemy(def: EnemyDef, pos: Vector2i) -> Unit:
+	if def == null or not in_bounds(pos) or tile_at(pos).blocks_movement or unit_at(pos) != null:
+		return null
+	var unit := RoomLoader.make_enemy(def, pos)
+	enemies.append(unit)
+	alert(unit)
+	emit_event(&"spawned", {"unit": unit, "pos": pos})
+	return unit
+
+
+## An attack hit the tile at `pos`: a tile that breaks after some hits counts
+## it, and becomes its `broken_into` tile type on the last one.
+func hit_tile(pos: Vector2i) -> void:
+	if not in_bounds(pos) or tile_at(pos).breaks_after_hits <= 0:
+		return
+	var tile := tile_at(pos)
+	tile_hits[pos] = int(tile_hits.get(pos, 0)) + 1
+	if tile_hits[pos] < tile.breaks_after_hits:
+		emit_event(&"tile_cracked", {"pos": pos})
+		return
+	tile_hits.erase(pos)
+	var broken := tile_type(tile.broken_into)
+	if broken != null:
+		set_tile(pos, broken)
+	emit_event(&"tile_broke", {"pos": pos})
+
+
+## The tile type with `id` (any type the room knows), or null.
+func tile_type(id: StringName) -> TileDef:
+	for tile: TileDef in tile_types.values():
+		if tile != null and tile.id == id:
+			return tile
+	return null
+
+
 ## True while a main boss is alive: its chamber's exit does not open.
 func exit_sealed() -> bool:
 	return enemies.any(func(e: Unit) -> bool: return e.is_alive() and e.def != null and e.def.is_main_boss())
@@ -375,6 +428,12 @@ func remove_dead_enemies() -> void:
 			enemies.erase(e)
 			if e.def != null and e.def.is_boss():
 				defeated_bosses.append(e.def)
+			var parts := e.def.behavior as BossBehavior if e.def != null else null
+			if parts != null and parts.followers_stunned_on_death > 0:
+				for other in enemies:
+					if other.is_alive():
+						stun_unit(other, parts.followers_stunned_on_death)
+				emit_event(&"followers_scattered", {"unit": e})
 			emit_event(&"died", {"unit": e, "pos": e.pos})
 
 

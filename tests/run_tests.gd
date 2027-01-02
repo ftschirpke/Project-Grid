@@ -1267,6 +1267,41 @@ func test_design_from_before_the_main_boss_is_upgraded() -> void:
 	eq(loaded.boss_plan, _base.boss_plan, "and the default plan")
 
 
+func charge(interval := 1) -> ChargeAttack:
+	var attack := ChargeAttack.new()
+	attack.interval = interval
+	return attack
+
+
+func test_ram_charges_into_whoever_stays_in_line() -> void:
+	var game := boss_game("#P...R\n......", [charge()] as Array[BossAttack])
+	var ram := game.state.enemies[0]
+	stand_still(game)
+	eq(ram.telegraph, [Vector2i(4, 0), Vector2i(3, 0), Vector2i(2, 0), Vector2i(1, 0)] as Array[Vector2i], "the ram marks four tiles towards the player")
+	eq(ram.telegraph_damage, 2, "worth 2 damage")
+	stand_still(game)
+	eq([game.state.player.hp, ram.pos], [97, Vector2i(2, 0)], "the player stayed: hit, and the ram stops in front of them")
+	eq(ram.stun, 0, "running into the player is no crash")
+
+
+func test_ram_crashes_into_the_wall_when_dodged() -> void:
+	var game := boss_game("#P...R\n......", [charge()] as Array[BossAttack])
+	var ram := game.state.enemies[0]
+	stand_still(game)
+	game.state.player.pos = Vector2i(1, 1)
+	stand_still(game)
+	eq(ram.pos, Vector2i(1, 0), "the ram runs its whole charge")
+	eq(ram.stun, 2, "and crashes into the wall: stunned for two actions")
+	var health := ram.hp
+	game.state.damage_unit(ram, 1, game.state.player)
+	eq(ram.hp, health - 2, "a stunned ram takes double damage")
+	ram.stun = 0
+	game.state.damage_unit(ram, 1, game.state.player)
+	eq(ram.hp, health - 3, "normal damage once it is back on its feet")
+	var ram_def: EnemyDef = load("res://data/enemies/ram.tres")
+	check(ram_def.boss == EnemyDef.BossKind.MINI and (ram_def.behavior as BossBehavior).attacks[0] is ChargeAttack, "the battering ram: a mini boss with a charge")
+
+
 func test_slam_countdown_waits_for_player_in_range() -> void:
 	var game := quiet("E.B....P")
 	var boss := game.state.enemies[0]
@@ -1324,7 +1359,7 @@ func test_design_from_before_idle_patterns_is_upgraded() -> void:
 	check(loaded != null, "it loads")
 	if loaded == null:
 		return
-	eq([loaded.version, loaded.enemies.size()], [Design.VERSION, 6], "current, with turret, kiter and the death belladonna added")
+	eq([loaded.version, loaded.enemies.size()], [Design.VERSION, ContentLoader.load_dir(_base.enemies_dir, EnemyDef).size()], "current, with every shipped enemy type added")
 	check(loaded.enemy_by_symbol("t") != null and loaded.enemy_by_symbol("k") != null, "under their own symbols")
 	check(loaded.enemy_by_symbol("c").idle is WanderBehavior, "the chaser gets its wandering")
 	check(loaded.enemy_by_symbol("B").idle is PatrolBehavior, "the boss its patrol")
@@ -2852,7 +2887,7 @@ func test_boss_plan_picks_the_boss_per_room() -> void:
 	eq(design.planned_boss(5).id, &"boss", "and names the boss there")
 	design.set_planned_boss(1, null)
 	eq([design.planned_boss(1), design.make_config(_base).boss_plan[0]], [null, &""], "no boss in room 1, in the design and its game")
-	eq(design.bosses().map(func(e: EnemyDef) -> StringName: return e.id), [&"boss", &"death_belladonna"], "the design's boss types")
+	check(design.bosses().all(func(e: EnemyDef) -> bool: return e.is_boss()) and design.bosses().size() == _enemies.filter(func(e: EnemyDef) -> bool: return e.is_boss()).size(), "the design's boss types are the shipped bosses")
 
 
 func test_rewards_go_from_common_to_rare() -> void:
@@ -3240,8 +3275,8 @@ func test_validator_rejects_broken_rooms() -> void:
 	check(mentions(RoomValidator.problems(SOUND_ROOM, room_context(1, 1), generated_source(), left_out), "unplaced"), "an unplaced demand")
 
 
-const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_belladonna": 10}
-const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_belladonna": EnemyDef.BossKind.MAIN}
+const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_belladonna": 10, &"ram": 8}
+const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_belladonna": EnemyDef.BossKind.MAIN, &"ram": EnemyDef.BossKind.MINI}
 
 
 func enemy_values(enemies: Array[EnemyDef], property: StringName) -> Dictionary:
@@ -3257,7 +3292,7 @@ func test_shipped_enemies_have_threat() -> void:
 		firing_range[enemy.id] = enemy.behavior.firing_range()
 	eq(enemy_values(_enemies, &"threat"), SHIPPED_THREAT, "threat; the shooter is kept out of generated rooms")
 	eq(enemy_values(_enemies, &"boss"), SHIPPED_BOSS, "the warden is a mini boss, the death belladonna a main boss, the others are no bosses")
-	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_belladonna": 0}, "the ranged types fire along a lane")
+	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_belladonna": 0, &"ram": 0}, "the ranged types fire along a lane")
 	var shooting := ShootBehavior.new()
 	shooting.max_range = 5
 	var boss := BossBehavior.new()

@@ -57,6 +57,8 @@ class Attack extends UnitAction:
 		if push > 0:
 			for target in targets:
 				state.push_away(target, unit.pos, push)
+		for pos in tiles:
+			state.hit_tile(pos)
 
 
 ## Launch a projectile from the unit's tile.
@@ -87,3 +89,71 @@ class Telegraph extends UnitAction:
 	func execute(unit: Unit, _state: GameState) -> void:
 		unit.telegraph = tiles
 		unit.telegraph_damage = damage
+
+
+## Run along marked tiles (a charge): hit whoever stands on the next one and
+## stop there; stop at anything blocking. Ending against a wall or the room
+## edge stuns the runner, who then takes more damage (see
+## GameState.STUNNED_DAMAGE_FACTOR).
+class Charge extends UnitAction:
+	var path: Array[Vector2i]
+	var damage: int
+	var stun: int
+	var damage_factor: int
+
+	func _init(marked: Array[Vector2i], amount: int, stun_on_crash: int, stunned_damage_factor: int) -> void:
+		path = marked
+		damage = amount
+		stun = stun_on_crash
+		damage_factor = stunned_damage_factor
+
+	func execute(unit: Unit, state: GameState) -> void:
+		unit.telegraph = []
+		unit.telegraph_damage = 0
+		if path.is_empty():
+			return
+		state.emit_event(&"attack", {"unit": unit, "tiles": path})
+		var dir := path[0] - unit.pos
+		for pos in path:
+			var other := state.unit_at(pos)
+			if other != null:
+				if other.is_player != unit.is_player:
+					state.damage_unit(other, damage, unit)
+				return
+			if not state.can_enemy_enter(pos, unit):
+				break
+			unit.pos = pos
+			state.run_tile_effects(state.tile_at(pos).on_enter, unit, pos)
+		var ahead := unit.pos + dir
+		if stun > 0 and (not state.in_bounds(ahead) or state.tile_at(ahead).blocks_movement):
+			state.stun_unit(unit, stun)
+			unit.memory[GameState.STUNNED_DAMAGE_FACTOR] = damage_factor
+			state.emit_event(&"crashed", {"unit": unit, "pos": unit.pos})
+
+
+## Walk several tiles in one action, one after the other, as far as they
+## are free.
+class MovePath extends UnitAction:
+	var targets: Array[Vector2i]
+
+	func _init(path: Array[Vector2i]) -> void:
+		targets = path
+
+	func execute(unit: Unit, state: GameState) -> void:
+		for target in targets:
+			if not state.try_move_enemy(unit, target):
+				break
+
+
+## Call new enemies onto the given tiles (as far as they are still free).
+class Summon extends UnitAction:
+	var def: EnemyDef
+	var positions: Array[Vector2i]
+
+	func _init(enemy: EnemyDef, tiles: Array[Vector2i]) -> void:
+		def = enemy
+		positions = tiles
+
+	func execute(_unit: Unit, state: GameState) -> void:
+		for pos in positions:
+			state.spawn_enemy(def, pos)

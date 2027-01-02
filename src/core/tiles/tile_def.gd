@@ -28,6 +28,10 @@ extends Resource
 ## A unit pushed onto this tile takes this much damage and stays where it
 ## was (an abyss). 0: a push onto it is blocked like any other.
 @export_range(0, 99) var fall_damage := 0
+## Above 0 an attack that hits the tile this many times breaks it, and it
+## becomes the tile type with the id `broken_into` (a cracking pillar).
+@export_range(0, 9) var breaks_after_hits := 0
+@export var broken_into := &"floor"
 ## Run when a unit moves onto the tile.
 @export var on_enter: Array[TileEffect] = []
 ## Run for a unit standing on the tile at the end of every step.

@@ -8,6 +8,8 @@ extends EnemyBehavior
 
 ## unit.memory key: index of the attack whose tiles are marked, or -1.
 const ARMED := "armed_attack"
+## unit.memory key: step of the boss's last strike (see exposed_moves).
+const STRUCK_AT := "struck_at"
 ## Saved designs from before attacks were parts store the one slam on the
 ## behaviour itself: old property -> property of the SlamAttack.
 const LEGACY_SLAM := {&"slam_interval": &"interval", &"slam_radius": &"radius", &"slam_damage": &"damage", &"slam_range": &"reach"}
@@ -17,40 +19,55 @@ const LEGACY_SLAM := {&"slam_interval": &"interval", &"slam_radius": &"radius", 
 @export var attacks: Array[BossAttack] = []
 ## Swallows hits and pushes the player back; none if null.
 @export var shield: BossShield
+## Above 0 the boss only takes damage for this many player moves after each
+## of its strikes (it opens up to attack); every other hit glances off.
+@export_range(0, 99) var exposed_moves := 0
+## When the boss dies, every other enemy skips this many actions (a pack
+## that loses its leader).
+@export_range(0, 9) var followers_stunned_on_death := 0
+
+
+## True while hits land on the boss (see exposed_moves).
+func is_exposed(unit: Unit, state: GameState) -> bool:
+	if exposed_moves <= 0:
+		return true
+	return unit.memory.has(STRUCK_AT) and state.step_count - int(unit.memory[STRUCK_AT]) <= exposed_moves
 
 
 func decide(unit: Unit, state: GameState) -> UnitAction:
 	var armed: int = unit.memory.get(ARMED, -1)
 	if armed >= 0:
 		unit.memory[ARMED] = -1
+		unit.memory[STRUCK_AT] = state.step_count
 		var attack: BossAttack = attacks[armed] if armed < attacks.size() else null
 		if attack == null:
 			return UnitActions.Attack.new(unit.telegraph.duplicate(), unit.telegraph_damage)
-		return UnitActions.Attack.new(unit.telegraph.duplicate(), attack.damage_for(unit), attack.push_tiles())
+		return attack.strike(unit, state)
 
 	for i in attacks.size():
 		var attack := attacks[i]
-		if attack == null:
-			continue
-		if not attack.is_timed():
-			if attack.is_due(unit, state):
-				var ring := attack.tiles(unit, state)
-				if not ring.is_empty():
-					unit.memory[ARMED] = i
-					return UnitActions.Telegraph.new(ring, attack.damage_for(unit))
-			continue
-		if not attack.in_reach(unit, state):
+		if attack == null or not attack.usable(unit):
 			continue
 		var key := timer_key(i)
-		var timer: int = unit.memory.get(key, attack.interval) - 1
-		if timer > 0:
-			unit.memory[key] = timer
+		if attack.is_timed():
+			if not attack.in_reach(unit, state):
+				continue
+			var timer: int = unit.memory.get(key, attack.interval_for(unit, state)) - 1
+			if timer > 0:
+				unit.memory[key] = timer
+				continue
+		elif not attack.is_due(unit, state):
+			continue
+		if not attack.is_telegraphed():
+			var action := attack.act(unit, state)
+			if action != null:
+				return action
 			continue
 		var marked := attack.tiles(unit, state)
 		if marked.is_empty():
 			unit.memory[key] = 1
 			continue
-		unit.memory[key] = attack.interval
+		unit.memory[key] = attack.interval_for(unit, state)
 		unit.memory[ARMED] = i
 		return UnitActions.Telegraph.new(marked, attack.damage_for(unit))
 

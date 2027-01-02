@@ -405,6 +405,12 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   is marked on its last action before the shield is back, then everyone there is pushed
   one tile away (`ShieldRingAttack`). Above half health the ring only pushes, so the
   player learns it safely; from half health on (phase 2) it also deals 1 damage.
+- **[Decided] (2027-01-02)** **Battering Ram** (mini boss, German working title
+  "Rammbock", after Oskar's idea): chases; when the player stands in its row or column
+  within 4 tiles it marks a **charge** (`ChargeAttack`) and runs it on its next action,
+  2 damage to whoever is in the way (it stops there). Dodged, it runs into the wall or the
+  room edge: stunned for 2 actions, double damage meanwhile. **[Open]** A generator rule
+  that promises pillars near it; walls are common enough for now.
 - **[Decided] (2027-01-02)** The sandbox has a **Bosses** tab: the boss plan per room,
   and per enemy type whether it is a boss (none, mini, main), its numbers, what it does
   between attacks, its shield and its attacks (add, remove, tune). A new kind of attack is a script

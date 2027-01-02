@@ -15,6 +15,7 @@ func run(state: GameState, ctx: StepContext) -> void:
 		state.last_trigger[m.ability.id] = last_index
 		var tiles := state.effect_tiles(m.ability, state.player.pos, m.rotation, null, m.mirrored)
 		state.emit_event(&"ability_fired", {"ability": m.ability, "tiles": tiles, "rotation": m.rotation, "mirrored": m.mirrored})
+		state.fired_log.append({"step": state.step_count, "tiles": tiles, "anchor": state.player.pos})
 		for effect in m.ability.effects:
 			effect.apply(state, state.player, state.effect_tiles(m.ability, state.player.pos, m.rotation, effect, m.mirrored))
 		if state.rules.abilities_destroy_projectiles:

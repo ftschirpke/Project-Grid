@@ -13,7 +13,7 @@ extends BossAttack
 
 
 func in_reach(unit: Unit, state: GameState) -> bool:
-	var dir := _direction(unit.pos, state.player.pos)
+	var dir := direction(unit.pos, state.player.pos)
 	if dir == Vector2i.ZERO:
 		return false
 	var distance := absi(state.player.pos.x - unit.pos.x) + absi(state.player.pos.y - unit.pos.y)
@@ -21,7 +21,7 @@ func in_reach(unit: Unit, state: GameState) -> bool:
 
 
 func tiles(unit: Unit, state: GameState) -> Array[Vector2i]:
-	var dir := _direction(unit.pos, state.player.pos)
+	var dir := direction(unit.pos, state.player.pos)
 	return _beam(unit.pos, dir, state) if dir != Vector2i.ZERO else [] as Array[Vector2i]
 
 
@@ -38,7 +38,7 @@ func _beam(from: Vector2i, dir: Vector2i, state: GameState) -> Array[Vector2i]:
 
 
 ## One of the four directions if `to` shares a row or column with `from`.
-static func _direction(from: Vector2i, to: Vector2i) -> Vector2i:
+static func direction(from: Vector2i, to: Vector2i) -> Vector2i:
 	if from == to or (from.x != to.x and from.y != to.y):
 		return Vector2i.ZERO
 	return Vector2i(signi(to.x - from.x), signi(to.y - from.y))
