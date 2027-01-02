@@ -89,10 +89,7 @@ func _set_aside_unusable_design() -> void:
 ## Starts the room from the current design with a fresh Game.
 func _start_game() -> void:
 	var room_text := "" if _plays_generated_rooms() else _design.room_text()
-	game = Game.new(_design.make_config(config), room_text, _design.tiles, _design.enemies)
-	# Rewards roll from the edited weapons and rarities too.
-	game.weapon_types = _design.weapons
-	game.rarities = _design.rarities
+	game = _design.make_game(config, room_text)
 	game.pause_before_enemies = _show_enemy_phase
 	_log.clear()
 	_shown_choice = null
@@ -358,8 +355,9 @@ func _play_enemy_phase() -> void:
 	_board.phase_banner = "ENEMY TURN"
 	_refresh()
 	await get_tree().create_timer(ENEMY_PHASE_DELAY).timeout
-	# A restart in the meantime drops the pending phase.
-	if game.is_enemy_phase_pending():
+	# A restart in the meantime drops the pending phase. One move onto very
+	# slow terrain can take several turns, each with its own phase.
+	while game.is_enemy_phase_pending():
 		game.resume_enemy_phase()
 		_refresh()
 		await get_tree().create_timer(ENEMY_PHASE_HOLD).timeout
@@ -467,7 +465,7 @@ func _sandbox_note() -> String:
 
 
 func _update_choice() -> void:
-	var choice := game.state.current_choice()
+	var choice := null if game.is_enemy_phase_pending() else game.state.current_choice()
 	_choice_layer.visible = choice != null
 	if choice == _shown_choice:
 		return

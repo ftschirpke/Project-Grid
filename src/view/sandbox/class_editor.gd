@@ -11,7 +11,7 @@ func _noun() -> String:
 	return "class"
 
 
-func _groups() -> Array:
+func _entries() -> Array:
 	return design.classes
 
 
@@ -35,7 +35,7 @@ func _detail_note() -> String:
 	return "The tinted tiles are where this class can go in one move. Moves are edited in the Moves tab. Rewards whose patterns the player's moves cannot walk are not offered."
 
 
-func _create(display_name: String) -> Resource:
+func _add_new(display_name: String) -> Resource:
 	var made := ClassDef.new()
 	made.id = design.free_class_id()
 	made.display_name = display_name

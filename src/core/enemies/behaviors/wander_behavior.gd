@@ -29,9 +29,8 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 
 
 func _pick_goal(unit: Unit, state: GameState) -> Vector2i:
-	var avoid := avoid_hazards and state.rules.terrain_affects_enemies
 	var origin := unit.post if leash > 0 else unit.pos
-	var reach := Pathing.distance_map(state, origin, avoid)
+	var reach := Pathing.distance_map(state, origin, avoid_hazards)
 	var candidates: Array[Vector2i] = []
 	for pos: Vector2i in reach:
 		var too_far: bool = leash > 0 and reach[pos] > leash

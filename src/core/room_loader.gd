@@ -5,9 +5,10 @@ extends RefCounted
 ## Lines starting with ';' are comments.
 
 
-static func build(config: GameConfig, text: String, tile_types: Array[TileDef], enemy_types: Array[EnemyDef]) -> GameState:
+static func build(config: GameConfig, text: String, content: GameContent) -> GameState:
 	var state := GameState.new()
 	state.rules = config.rules
+	state.history = MoveHistory.new(config.rules)
 	state.vision_radius = config.player.vision_radius
 	state.player_color = config.player.color
 	if config.random_seed != 0:
@@ -16,9 +17,9 @@ static func build(config: GameConfig, text: String, tile_types: Array[TileDef], 
 		state.rng.randomize()
 
 	var enemy_by_symbol := {}
-	for t in tile_types:
+	for t in content.tiles:
 		state.tile_types[t.symbol] = t
-	for e in enemy_types:
+	for e in content.enemies:
 		enemy_by_symbol[e.symbol] = e
 	var floor_tile: TileDef = state.tile_types.get(config.default_tile_symbol)
 	assert(floor_tile != null, "No tile type uses the default tile symbol")
@@ -51,13 +52,8 @@ static func build(config: GameConfig, text: String, tile_types: Array[TileDef], 
 			if tile.always_visible:
 				state.seen_tiles[pos] = true
 
-	state.player.prev_pos = state.player.pos
 	state.trail.append(state.player.pos)
-	state.classes = config.player.classes.duplicate()
-	state.moves = config.player.move_list()
-	state.max_weapons = config.player.max_weapons
-	for weapon in config.player.weapons:
-		state.equip(weapon)
+	state.loadout = Loadout.from_config(config.player)
 	return state
 
 
@@ -74,7 +70,6 @@ static func _make_enemy(def: EnemyDef, pos: Vector2i) -> Unit:
 	var unit := Unit.new()
 	unit.def = def
 	unit.pos = pos
-	unit.prev_pos = pos
 	unit.post = pos
 	unit.max_hp = def.max_health
 	unit.hp = def.max_health

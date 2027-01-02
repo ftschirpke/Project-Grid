@@ -13,7 +13,7 @@ func _noun() -> String:
 	return "weapon"
 
 
-func _groups() -> Array:
+func _entries() -> Array:
 	return design.weapons
 
 
@@ -37,7 +37,7 @@ func _detail_note() -> String:
 	return "Abilities are edited in the Abilities tab. When the player can carry no more weapons, taking one drops the first carried (the limit is in Numbers). A roll first picks a rarity by weight, among the rarities that have a weapon the player does not carry and whose patterns their moves can walk, then one of those weapons."
 
 
-func _create(display_name: String) -> Resource:
+func _add_new(display_name: String) -> Resource:
 	var made := WeaponDef.new()
 	made.id = design.free_weapon_id()
 	made.display_name = display_name

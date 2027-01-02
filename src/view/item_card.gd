@@ -89,12 +89,12 @@ static func for_weapon(weapon: WeaponDef, game: Game) -> ItemCard:
 
 
 func _set_rarity(game: Game, id: StringName) -> void:
-	var rarity := game.rarity_by_id(id) if id != &"" else null
+	var rarity := game.content.rarity_by_id(id) if id != &"" else null
 	if rarity == null:
 		return
 	rarity_name = rarity.display_name
 	rarity_color = rarity.color
-	glow = not game.rarities.is_empty() and game.rarities[-1] == rarity
+	glow = game.content.is_rarest(rarity)
 
 
 func _gui_input(event: InputEvent) -> void:

@@ -6,7 +6,7 @@ extends RefCounted
 static func obtainable(weapons: Array[WeaponDef], state: GameState) -> Array[WeaponDef]:
 	var out: Array[WeaponDef] = []
 	for weapon in weapons:
-		if weapon != null and not state.weapons.has(weapon) and state.is_in_pool(weapon):
+		if weapon != null and not state.loadout.weapons.has(weapon) and state.is_in_pool(weapon):
 			out.append(weapon)
 	return out
 
