@@ -7,5 +7,5 @@ extends StepPhase
 func run(state: GameState, _ctx: StepContext) -> void:
 	if state.rules.win_on_exit and state.exit_reached:
 		state.win("Exit reached")
-	elif state.rules.win_on_all_enemies_dead and state.enemies.is_empty():
+	elif state.is_cleared():
 		state.win("All enemies defeated")

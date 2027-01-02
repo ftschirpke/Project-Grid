@@ -289,6 +289,14 @@ func _next_room() -> void:
 	_bind_state()
 
 
+## Goes back into the won room; the exit or Enter moves on later.
+func _keep_exploring() -> void:
+	if _busy or not game.keep_exploring():
+		return
+	_add_log("Back into the room")
+	_refresh()
+
+
 ## The GameState object is replaced on restart, so (re)connect to it here.
 func _bind_state() -> void:
 	game.state.event.connect(_on_event)
@@ -313,6 +321,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_restart()
 	elif key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
 		_next_room()
+	elif key.keycode == KEY_X and game.can_keep_exploring():
+		_keep_exploring()
 	elif key.keycode == KEY_P:
 		_toggle_enemy_phase()
 	elif key.keycode >= KEY_1 and key.keycode <= KEY_9:

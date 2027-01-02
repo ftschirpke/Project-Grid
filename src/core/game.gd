@@ -61,10 +61,32 @@ func restart() -> void:
 	_enter_room(null)
 
 
-## True once the room is won and nothing is left to pick, unless that was
-## the last room of the run.
+## True once the room is won (or cleared and still explored) and nothing is
+## left to pick, unless that was the last room of the run.
 func can_enter_next_room() -> bool:
-	return state.status == GameState.Status.WON and state.current_choice() == null and not run.is_last_room()
+	var done := state.status == GameState.Status.WON or (state.exploring and state.status == GameState.Status.PLAYING)
+	return done and state.current_choice() == null and not run.is_last_room()
+
+
+## True once the room is won, by the exit or by beating every enemy, and the
+## reward is picked: the player may go back into the room instead of moving
+## on, say after stepping onto the exit by mistake.
+func can_keep_exploring() -> bool:
+	return state.status == GameState.Status.WON and state.current_choice() == null
+
+
+## Goes back to playing the won room. Enemies left keep fighting; the exit
+## (entered again) or next_room() moves on later, and the reward is not
+## offered again. Returns false if not possible.
+func keep_exploring() -> bool:
+	if not can_keep_exploring():
+		return false
+	state.exploring = true
+	state.exit_reached = false
+	state.status = GameState.Status.PLAYING
+	state.end_reason = ""
+	state.emit_event(&"exploring")
+	return true
 
 
 ## True once the last room of a run of fixed length is won.
@@ -171,7 +193,7 @@ func use_item(item: ItemDef) -> bool:
 		return true
 	# Outside the step pipeline: settle what the item changed by hand.
 	state.remove_dead_enemies()
-	if state.rules.win_on_all_enemies_dead and state.enemies.is_empty():
+	if state.is_cleared():
 		state.win("All enemies defeated")
 	state.update_vision()
 	state.update_awareness()
