@@ -23,6 +23,7 @@ var previews: Array = []
 var move_hint := "Arrows / WASD: move"
 var log_lines: Array[String] = []
 var show_enemy_phase := true
+var art := false
 ## State of the sandbox, e.g. "edited design, fog off".
 var sandbox_note := ""
 var room_kind := ""
@@ -74,15 +75,15 @@ func _draw() -> void:
 		draw_colored_polygon(diamond, SHIELD_COLOR)
 		draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color.BLACK, 1.5)
 	y += 30
-	var phase := "enemy turn" if game.is_enemy_phase_pending() else "move %d/%d" % [s.turn_step + 1, game.moves_per_turn()]
-	DrawUtil.text(self, font, Vector2(0, y), "Turn %d, %s      Enemies left: %d" % [s.turn_count + 1, phase, s.enemies.size()], 14)
+	var phase := "enemy turn" if game.is_enemy_phase_pending() else "move %d/%d" % [s.history.turn_step + 1, game.state.history.turn_length()]
+	DrawUtil.text(self, font, Vector2(0, y), "Turn %d, %s      Enemies left: %d" % [s.history.turn_count + 1, phase, s.enemies.size()], 14)
 
 	y += 32
 	DrawUtil.text(self, font, Vector2(0, y), "Last moves", 16)
 	y += 10
-	var shown := mini(HISTORY_SHOWN, s.history.size())
+	var shown := mini(HISTORY_SHOWN, s.history.moves.size())
 	for i in shown:
-		var made := s.history[s.history.size() - shown + i]
+		var made := s.history.moves[s.history.moves.size() - shown + i]
 		var newest := i == shown - 1
 		var color := DrawUtil.INK if newest else DrawUtil.MUTED
 		DrawUtil.move_glyph(self, Vector2(12 + i * 28, y + 14), made, 20, color, 3.0 if newest else 2.0)
@@ -118,20 +119,20 @@ func _draw() -> void:
 	var column := 0
 	# Only what is in this room: with many enemy and tile types the full list
 	# would not fit.
-	var entries: Array = [[s.player_color, "You (health)"]]
+	var entries: Array = [[s.player_color, "You (health)", Art.PLAYER]]
 	var shown_enemies: Array[EnemyDef] = []
 	for unit in s.enemies:
 		if unit.is_alive() and unit.def != null and not shown_enemies.has(unit.def):
 			shown_enemies.append(unit.def)
-	for enemy in game.enemy_types:
+	for enemy in game.content.enemies:
 		if shown_enemies.has(enemy):
-			entries.append([enemy.color, "%s (%d hp)" % [enemy.display_name, enemy.max_health]])
+			entries.append([enemy.color, "%s (%d hp)" % [enemy.display_name, enemy.max_health], Art.ENEMIES.get(enemy.id)])
 	var shown_tiles := {}
 	for tile in s.tiles:
 		shown_tiles[tile] = true
-	for tile in game.tile_types:
+	for tile in game.content.tiles:
 		if tile.id != &"floor" and shown_tiles.has(tile):
-			entries.append([tile.color, tile.display_name])
+			entries.append([tile.color, tile.display_name, tile])
 	for entry in entries:
 		# A long name takes a whole row.
 		var wide := font.get_string_size(entry[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > LEGEND_COLUMN - 24.0
@@ -140,8 +141,14 @@ func _draw() -> void:
 		var x := column * LEGEND_COLUMN
 		if column == 0:
 			y += 22
-		draw_rect(Rect2(x, y - 12, 14, 14), entry[0])
-		draw_rect(Rect2(x, y - 12, 14, 14), Color.BLACK, false, 1.0)
+		var swatch := Rect2(x, y - 12, 14, 14)
+		if art and entry[2] is TileDef:
+			Art.draw_tile(self, entry[2], swatch)
+		elif art and entry[2] is Texture2D:
+			draw_texture_rect(entry[2], swatch, false)
+		else:
+			draw_rect(swatch, entry[0])
+		draw_rect(swatch, Color.BLACK, false, 1.0)
 		DrawUtil.text(self, font, Vector2(x + 20, y), entry[1], 13)
 		column = 0 if wide else (column + 1) % 2
 	y += 20
@@ -158,7 +165,7 @@ func _draw() -> void:
 	DrawUtil.text(self, font, Vector2(0, size.y - 54), "Ctrl+D: sandbox (%s)" % sandbox_note, 12, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, size.y - 38), move_hint, 12, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, size.y - 22), "Click a tile: move    F / 1-3: use item    R: new run", 12, DrawUtil.MUTED)
-	DrawUtil.text(self, font, Vector2(0, size.y - 6), "P: show enemy phase (%s)" % ("on" if show_enemy_phase else "off"), 12, DrawUtil.MUTED)
+	DrawUtil.text(self, font, Vector2(0, size.y - 6), "P: show enemy phase (%s)    T: art (%s)" % ["on" if show_enemy_phase else "off", "on" if art else "off"], 12, DrawUtil.MUTED)
 
 
 func _draw_right_aligned(font: Font, baseline: float, string: String, font_size: int) -> void:

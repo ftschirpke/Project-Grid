@@ -34,19 +34,18 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 
 
 func _route(unit: Unit, state: GameState) -> Array[Vector2i]:
-	var avoid := avoid_hazards and state.rules.terrain_affects_enemies
-	var candidates := _candidates(unit, state, avoid)
+	var candidates := _candidates(unit, state)
 	var route: Array[Vector2i] = []
 	if candidates.is_empty():
 		return route
-	var from_post := Pathing.distance_map(state, unit.post, avoid)
+	var from_post := Pathing.distance_map(state, unit.post, avoid_hazards)
 	var first := candidates[0]
 	for pos in candidates:
 		if Pathing.steps(from_post, pos) < Pathing.steps(from_post, first):
 			first = pos
 	route.append(first)
 	while route.size() < stops:
-		var from_route := Pathing.distances_from(state, route, avoid)
+		var from_route := Pathing.distances_from(state, route, avoid_hazards)
 		var farthest := first
 		for pos in candidates:
 			if Pathing.steps(from_route, pos) > Pathing.steps(from_route, farthest):
@@ -57,13 +56,13 @@ func _route(unit: Unit, state: GameState) -> Array[Vector2i]:
 	return route
 
 
-func _candidates(unit: Unit, state: GameState, avoid: bool) -> Array[Vector2i]:
+func _candidates(unit: Unit, state: GameState) -> Array[Vector2i]:
 	var exits := state.exit_tiles()
 	var centers: Array[Vector2i] = [unit.post]
 	if around_exit and not exits.is_empty():
 		centers = exits
-	var reach := Pathing.distances_from(state, centers, avoid)
-	var reachable_by_unit := Pathing.distance_map(state, unit.post, avoid)
+	var reach := Pathing.distances_from(state, centers, avoid_hazards)
+	var reachable_by_unit := Pathing.distance_map(state, unit.post, avoid_hazards)
 	var out: Array[Vector2i] = []
 	for pos: Vector2i in reach:
 		if not state.in_bounds(pos) or state.tile_at(pos).is_exit():

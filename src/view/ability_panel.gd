@@ -24,20 +24,20 @@ func _draw() -> void:
 	draw_line(Vector2(0, 28), Vector2(168, 28), DrawUtil.INK, 1.5)
 	DrawUtil.text(self, font, Vector2(0, 44), _weapon_line(), 13, DrawUtil.MUTED)
 	var y := 60.0
-	for ability in game.state.abilities:
+	for ability in game.state.loadout.abilities:
 		y = _draw_ability(ability, y, font) + 18.0
 
 
 func _title() -> String:
 	var names: PackedStringArray = []
-	for owned in game.state.classes:
+	for owned in game.state.loadout.classes:
 		names.append(owned.display_name)
 	return " / ".join(names) if not names.is_empty() else NO_CLASS_TITLE
 
 
 func _weapon_line() -> String:
 	var names: PackedStringArray = []
-	for carried in game.state.weapons:
+	for carried in game.state.loadout.weapons:
 		names.append(carried.display_name)
 	return ", ".join(names) if not names.is_empty() else NO_WEAPON_LINE
 
@@ -69,7 +69,7 @@ func _draw_pattern(ability: AbilityDef, origin: Vector2) -> float:
 	var to_screen := func(p: Vector2i) -> Vector2:
 		return origin + Vector2(p - lo) * step + Vector2(8, 8)
 	# The moves already walked are drawn in the ability's colour.
-	var walked := game.ability_progress(ability)
+	var walked := game.state.history.progress(ability)
 	for i in range(1, points.size()):
 		# Shorten each segment a little so consecutive arrow heads stay visible.
 		var from: Vector2 = to_screen.call(points[i - 1])

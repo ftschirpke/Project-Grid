@@ -49,11 +49,11 @@ func bind(new_game: Game) -> void:
 func used_count() -> int:
 	var room_over := game.state.status != GameState.Status.PLAYING
 	var no_move_possible := room_over or enemy_phase_shown
-	return game.moves_per_turn() if no_move_possible else game.turn_moves_used()
+	return game.state.history.turn_length() if no_move_possible else game.state.history.steps_used()
 
 
 func arrow_rects() -> Array[Rect2]:
-	var count := game.moves_per_turn()
+	var count := game.state.history.turn_length()
 	var gaps := GAP * (count - 1)
 	var out: Array[Rect2] = []
 	if size.x <= gaps:

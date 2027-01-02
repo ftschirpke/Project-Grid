@@ -8,8 +8,7 @@ extends EnemyBehavior
 func decide(unit: Unit, state: GameState) -> UnitAction:
 	var targets: Array[Vector2i] = []
 	var pos := unit.pos
-	for i in range(state.turn_start_index, state.history.size()):
-		var step: Vector2i = state.history[i]
+	for step: Vector2i in state.history.turn_moves():
 		if step == Vector2i.ZERO:
 			continue
 		pos += mirrored(step)

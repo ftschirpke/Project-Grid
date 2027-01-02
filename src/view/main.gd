@@ -89,10 +89,7 @@ func _set_aside_unusable_design() -> void:
 ## Starts the room from the current design with a fresh Game.
 func _start_game() -> void:
 	var room_text := "" if _plays_generated_rooms() else _design.room_text()
-	game = Game.new(_design.make_config(config), room_text, _design.tiles, _design.enemies)
-	# Rewards roll from the edited weapons and rarities too.
-	game.weapon_types = _design.weapons
-	game.rarities = _design.rarities
+	game = _design.make_game(config, room_text)
 	game.pause_before_enemies = _show_enemy_phase
 	_log.clear()
 	_shown_choice = null
@@ -327,6 +324,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_keep_exploring()
 	elif key.keycode == KEY_P:
 		_toggle_enemy_phase()
+	elif key.keycode == KEY_T:
+		_toggle_art()
 	elif key.keycode >= KEY_1 and key.keycode <= KEY_9:
 		# Number keys pick in an open choice, and use a consumable otherwise.
 		if game.state.current_choice() != null:
@@ -360,8 +359,9 @@ func _play_enemy_phase() -> void:
 	_board.phase_banner = "ENEMY TURN"
 	_refresh()
 	await get_tree().create_timer(ENEMY_PHASE_DELAY).timeout
-	# A restart in the meantime drops the pending phase.
-	if game.is_enemy_phase_pending():
+	# A restart in the meantime drops the pending phase. One move onto very
+	# slow terrain can take several turns, each with its own phase.
+	while game.is_enemy_phase_pending():
 		game.resume_enemy_phase()
 		_refresh()
 		await get_tree().create_timer(ENEMY_PHASE_HOLD).timeout
@@ -379,11 +379,24 @@ func _toggle_enemy_phase() -> void:
 	_refresh()
 
 
+func _toggle_art() -> void:
+	_show_art(not _board.art)
+	_add_log("Art: %s" % ("on" if _board.art else "off"))
+	_save_settings()
+	_refresh()
+
+
+func _show_art(on: bool) -> void:
+	_board.art = on
+	_side.art = on
+
+
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	_move_keys = DEFAULT_MOVE_KEYS.duplicate()
 	if cfg.load(settings_path) == OK:
 		_show_enemy_phase = cfg.get_value("display", "show_enemy_phase", true)
+		_show_art(cfg.get_value("display", "art", false))
 		# A [move_keys] section, written by hand, adds to the default keys or
 		# changes them: one line per key, the key's name (as on a US keyboard)
 		# and the move as an offset, x to the right and y UP. For example
@@ -407,6 +420,7 @@ func _save_settings() -> void:
 	cfg.load(settings_path)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(settings_path.get_base_dir()))
 	cfg.set_value("display", "show_enemy_phase", _show_enemy_phase)
+	cfg.set_value("display", "art", _board.art)
 	cfg.save(settings_path)
 
 
@@ -470,7 +484,7 @@ func _sandbox_note() -> String:
 
 
 func _update_choice() -> void:
-	var choice := game.state.current_choice()
+	var choice := null if game.is_enemy_phase_pending() else game.state.current_choice()
 	_choice_layer.visible = choice != null
 	if choice == _shown_choice:
 		return

@@ -14,7 +14,7 @@ func get_description(_state: GameState) -> String:
 
 
 func is_available(state: GameState) -> bool:
-	return weapon != null and not state.weapons.has(weapon) and state.is_in_pool(weapon)
+	return weapon != null and not state.loadout.weapons.has(weapon) and state.is_in_pool(weapon)
 
 
 func apply(state: GameState) -> void:

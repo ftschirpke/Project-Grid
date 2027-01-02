@@ -29,7 +29,7 @@ static func walk_toward(unit: Unit, state: GameState, target: Vector2i, avoid_ha
 
 
 static func avoids(pos: Vector2i, state: GameState, avoid_hazards: bool) -> bool:
-	return avoid_hazards and state.rules.terrain_affects_enemies and state.tile_at(pos).enemies_avoid
+	return avoid_hazards and Pathing.avoided(state, pos)
 
 
 static func may_step(pos: Vector2i, unit: Unit, state: GameState, avoid_hazards: bool) -> bool:

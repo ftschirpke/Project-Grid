@@ -5,6 +5,8 @@ extends Control
 const FOG := Color(0.2, 0.2, 0.24)
 const DIM := Color(0.24, 0.24, 0.3)
 const GRID_LINE := Color(0, 0, 0, 0.6)
+const GRID_LINE_ON_ART := Color(0, 0, 0, 0.15)
+const DIM_SHARE := 0.55
 const FLASH_TIME := 0.5
 const TRAIL_LENGTH := 6
 ## Hit feedback: an attacker's lunge, a damage number rising, the board
@@ -33,6 +35,9 @@ const SEARCHING_YELLOW := Color(1.0, 0.85, 0.0)
 const AWARENESS_SIGN_SHARE := 0.45
 const AWARENESS_FONT_SHARE := 0.9
 const AWARENESS_BORDER := 1.0
+const UNAWARE_TINT := Color(0.6, 0.6, 0.6)
+const HEALTH_SIGN_SHARE := 0.4
+const HEALTH_BACKGROUND := Color(0, 0, 0, 0.7)
 const TILE_SIZE := 32.0
 
 ## A tile was clicked that one of the player's moves leads to.
@@ -43,6 +48,12 @@ var game: Game
 var previews: Array = []
 ## Text shown across the top of the board, e.g. during the enemy phase.
 var phase_banner := ""
+## Draw the pictures of Art instead of plain shapes, where there are any.
+var art := false:
+	set(value):
+		art = value
+		texture_filter = TEXTURE_FILTER_NEAREST if value else TEXTURE_FILTER_PARENT_NODE
+		queue_redraw()
 var _flashes: Array = [] # { tiles, color, time }
 var _lunges: Dictionary = {} # Unit -> { dir: Vector2, time }
 var _floats: Array = [] # { pos: Vector2i, text, color, time }
@@ -292,20 +303,32 @@ func _draw_tiles(s: GameState, ts: float, font: Font) -> void:
 			var rect := _rect(pos)
 			var tile := s.tile_at(pos)
 			if s.is_visible(pos):
-				draw_rect(rect, tile.color)
+				_draw_tile(s, pos, rect)
 				_draw_tile_label(tile, rect, ts, font, 0.75)
 				_draw_tile_pattern(s, tile, pos, rect, 1.0)
 			elif s.is_seen(pos):
-				draw_rect(rect, tile.color.lerp(DIM, 0.55))
+				_draw_tile(s, pos, rect)
+				draw_rect(rect, Color(DIM, DIM_SHARE))
 				_draw_tile_label(tile, rect, ts, font, 0.4)
 				_draw_tile_pattern(s, tile, pos, rect, 0.5)
+			elif art and Art.FOG != null:
+				draw_texture_rect(Art.FOG, rect, false)
 			else:
 				draw_rect(rect, FOG)
 			if tile.is_exit() and (s.is_visible(pos) or s.is_seen(pos)):
 				_draw_exit_marks(s, rect, ts)
 			if s.tile_hits.has(pos) and (s.is_visible(pos) or s.is_seen(pos)):
 				_draw_cracks(rect)
-			draw_rect(rect, GRID_LINE, false, 1.0)
+			draw_rect(rect, GRID_LINE_ON_ART if art else GRID_LINE, false, 1.0)
+
+
+func _draw_tile(s: GameState, pos: Vector2i, rect: Rect2) -> void:
+	var tile := s.tile_at(pos)
+	if not art:
+		draw_rect(rect, tile.color)
+		return
+	var is_open_side := func(side: Vector2i) -> bool: return not s.in_bounds(pos + side) or s.tile_at(pos + side) != tile
+	Art.draw_tile(self, tile, rect, Grid.VECTORS.filter(is_open_side))
 
 
 ## Drawn patterns of tile types (TileDef.pattern). Planks: a bridge, with
@@ -405,7 +428,8 @@ func _draw_sigil_hover(s: GameState, ts: float, font: Font) -> void:
 
 
 func _draw_tile_label(tile: TileDef, rect: Rect2, ts: float, font: Font, alpha: float) -> void:
-	if tile.label != "":
+	var picture_says_it := art and Art.has_tile(tile)
+	if tile.label != "" and not picture_says_it:
 		var font_size := int(ts * (0.5 if tile.label.length() <= 1 else 0.3))
 		DrawUtil.text_centered(self, font, rect, tile.label, font_size, Color(0, 0, 0, alpha))
 
@@ -573,21 +597,28 @@ func _draw_units(s: GameState, ts: float, font: Font) -> void:
 			var lunge: Dictionary = _lunges[enemy]
 			var p: float = 1.0 - lunge.time / LUNGE_TIME
 			rect.position += lunge.dir * sin(PI * p) * LUNGE_REACH * ts
-		var color := enemy.def.color
-		if not enemy.alerted:
-			color = color.lerp(Color(0.75, 0.75, 0.75), 0.55)
-		draw_rect(rect, color)
-		draw_rect(rect, Color.BLACK, false, 1.5)
+		var picture: Texture2D = Art.ENEMIES.get(enemy.def.id) if art else null
+		if picture != null:
+			_draw_picture(picture, rect, enemy.hp, font, Color.WHITE if enemy.alerted else UNAWARE_TINT)
+		else:
+			var color := enemy.def.color
+			if not enemy.alerted:
+				color = color.lerp(Color(0.75, 0.75, 0.75), 0.55)
+			draw_rect(rect, color)
+			draw_rect(rect, Color.BLACK, false, 1.5)
+			DrawUtil.text_centered(self, font, rect, str(enemy.hp), font_size, Color.WHITE)
 		var parts := enemy.def.behavior as BossBehavior
 		var dazed := parts != null and parts.weak_pillar and parts.is_dazed(enemy)
 		if enemy.stun > 0 or dazed:
 			draw_rect(rect.grow(3.0), Color(1.0, 0.85, 0.0), false, 3.0)
-		DrawUtil.text_centered(self, font, rect, str(enemy.hp), font_size, Color.WHITE)
 		_draw_awareness(enemy, rect, font)
 		_draw_boss_shield(s, enemy, rect)
 
 	for p in s.projectiles:
 		if not s.is_visible(p.pos):
+			continue
+		if art and Art.PROJECTILE != null:
+			Art.draw_projectile(self, _rect(p.pos), p.dir)
 			continue
 		var c := _center(p.pos)
 		draw_circle(c, ts * 0.17, Color(0.85, 0.1, 0.1))
@@ -602,6 +633,9 @@ func _draw_units(s: GameState, ts: float, font: Font) -> void:
 			var t := (i + 1) / 5.0
 			draw_circle(player_rect.get_center() + thrown * (0.3 + t), ts * 0.1 * (1.0 - t * 0.6), Color(0.55, 0.5, 0.44, 0.45 * (1.0 - t)))
 		player_rect.position += thrown
+	if art and Art.PLAYER != null:
+		_draw_picture(Art.PLAYER, player_rect, maxi(s.player.hp, 0), font)
+		return
 	draw_rect(player_rect, s.player_color)
 	draw_rect(player_rect, Color.BLACK, false, 1.5)
 	DrawUtil.text_centered(self, font, player_rect, str(maxi(s.player.hp, 0)), font_size, Color.WHITE)
@@ -625,7 +659,7 @@ func _draw_cage(enemy: Unit, rect: Rect2, font: Font, font_size: int) -> void:
 	DrawUtil.text_centered(self, font, corner, str(enemy.hp), int(font_size * 0.75), Color.WHITE)
 
 
-## A boss shield: a gold diamond in the top left corner while it holds,
+## A boss shield: a pulsing blue bubble while hits bounce off,
 ## otherwise one dot per player move until it is back.
 func _draw_boss_shield(s: GameState, enemy: Unit, rect: Rect2) -> void:
 	var shield := enemy.def.boss_shield()
@@ -722,6 +756,15 @@ func _draw_push_previews(s: GameState, ts: float, font: Font) -> void:
 				draw_rect(mark.grow(-ts * 0.08), Color(SLAM_RED, 0.35))
 				draw_rect(mark.grow(-ts * 0.08), SLAM_RED, false, 2.5)
 			DrawUtil.text_centered(self, font, mark, "+%d" % hit_damage, int(ts * 0.42), Color.WHITE)
+## A unit's picture fills its tile; the health goes into the lower corner of
+## `box`, where the plain look has its square.
+func _draw_picture(picture: Texture2D, box: Rect2, hp: int, font: Font, tint := Color.WHITE) -> void:
+	var tile := Rect2(box.get_center() - Vector2.ONE * _tile_size() * 0.5, Vector2.ONE * _tile_size())
+	draw_texture_rect(picture, tile, false, tint)
+	var corner_size := tile.size * HEALTH_SIGN_SHARE
+	var corner := Rect2(tile.end - corner_size, corner_size)
+	draw_rect(corner, HEALTH_BACKGROUND)
+	DrawUtil.text_centered(self, font, corner, str(hp), int(corner_size.y * AWARENESS_FONT_SHARE), Color.WHITE)
 
 
 ## "!" on red in the corner of an enemy that sees the player, "?" on yellow

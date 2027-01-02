@@ -6,7 +6,7 @@ extends RoomRule
 
 func prepare(grid: PossibilityGrid, generation: RoomGeneration) -> void:
 	var wall := generation.symbol_of(wall_tile)
-	for enemy in generation.context.enemy_types:
+	for enemy in generation.context.content.enemies:
 		if enemy == null or enemy.behavior == null:
 			continue
 		var firing_range := enemy.behavior.firing_range()

@@ -22,7 +22,7 @@ func apply(state: GameState) -> void:
 
 
 func _find_effect(state: GameState) -> AbilityEffect:
-	var ability := state.find_ability(ability_id)
+	var ability := state.loadout.find_ability(ability_id)
 	if ability == null:
 		return null
 	for effect in ability.effects:
@@ -36,5 +36,5 @@ func get_kind() -> StringName:
 
 
 func get_color(state: GameState) -> Color:
-	var ability := state.find_ability(ability_id)
+	var ability := state.loadout.find_ability(ability_id)
 	return ability.color if ability != null else super(state)

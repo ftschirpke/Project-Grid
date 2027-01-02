@@ -100,6 +100,9 @@ Decided by Jakob on 2026-12-12 (session interview):
   Rule switch `item_use_costs_a_move` turns it into a step without moving (like a pass) to
   compare; the move history is untouched either way, so patterns are neither completed nor
   broken.
+  - After a free item the closing phases of a step run (`settles_free_items` in
+    `data/rules.tres`): dead enemies leave, win and lose checks, vision, noticing. A free
+    item can therefore win or lose the room.
 - **[Decided]** Items can be used at any time during the player's turn (before, between or
   after the moves), not during the enemy phase or while a choice is open.
 - **[Decided]** Input: **F** uses the active item, **1-3** the consumables (while a choice is
@@ -350,7 +353,7 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   steps. Otherwise it moves one tile to line up with the player.
 - **[Default]** Projectiles move 1 tile per step, deal 1 damage, and are destroyed by walls
   and on hitting the player. A projectile hits if it enters the player's tile or if the two
-  swap tiles in the same step. Projectiles pass through other enemies and are not affected
+  meet head-on in the same step. Projectiles pass through other enemies and are not affected
   by player abilities.
   - Note: at 1 tile per step a projectile can never catch a player running straight away
     from it. Speed 2 is the obvious variant to try.
@@ -544,6 +547,11 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
 | Gray | Hazard and/or slow terrain | [Decided] in kind, semantics open |
 | Green with arrow | Upgrade an existing ability, pick one of three | [Decided] |
 | Yellow star | Gain a new ability, pick one of three | [Decided] |
+
+**[Default]** (2027-01-02) T switches between the plain look and art, for trying out pictures
+(stored in `local/settings.cfg`, off at first). `src/view/art.gd` lists every picture by
+hand: tiles, player, enemies, projectile, fog. What has none keeps its plain look; a tile
+without one is its colour shaded over the empty tile. The tilemap is one row of square tiles.
 
 ### 10.1 Hazard and slow terrain
 Both are wanted; neither is defined. The mockup uses one gray colour for both, so they need
@@ -749,10 +757,11 @@ the room with the edits; switching only a testing aid does not restart.
   alongside or toward it, or is cornered.
 - **Shooter**: the projectile appears on the shooter's tile and already advances one tile in
   the step it is fired. While lined up but reloading, the shooter stands still.
-- **Projectile and sidestep**: a player who steps *into* a projectile's tile from the side
-  is not hit (only entering the player's tile or swapping counts, as written).
-- **Boss**: chases; every 4th action it marks the 3x3 around itself instead of moving, and
-  on its next action deals 2 damage there. A stun delays the slam, it does not cancel it.
+- **Projectile and sidestep**: a player who steps into a projectile's tile is hit, from any
+  side (section 4).
+- **Boss**: on its 4th action it marks the 3x3 around itself instead of moving, and on its
+  next action deals 2 damage there. Then the count starts again, so a slam comes every 5
+  actions. A stun delays the slam, it does not cancel it.
 - **Win check runs twice**, after abilities and again after enemies and hazards, both before
   the lose check, so every simultaneous kill goes to the player.
 - **Moving into an enemy**: besides "invalid" there is a "swap places" variant to try.
@@ -813,7 +822,8 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
   Some enemies start in the fog.
 - **[Decided]** The last room of a run is a boss room. (2027-01-02: every room has the
   boss the boss plan names, see 8.3.)
-- **[Decided]** Works for any room size; 16x16 for now, a random size within a range later.
+- **[Decided]** Works for any room size; a random size within a range later. **[Default]**
+  12x12 for now (2027-01-02, was 16x16): on trial, as running to the exit was too easy.
   Size does not depend on the length of the run.
 - **[Decided]** Tiles are drawn at a fixed 32 px (see 12.2), with pixel art in mind.
   **[Default]** A room too large for the board is drawn smaller.

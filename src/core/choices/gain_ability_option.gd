@@ -1,6 +1,6 @@
 class_name GainAbilityOption
 extends ChoiceOption
-## The player's weapon gains an ability (GameState.learn).
+## The player's weapon gains an ability (Loadout.learn).
 
 @export var ability: AbilityDef
 
@@ -16,11 +16,11 @@ func get_description(_state: GameState) -> String:
 
 
 func is_available(state: GameState) -> bool:
-	return state.can_learn(ability) and state.is_in_pool(ability)
+	return state.loadout.can_learn(ability) and state.is_in_pool(ability)
 
 
 func apply(state: GameState) -> void:
-	state.learn(ability)
+	state.loadout.learn(ability)
 
 
 func get_kind() -> StringName:

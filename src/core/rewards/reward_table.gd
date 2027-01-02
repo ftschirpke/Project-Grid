@@ -36,24 +36,24 @@ func tiers_up_for(state: GameState) -> int:
 	return boss_tiers_up if not state.defeated_bosses.is_empty() else 0
 
 
-## The reward choice for the room `state` has just cleared, drawing items
-## from `pool` and weapons from `weapons`. Null if there is nothing to offer.
-func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity], weapons: Array[WeaponDef] = []) -> Choice:
+## The reward choice for the room `state` has just cleared. Null if there is
+## nothing to offer.
+func make_choice(state: GameState, content: GameContent) -> Choice:
 	var options: Array[ChoiceOption] = []
 	var taken: Array[ItemDef] = []
 	var factors := factors_for(state)
 	var tiers_up := tiers_up_for(state)
 	for i in item_count:
-		var drawn := draw_item(pool, rarities, state.rng, taken, factors, tiers_up)
+		var drawn := draw_item(content.items, content.rarities, state.rng, taken, factors, tiers_up)
 		if drawn == null:
 			break
 		taken.append(drawn)
 		var option := GainItemOption.new()
 		option.item = drawn
 		options.append(option)
-	var weapon_pool := WeaponPool.obtainable(weapons, state)
+	var weapon_pool := WeaponPool.obtainable(content.weapons, state)
 	for i in weapon_count:
-		var weapon := WeaponPool.roll(weapon_pool, rarities, state.rng, factors, tiers_up)
+		var weapon := WeaponPool.roll(weapon_pool, content.rarities, state.rng, factors, tiers_up)
 		if weapon == null:
 			break
 		weapon_pool.erase(weapon)
@@ -66,7 +66,7 @@ func make_choice(state: GameState, pool: Array[ItemDef], rarities: Array[Rarity]
 			options.append(option)
 	if options.is_empty():
 		return null
-	options = sort_by_rarity(options, rarities)
+	options = sort_by_rarity(options, content.rarities)
 	var heading := title + ("  (flawless: better odds)" if state.is_flawless() else "")
 	if tiers_up > 0:
 		heading += "  (boss beaten: rarer rewards)"

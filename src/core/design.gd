@@ -3,7 +3,7 @@ extends Resource
 ## Everything the sandbox layer can edit, as one self-contained resource: the
 ## room, the ability list, the player, and its own copies of the enemy and
 ## tile types. Built from the defaults in `data/` and never writes back to
-## them. A Game is started from a design with make_config() and room_text().
+## them. make_game() plays it.
 
 const MIN_SIZE := 3
 const MAX_SIZE := 40
@@ -45,12 +45,16 @@ const UPGRADED_WEAPON_NAME := "Custom"
 @export var fog_off := false
 @export var invulnerable := false
 
+## The rule switch of the config the design was made from; not saved.
+var moves_limit_pools := true
+
 
 # --- Building, saving, loading -----------------------------------------------
 
 ## A design equal to the shipped game, made of independent copies.
 static func from_defaults(base: GameConfig) -> Design:
 	var design := Design.new()
+	design.moves_limit_pools = base.rules.moves_limit_pools
 	# One memo for everything, so references between the parts (a starting
 	# ability, an ability offered by a pickup tile) point at the design's copy.
 	var memo := {}
@@ -64,7 +68,7 @@ static func from_defaults(base: GameConfig) -> Design:
 		design.weapons.append(deep_copy(res, memo))
 	for res in ContentLoader.load_dir(base.rarities_dir, Rarity):
 		design.rarities.append(deep_copy(res, memo))
-	design.player =deep_copy(base.player, memo) as PlayerConfig
+	design.player = deep_copy(base.player, memo) as PlayerConfig
 	_list_missing(design.classes, design.player.classes)
 	_list_missing(design.weapons, design.player.weapons)
 	for listed_class in design.classes:
@@ -116,17 +120,19 @@ static func deep_copy(res: Resource, memo: Dictionary = {}) -> Resource:
 ## The saved design at `path`, or null if there is none or it is unusable.
 ## A design saved by an older version is upgraded; `base` supplies the
 ## defaults for what it lacks.
-static func load_saved(path: String, base: GameConfig = null) -> Design:
+static func load_saved(path: String, base: GameConfig) -> Design:
 	if not FileAccess.file_exists(path):
 		return null
 	var design := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as Design
 	if design == null or design.player == null:
 		push_warning("Sandbox: %s could not be used, starting from the defaults" % path)
 		return null
+	design.moves_limit_pools = base.rules.moves_limit_pools
 	design.upgrade(base)
 	if not design.is_usable():
 		push_warning("Sandbox: %s could not be used, starting from the defaults" % path)
 		return null
+	design._drop_deleted_abilities_from_pickups()
 	return design
 
 
@@ -152,11 +158,11 @@ static func load_saved(path: String, base: GameConfig = null) -> Design:
 ## Before version 10 there was no main boss: the default enemy and tile types
 ## the design lacks (the Death Belladonna, the abyss of its chamber) are added
 ## where their symbol is free, and the design gets the default boss plan.
-func upgrade(base: GameConfig = null) -> void:
+func upgrade(base: GameConfig) -> void:
 	if version >= VERSION:
 		return
 	if version < 2:
-		if moves.is_empty() and base != null:
+		if moves.is_empty():
 			for res in ContentLoader.load_dir(base.moves_dir, MoveDef):
 				moves.append(deep_copy(res))
 		var step := move_by_id(&"step")
@@ -166,8 +172,7 @@ func upgrade(base: GameConfig = null) -> void:
 		if player.moves.is_empty():
 			player.moves = [step] as Array[MoveDef]
 	if version < 3:
-		if base != null:
-			_adopt_defaults(base.classes_dir, ClassDef, classes, &"moves", moves)
+		_adopt_defaults(base.classes_dir, ClassDef, classes, &"moves", moves)
 		var owned_class := _class_with_moves(player.moves)
 		if owned_class == null:
 			owned_class = ClassDef.new()
@@ -177,7 +182,7 @@ func upgrade(base: GameConfig = null) -> void:
 			classes.append(owned_class)
 		player.classes = [owned_class] as Array[ClassDef]
 		player.moves.clear()
-	if version < 4 and base != null:
+	if version < 4:
 		_adopt_defaults(base.weapons_dir, WeaponDef, weapons, &"abilities", abilities)
 	if version < 5 and not player.starting_abilities.is_empty():
 		var loose := _weapon_with_abilities(player.starting_abilities)
@@ -191,7 +196,7 @@ func upgrade(base: GameConfig = null) -> void:
 			player.weapons.append(loose)
 			player.max_weapons = maxi(player.max_weapons, player.weapons.size())
 		player.starting_abilities.clear()
-	if version < 6 and base != null:
+	if version < 6:
 		for res in ContentLoader.load_dir(base.rarities_dir, Rarity):
 			if rarity_by_id(res.id) == null:
 				rarities.append(deep_copy(res))
@@ -200,13 +205,12 @@ func upgrade(base: GameConfig = null) -> void:
 			weapon_by_id(res.id).rarity = res.rarity
 	if version < 7:
 		generated_rooms = false
-		if base != null:
-			for res in ContentLoader.load_dir(base.enemies_dir, EnemyDef):
-				var own := _by_id(enemies, res.id) as EnemyDef
-				if own != null:
-					own.threat = res.threat
-					own.boss = res.boss
-	if version < 8 and base != null:
+		for res in ContentLoader.load_dir(base.enemies_dir, EnemyDef):
+			var own := _by_id(enemies, res.id) as EnemyDef
+			if own != null:
+				own.threat = res.threat
+				own.boss = res.boss
+	if version < 8:
 		for res in ContentLoader.load_dir(base.enemies_dir, EnemyDef):
 			var shipped := res as EnemyDef
 			var own := _by_id(enemies, shipped.id) as EnemyDef
@@ -217,9 +221,9 @@ func upgrade(base: GameConfig = null) -> void:
 		for tile in tiles:
 			if tile != null and tile.is_exit():
 				tile.enemies_avoid = true
-	if version < 9 and base != null:
+	if version < 9:
 		boss_plan = base.boss_plan.duplicate()
-	if version < 10 and base != null:
+	if version < 10:
 		for res in ContentLoader.load_dir(base.tiles_dir, TileDef):
 			if _by_id(tiles, res.id) == null and _symbol_free(res.symbol):
 				tiles.append(deep_copy(res))
@@ -331,6 +335,19 @@ func bosses() -> Array[EnemyDef]:
 		if enemy != null and enemy.is_boss():
 			out.append(enemy)
 	return out
+## The design's own content. Items are not part of a design.
+func make_content(base: GameConfig) -> GameContent:
+	var content := GameContent.from_folders(base)
+	content.tiles = tiles
+	content.enemies = enemies
+	content.weapons = weapons
+	content.rarities = rarities
+	return content
+
+
+## Every room of the game is `room`; with "" the rooms come from `base`.
+func make_game(base: GameConfig, room := room_text()) -> Game:
+	return Game.new(make_config(base), room, make_content(base))
 
 
 ## Sets the switches of the testing aids on `rules`, a copy of `base_rules`.
@@ -464,6 +481,15 @@ func remove_ability(ability: AbilityDef) -> void:
 	for listed in weapons:
 		listed.abilities.erase(ability)
 	abilities.erase(ability)
+	_drop_deleted_abilities_from_pickups()
+
+
+func _drop_deleted_abilities_from_pickups() -> void:
+	for tile in tiles:
+		for effect in tile.on_enter:
+			if effect is TilePickupEffect:
+				effect.options = effect.options.filter(func(option: ChoiceOption) -> bool:
+					return not option is GainAbilityOption or abilities.has(option.ability))
 
 
 ## An id no ability of this design uses yet, e.g. &"custom_3".
@@ -556,13 +582,15 @@ func has_weapon(weapon: WeaponDef) -> bool:
 	return player.weapons.has(weapon)
 
 
-## The player's weapons keep the order of the weapon list. With no room left,
-## taking one drops the first carried, as picking one up in the game does.
+## The player's weapons keep the order they were taken in. With no room left,
+## taking one drops the longest carried, as picking one up in the game does.
 func set_weapon(weapon: WeaponDef, carried: bool) -> void:
-	if carried and not has_weapon(weapon):
+	if not carried:
+		player.weapons.erase(weapon)
+	elif not has_weapon(weapon):
 		while player.weapons.size() >= maxi(1, player.max_weapons):
 			player.weapons.remove_at(0)
-	player.weapons.assign(_toggled(weapon, carried, player.weapons, weapons))
+		player.weapons.append(weapon)
 
 
 func add_weapon(weapon: WeaponDef) -> void:
@@ -595,7 +623,7 @@ func rollable_weapons() -> Array[WeaponDef]:
 	var offered := player_move_offsets()
 	var out: Array[WeaponDef] = []
 	for listed in weapons:
-		if not has_weapon(listed) and listed.is_walkable_with(offered):
+		if not has_weapon(listed) and (not moves_limit_pools or listed.is_walkable_with(offered)):
 			out.append(listed)
 	return out
 

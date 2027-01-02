@@ -57,10 +57,20 @@ The existing conventions, kept for new files:
 - Design decisions go into `DESIGN.md` with their status (`[Decided]`, `[Default]`) and,
   for later changes, the date.
 
+## Tests
+
+Rules tests are in `tests/rules`, one file per area; `tests/run_view_smoke.gd` drives the
+real main scene. A script error during a run counts as a failure.
+
+Tests describe behaviour: they act through `Game`, `Design` or the room source and set the
+numbers they depend on themselves, so balance changes in `data/` do not break them.
+
 ## Before committing
 
 ```
 godot --headless --path . --script res://tests/run_tests.gd
+godot --headless --path . --script res://tests/run_view_smoke.gd
 ```
 
-must end with `0 failed`.
+must both end with `0 failed`. To run only tests whose file or name contains a text, add it
+after `--`, for example `... res://tests/run_tests.gd -- turret`.

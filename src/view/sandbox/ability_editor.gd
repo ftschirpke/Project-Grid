@@ -1,9 +1,6 @@
 class_name AbilityEditor
-extends HBoxContainer
-## Sandbox tab for abilities: the list of every ability in the design on the
-## left, the selected one on the right (pattern, switches, effects, areas).
-
-signal changed
+extends ListEditor
+## Sandbox tab for abilities: pattern, switches, effects and areas.
 
 ## Effect kinds the "add" buttons offer. A new kind is one line here plus its
 ## script; its exported numbers show up through PropertyForm.
@@ -16,114 +13,67 @@ const NEW_COLORS: Array[Color] = [
 	Color(0.1, 0.55, 0.75), Color(0.8, 0.25, 0.55), Color(0.6, 0.55, 0.1),
 ]
 
-var design: Design
-var _selected: AbilityDef
 ## Effect whose own area the grid edits; null for the shared area.
 var _area_target: AbilityEffect
-var _list: ItemList
-var _detail: VBoxContainer
 var _pattern_view: PatternView
 var _pattern_text: Label
 var _picker: OffsetGrid
 var _grid: AreaGrid
 
 
-func _init() -> void:
-	add_theme_constant_override("separation", 24)
-
-	var side := VBoxContainer.new()
-	side.custom_minimum_size.x = 250
-	add_child(side)
-	_list = ItemList.new()
-	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.item_selected.connect(func(index: int) -> void: _select(design.abilities[index]))
-	side.add_child(_list)
-	var buttons := HBoxContainer.new()
-	side.add_child(buttons)
-	buttons.add_child(Ui.button("New", _new_ability))
-	buttons.add_child(Ui.button("Duplicate", _duplicate_ability))
-	buttons.add_child(Ui.button("Delete", _delete_ability))
-	side.add_child(Ui.note("[x] marks the abilities of the weapons the player carries. The player has no abilities without a weapon. A new ability joins the carried weapons."))
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(scroll)
-	_detail = VBoxContainer.new()
-	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_detail.add_theme_constant_override("separation", 10)
-	scroll.add_child(_detail)
+func _noun() -> String:
+	return "ability"
 
 
-func bind(new_design: Design) -> void:
-	design = new_design
-	_select(design.abilities[0] if not design.abilities.is_empty() else null)
+func _entries() -> Array:
+	return design.abilities
 
 
-# --- List --------------------------------------------------------------------
-
-func _select(ability: AbilityDef) -> void:
-	_selected = ability
-	_area_target = null
-	_refresh_list()
-	_rebuild_detail()
+func _list_note() -> String:
+	return "[x] marks the abilities of the weapons the player carries. The player has no abilities without a weapon. A new ability joins the carried weapons."
 
 
-func _refresh_list() -> void:
-	_list.clear()
-	for ability in design.abilities:
-		var mark := "[x]" if design.player_has_ability(ability) else "[  ]"
-		var index := _list.add_item("%s  %s" % [mark, ability.display_name])
-		_list.set_item_custom_fg_color(index, ability.color.lerp(Color.WHITE, 0.55))
-	var selected := design.abilities.find(_selected)
-	if selected >= 0:
-		_list.select(selected)
+func _is_owned(entry: Resource) -> bool:
+	return design.player_has_ability(entry)
 
 
-func _new_ability() -> void:
+func _add_new(display_name: String) -> Resource:
 	var ability := AbilityDef.new()
 	ability.id = design.free_ability_id()
-	ability.display_name = "New Ability"
+	ability.display_name = display_name
 	ability.color = NEW_COLORS[design.abilities.size() % NEW_COLORS.size()]
 	ability.area = [Vector2i(0, 1)] as Array[Vector2i]
 	ability.effects = [DamageEffect.new()] as Array[AbilityEffect]
 	design.add_ability(ability, design.player.weapons)
-	_select(ability)
-	changed.emit()
+	return ability
 
 
-func _duplicate_ability() -> void:
-	if _selected == null:
-		return
-	var copy := Design.deep_copy(_selected) as AbilityDef
-	copy.id = design.free_ability_id(String(_selected.id))
-	copy.display_name = "%s Copy" % _selected.display_name
-	design.add_ability(copy, design.weapons_with(_selected))
-	_select(copy)
-	changed.emit()
+func _add_copy(original: Resource, display_name: String) -> Resource:
+	var copy := Design.deep_copy(original) as AbilityDef
+	copy.id = design.free_ability_id(String(copy.id))
+	copy.display_name = display_name
+	design.add_ability(copy, design.weapons_with(original))
+	return copy
 
 
-func _delete_ability() -> void:
-	if _selected == null:
-		return
-	var index := design.abilities.find(_selected)
-	design.remove_ability(_selected)
-	var next := mini(index, design.abilities.size() - 1)
-	_select(design.abilities[next] if next >= 0 else null)
-	changed.emit()
+func _remove(entry: Resource) -> void:
+	design.remove_ability(entry)
 
 
-# --- Detail ------------------------------------------------------------------
+func _select(entry: Resource) -> void:
+	_area_target = null
+	super(entry)
 
-func _rebuild_detail() -> void:
-	Ui.clear(_detail)
-	_pattern_view = null
-	_grid = null
-	if _selected == null:
-		_detail.add_child(Ui.note("No ability selected. Create one with New."))
-		return
-	var ability := _selected
-	_build_identity(ability)
+
+func _refresh_list() -> void:
+	super()
+	for i in design.abilities.size():
+		_list.set_item_custom_fg_color(i, design.abilities[i].color.lerp(Color.WHITE, 0.55))
+
+
+func _build_detail(header: HBoxContainer) -> void:
+	var ability := _selected as AbilityDef
+	_build_identity(ability, header)
 	_detail.add_child(HSeparator.new())
 	_build_pattern(ability)
 	_detail.add_child(HSeparator.new())
@@ -134,18 +84,7 @@ func _rebuild_detail() -> void:
 	_build_area(ability, columns)
 
 
-func _build_identity(ability: AbilityDef) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	_detail.add_child(row)
-	var name_edit := LineEdit.new()
-	name_edit.text = ability.display_name
-	name_edit.custom_minimum_size.x = 220
-	name_edit.text_changed.connect(func(text: String) -> void:
-		ability.display_name = text
-		_refresh_list()
-		changed.emit())
-	row.add_child(name_edit)
+func _build_identity(ability: AbilityDef, header: HBoxContainer) -> void:
 	var color := ColorPickerButton.new()
 	color.color = ability.color
 	color.custom_minimum_size = Vector2(44, 0)
@@ -153,10 +92,9 @@ func _build_identity(ability: AbilityDef) -> void:
 	color.color_changed.connect(func(value: Color) -> void:
 		ability.color = value
 		_refresh_list()
-		if _grid != null:
-			_grid.queue_redraw()
+		_grid.queue_redraw()
 		changed.emit())
-	row.add_child(color)
+	header.add_child(color)
 
 	var owners := HFlowContainer.new()
 	owners.add_theme_constant_override("h_separation", 12)
@@ -223,30 +161,23 @@ func _build_pattern(ability: AbilityDef) -> void:
 
 
 func _pattern_changed() -> void:
-	_pattern_view.pattern = _selected.sequence
+	_pattern_view.pattern = (_selected as AbilityDef).sequence
 	_update_pattern_text()
 	_grid.queue_redraw()
 	changed.emit()
 
 
 func _update_pattern_text() -> void:
+	var ability := _selected as AbilityDef
 	var lines: PackedStringArray = ["Click a tile on the small grid to add the move that leads there (the square is standing still)."]
-	if _selected.sequence.is_empty():
+	if ability.sequence.is_empty():
 		lines.append("No moves yet: an empty pattern never fires.")
 	else:
-		lines.append(_selected.sequence_text())
+		lines.append(ability.sequence_text())
 		lines.append("The area faces the way the pattern is drawn here.")
-		if not _selected.is_walkable_with(design.player_move_offsets()):
+		if not ability.is_walkable_with(design.player_move_offsets()):
 			lines.append("The player has no moves to walk this pattern.")
 	_pattern_text.text = "\n".join(lines)
-
-
-## Shows the selected ability again, after something outside this tab (the
-## player's moves) changed.
-func refresh() -> void:
-	if design != null:
-		_refresh_list()
-		_rebuild_detail()
 
 
 func _build_effects(ability: AbilityDef, parent: Control) -> void:
@@ -351,9 +282,3 @@ func _effect_title(ability: AbilityDef, effect: AbilityEffect) -> String:
 			if other == effect:
 				number = same
 	return kind if same <= 1 else "%s %d" % [kind, number]
-
-
-func _check(text: String, on: bool, toggled: Callable) -> CheckBox:
-	return Ui.check(text, on, func(value: bool) -> void:
-		toggled.call(value)
-		changed.emit())

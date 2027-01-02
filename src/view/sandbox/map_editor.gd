@@ -103,13 +103,7 @@ func _on_painted() -> void:
 func _generate_room() -> void:
 	if not _has_room_source():
 		return
-	var context := RoomContext.new()
-	context.run_seed = _seeds.randi()
-	context.room_number = GENERATED_ROOM_NUMBER
-	context.is_last_room = false
-	context.tile_types = design.tiles
-	context.enemy_types = design.enemies
-	context.config = design.make_config(config)
+	var context := RoomContext.make(design.make_config(config), design.make_content(config), _seeds.randi(), GENERATED_ROOM_NUMBER)
 	var text: String = config.room_source.make_room(context)
 	if RoomLoader.parse_rows(text).is_empty() or config.room_source.last_used_fallback:
 		push_warning("Sandbox: the room source generated no room from this design")

@@ -57,7 +57,7 @@ func _draw() -> void:
 	var consumables := game.run.items_of(ItemDef.Kind.CONSUMABLE)
 	var active_slots := maxi(s.rules.active_item_slots, actives.size())
 	var use_slots := maxi(s.rules.consumable_slots, consumables.size())
-	var weapon_slots := maxi(maxi(1, s.max_weapons), s.weapons.size())
+	var weapon_slots := maxi(maxi(1, s.loadout.max_weapons), s.loadout.weapons.size())
 
 	var passive_width := maxf(SMALL_SLOT, passives.size() * (SMALL_SLOT + GAP) - GAP)
 	var use_width := (active_slots + use_slots) * (SLOT + GAP) - GAP + (GAP if active_slots > 0 and use_slots > 0 else 0.0)
@@ -98,11 +98,11 @@ func _draw() -> void:
 	x += GROUP_GAP - GAP
 
 	# Weapons, with their moves on hover.
-	_label(font, Vector2(x, top + 10), "WEAPONS  %d / %d" % [s.weapons.size(), maxi(1, s.max_weapons)])
+	_label(font, Vector2(x, top + 10), "WEAPONS  %d / %d" % [s.loadout.weapons.size(), maxi(1, s.loadout.max_weapons)])
 	for i in weapon_slots:
 		var rect := Rect2(Vector2(x, top + LABEL_HEIGHT + (SLOT - WEAPON_SLOT.y) * 0.5), WEAPON_SLOT)
-		if i < s.weapons.size():
-			_weapon_slot(rect, s.weapons[i], font)
+		if i < s.loadout.weapons.size():
+			_weapon_slot(rect, s.loadout.weapons[i], font)
 		else:
 			_empty(rect, "")
 		x += WEAPON_SLOT.x + GAP
@@ -131,7 +131,7 @@ func _item_slot(rect: Rect2, item: ItemDef, key: String, font: Font) -> void:
 		DrawUtil.text_centered(self, font, rect, str(left), 18, Color.WHITE)
 	elif item.is_usable() and not game.can_use_item(item):
 		draw_rect(rect, Color(BACK, 0.55))
-	draw_rect(rect, game.rarity_color(item.rarity), false, 2.5)
+	draw_rect(rect, game.content.rarity_color(item.rarity), false, 2.5)
 	if key != "":
 		_key(rect, key, false)
 
@@ -145,7 +145,7 @@ func _weapon_slot(rect: Rect2, weapon: WeaponDef, font: Font) -> void:
 	var width := rect.end.x - text_x - 6
 	draw_string(font, Vector2(text_x, rect.position.y + 19), weapon.display_name, HORIZONTAL_ALIGNMENT_LEFT, width, 14, Color(0.94, 0.94, 0.96))
 	draw_string(font, Vector2(text_x, rect.position.y + 35), "%d moves" % weapon.abilities.size(), HORIZONTAL_ALIGNMENT_LEFT, width, 11, LABEL)
-	draw_rect(rect, game.rarity_color(weapon.rarity), false, 2.5)
+	draw_rect(rect, game.content.rarity_color(weapon.rarity), false, 2.5)
 
 
 ## Shade over the part of the cooldown still to wait, like a clock running
