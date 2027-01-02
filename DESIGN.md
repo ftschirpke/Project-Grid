@@ -430,6 +430,11 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
 | Green with arrow | Upgrade an existing ability, pick one of three | [Decided] |
 | Yellow star | Gain a new ability, pick one of three | [Decided] |
 
+**[Default]** (2027-01-02) T switches between the plain look and art, for trying out pictures
+(stored in `local/settings.cfg`, off at first). `src/view/art.gd` lists every picture by
+hand: tiles, player, enemies, projectile, fog. What has none keeps its plain look; a tile
+without one is its colour shaded over the empty tile. The tilemap is one row of square tiles.
+
 ### 10.1 Hazard and slow terrain
 Both are wanted; neither is defined. The mockup uses one gray colour for both, so they need
 two distinct looks.

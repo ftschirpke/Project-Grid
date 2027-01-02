@@ -386,6 +386,18 @@ func test_enemy_phase_display_is_switched_and_remembered() -> void:
 	check(main.game.is_enemy_phase_pending(), "P turns it on again")
 
 
+func test_art_is_switched_and_remembered() -> void:
+	await _start()
+	check(not _board().art, "plain colours at first")
+	await user.key(KEY_T)
+	eq([_board().art, _side().art], [true, true], "T shows the art on the board and in the legend")
+	check(not _side().log_lines.is_empty(), "the log says so")
+	await _start_again()
+	eq([_board().art, _side().art], [true, true], "also after a new start")
+	await user.key(KEY_T)
+	eq([_board().art, _side().art], [false, false], "T turns it off again")
+
+
 func test_settings_file_changes_move_keys() -> void:
 	await _start(INSTANT_ENEMIES + "\n[move_keys]\nK=Vector2i(0, -1)\nD=false\nNoSuchKey=Vector2i(1, 0)\n")
 	await user.key(KEY_K)

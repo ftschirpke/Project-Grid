@@ -322,6 +322,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_keep_exploring()
 	elif key.keycode == KEY_P:
 		_toggle_enemy_phase()
+	elif key.keycode == KEY_T:
+		_toggle_art()
 	elif key.keycode >= KEY_1 and key.keycode <= KEY_9:
 		# Number keys pick in an open choice, and use a consumable otherwise.
 		if game.state.current_choice() != null:
@@ -375,11 +377,24 @@ func _toggle_enemy_phase() -> void:
 	_refresh()
 
 
+func _toggle_art() -> void:
+	_show_art(not _board.art)
+	_add_log("Art: %s" % ("on" if _board.art else "off"))
+	_save_settings()
+	_refresh()
+
+
+func _show_art(on: bool) -> void:
+	_board.art = on
+	_side.art = on
+
+
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	_move_keys = DEFAULT_MOVE_KEYS.duplicate()
 	if cfg.load(settings_path) == OK:
 		_show_enemy_phase = cfg.get_value("display", "show_enemy_phase", true)
+		_show_art(cfg.get_value("display", "art", false))
 		# A [move_keys] section, written by hand, adds to the default keys or
 		# changes them: one line per key, the key's name (as on a US keyboard)
 		# and the move as an offset, x to the right and y UP. For example
@@ -403,6 +418,7 @@ func _save_settings() -> void:
 	cfg.load(settings_path)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(settings_path.get_base_dir()))
 	cfg.set_value("display", "show_enemy_phase", _show_enemy_phase)
+	cfg.set_value("display", "art", _board.art)
 	cfg.save(settings_path)
 
 
