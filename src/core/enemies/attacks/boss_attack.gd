@@ -17,6 +17,11 @@ extends Resource
 
 ## A strike of this attack opens the boss up (see BossBehavior.exposed_moves).
 @export var opens_boss := true
+## A strike of this attack unlocks the next attack that `needs_priming` (a
+## blink that has to come before the big gaze).
+@export var primes := false
+## Only usable after an attack that `primes` struck, once per such strike.
+@export var needs_priming := false
 ## Boss actions from marking the tiles to the strike: 1 strikes on the next
 ## action, 2 leaves a whole extra action to get away (a big attack).
 @export_range(1, 5) var windup := 1

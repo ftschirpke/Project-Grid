@@ -10,6 +10,8 @@ extends EnemyBehavior
 const ARMED := "armed_attack"
 ## unit.memory key: step of the boss's last strike (see exposed_moves).
 const STRUCK_AT := "struck_at"
+## unit.memory key: an attack that primes has struck (see BossAttack.primes).
+const PRIMED := "primed"
 ## unit.memory key: the next action goes to `base` (see moves_after_strike).
 const REPOSITION := "reposition"
 ## Saved designs from before attacks were parts store the one slam on the
@@ -54,6 +56,8 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 		var attack: BossAttack = attacks[armed] if armed < attacks.size() else null
 		if attack == null or attack.opens_boss:
 			unit.memory[STRUCK_AT] = state.step_count
+		if attack != null and attack.primes:
+			unit.memory[PRIMED] = true
 		if moves_after_strike:
 			unit.memory[REPOSITION] = true
 		if attack == null:
@@ -69,6 +73,8 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 	for i in attacks.size():
 		var attack := attacks[i]
 		if attack == null or not attack.usable(unit):
+			continue
+		if attack.needs_priming and not unit.memory.get(PRIMED, false):
 			continue
 		var key := timer_key(i)
 		if attack.is_forced(unit):
@@ -93,6 +99,8 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 			continue
 		unit.memory[key] = attack.interval_for(unit, state)
 		unit.memory[ARMED] = i
+		if attack.needs_priming:
+			unit.memory.erase(PRIMED)
 		return UnitActions.Telegraph.new(marked, attack.damage_for(unit), attack.push_tiles(), attack.push_direction_for(unit, state), attack.impact_damage(), attack.windup - 1)
 
 	return base.decide(unit, state) if base != null else null

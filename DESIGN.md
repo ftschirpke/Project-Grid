@@ -437,7 +437,10 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
 - **[Decided] (2027-01-02)** **The Eye** (main boss, German working title "Das Auge"). Reworked
   after the first playtest (it was beaten in moments and the pillars were decoration):
   a fight about lines of sight.
-  - **Gaze** (`GazeAttack`, every other action): it marks every tile it can see in the
+  - **Order:** it waits until the player comes close, **blinks** first, and only a blink
+    unlocks the next gaze (`primes`, `needs_priming`): blink, gaze, open, blink, ... A
+    player who stays away is not attacked, but cannot hurt it either.
+  - **Gaze** (`GazeAttack`, right after each blink): it marks every tile it can see in the
     half of the room towards the player, its own row or column included (180 degrees);
     the shadows behind pillars stay free. Worked out on the chamber: the half hits 46% of
     the room, and from 40% of the tiles in sight only a shadow can be reached in time (a

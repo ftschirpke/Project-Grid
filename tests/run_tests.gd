@@ -1511,6 +1511,32 @@ func test_eye_keeps_watching_and_blinks_off_who_stands_next_to_it() -> void:
 	eq([game.state.tile_hits.get(Vector2i(5, 3), 0), game.state.tile_hits.get(Vector2i(6, 3), 0), game.state.tile_hits.get(Vector2i(0, 0), 0)], [1, 1, 1], "in phase 2 the pillars nearest to the player crack after each gaze")
 
 
+func test_eye_blinks_before_it_gazes() -> void:
+	var eye_def: EnemyDef = load("res://data/enemies/eye.tres")
+	var parts := eye_def.behavior as BossBehavior
+	var gaze := parts.attacks[1] as GazeAttack
+	var blink := parts.attacks[2] as SlamAttack
+	check(gaze.needs_priming and blink.primes, "the gaze waits for a blink")
+	var game := quiet("...........\n...........\n.....Y.....\n...........\n...........\n.....P.....")
+	var state := game.state
+	state.player.hp = 99
+	var eye := state.enemies[0]
+	eye.def = eye_def
+	eye.alerted = true
+	for i in 4:
+		eye.memory.erase(BossBehavior.ARMED)
+		var far := parts.decide(eye, state)
+		check(far == null, "far from the eye: it waits instead of gazing")
+	state.player.pos = Vector2i(5, 3)
+	var mark := parts.decide(eye, state)
+	mark.execute(eye, state)
+	eq(eye.memory[BossBehavior.ARMED], 2, "next to it: the blink is marked")
+	parts.decide(eye, state).execute(eye, state)
+	eq(state.player.pos, Vector2i(5, 5), "the blink throws the player off")
+	parts.decide(eye, state).execute(eye, state)
+	check(eye.memory[BossBehavior.ARMED] == 1 and eye.telegraph.size() > 10, "then it gazes")
+
+
 func test_gaze_winds_up_for_a_whole_action() -> void:
 	var gaze := GazeAttack.new()
 	gaze.interval = 1
