@@ -430,6 +430,11 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
 | Green with arrow | Upgrade an existing ability, pick one of three | [Decided] |
 | Yellow star | Gain a new ability, pick one of three | [Decided] |
 
+**[Default]** (2027-01-02) T switches between the plain look and art, for trying out pictures
+(stored in `local/settings.cfg`, off at first). `src/view/art.gd` lists every picture by
+hand: tiles, player, enemies, projectile, fog. What has none keeps its plain look; a tile
+without one is its colour shaded over the empty tile. The tilemap is one row of square tiles.
+
 ### 10.1 Hazard and slow terrain
 Both are wanted; neither is defined. The mockup uses one gray colour for both, so they need
 two distinct looks.
@@ -698,7 +703,8 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
   adjacent, and the player never takes damage at the start that they cannot prevent.
   Some enemies start in the fog.
 - **[Decided]** The last room of a run is a boss room.
-- **[Decided]** Works for any room size; 16x16 for now, a random size within a range later.
+- **[Decided]** Works for any room size; a random size within a range later. **[Default]**
+  12x12 for now (2027-01-02, was 16x16): on trial, as running to the exit was too easy.
   Size does not depend on the length of the run.
 - **[Decided]** Tiles are drawn at a fixed 32 px (see 12.2), with pixel art in mind.
   **[Default]** A room too large for the board is drawn smaller.

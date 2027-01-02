@@ -22,6 +22,7 @@ var previews: Array = []
 var move_hint := "Arrows / WASD: move"
 var log_lines: Array[String] = []
 var show_enemy_phase := true
+var art := false
 ## State of the sandbox, e.g. "edited design, fog off".
 var sandbox_note := ""
 var room_kind := ""
@@ -115,18 +116,24 @@ func _draw() -> void:
 	DrawUtil.text(self, font, Vector2(0, y), "Legend", 16)
 	y += 8
 	var column := 0
-	var entries: Array = [[s.player_color, "You (health)"]]
+	var entries: Array = [[s.player_color, "You (health)", Art.PLAYER]]
 	for enemy in game.content.enemies:
-		entries.append([enemy.color, "%s (%d hp)" % [enemy.display_name, enemy.max_health]])
+		entries.append([enemy.color, "%s (%d hp)" % [enemy.display_name, enemy.max_health], Art.ENEMIES.get(enemy.id)])
 	for tile in game.content.tiles:
 		if tile.id != &"floor":
-			entries.append([tile.color, tile.display_name])
+			entries.append([tile.color, tile.display_name, tile])
 	for entry in entries:
 		var x := column * 140.0
 		if column == 0:
 			y += 22
-		draw_rect(Rect2(x, y - 12, 14, 14), entry[0])
-		draw_rect(Rect2(x, y - 12, 14, 14), Color.BLACK, false, 1.0)
+		var swatch := Rect2(x, y - 12, 14, 14)
+		if art and entry[2] is TileDef:
+			Art.draw_tile(self, entry[2], swatch)
+		elif art and entry[2] is Texture2D:
+			draw_texture_rect(entry[2], swatch, false)
+		else:
+			draw_rect(swatch, entry[0])
+		draw_rect(swatch, Color.BLACK, false, 1.0)
 		DrawUtil.text(self, font, Vector2(x + 20, y), entry[1], 13)
 		column = (column + 1) % 2
 	y += 20
@@ -143,7 +150,7 @@ func _draw() -> void:
 	DrawUtil.text(self, font, Vector2(0, size.y - 54), "Ctrl+D: sandbox (%s)" % sandbox_note, 12, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, size.y - 38), move_hint, 12, DrawUtil.MUTED)
 	DrawUtil.text(self, font, Vector2(0, size.y - 22), "Click a tile: move    F / 1-3: use item    R: new run", 12, DrawUtil.MUTED)
-	DrawUtil.text(self, font, Vector2(0, size.y - 6), "P: show enemy phase (%s)" % ("on" if show_enemy_phase else "off"), 12, DrawUtil.MUTED)
+	DrawUtil.text(self, font, Vector2(0, size.y - 6), "P: show enemy phase (%s)    T: art (%s)" % ["on" if show_enemy_phase else "off", "on" if art else "off"], 12, DrawUtil.MUTED)
 
 
 func _draw_right_aligned(font: Font, baseline: float, string: String, font_size: int) -> void:
