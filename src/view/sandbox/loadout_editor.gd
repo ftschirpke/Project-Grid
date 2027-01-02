@@ -80,8 +80,11 @@ func _duplicate() -> void:
 	if _selected == null:
 		return
 	var copy := _create("%s Copy" % _selected.get(&"display_name"))
-	for part: Resource in _parts_of(_selected):
-		_set_part(copy, part, true)
+	var own_to_copy: Array[StringName] = [&"id", &"display_name"]
+	for property in _selected.get_property_list():
+		if property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and not own_to_copy.has(property.name):
+			var value: Variant = _selected.get(property.name)
+			copy.set(property.name, value.duplicate() if value is Array else value)
 	_select(copy)
 	changed.emit()
 

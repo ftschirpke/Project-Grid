@@ -111,7 +111,7 @@ func test_design_survives_saving_and_loading() -> void:
 	added.effects = [stun] as Array[AbilityEffect]
 	design.add_ability(added, design.player.weapons)
 	eq(design.save(path), OK, "saved")
-	var loaded := Design.load_saved(path)
+	var loaded := Design.load_saved(path, _base)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	check(loaded != null, "loaded")
 	if loaded == null:
@@ -129,7 +129,7 @@ func test_design_survives_saving_and_loading() -> void:
 	eq(loaded.player.weapons.map(func(w: WeaponDef) -> StringName: return w.id), [&"spear"], "the carried weapon")
 	check(loaded.weapons.has(loaded.player.weapons[0]), "which is still an entry of the weapon list")
 	check(loaded.abilities.has(loaded.player.weapons[0].abilities[0]), "with abilities that are entries of the ability list")
-	eq(Design.load_saved("res://local/_missing.tres"), null, "no file, no design")
+	eq(Design.load_saved("res://local/_missing.tres", _base), null, "no file, no design")
 
 
 ## A design as saved before move types existed: the pattern as directions,
@@ -356,12 +356,12 @@ func test_design_weapons() -> void:
 	eq(design.player.weapons, [sword] as Array[WeaponDef], "with room for one, taking another swaps")
 	design.player.max_weapons = 2
 	design.set_weapon(bow, true)
-	eq(design.player.weapons, [bow, sword] as Array[WeaponDef], "with room for two both are carried, in list order")
+	eq(design.player.weapons, [sword, bow] as Array[WeaponDef], "with room for two both are carried, in the order taken")
 	var lance: AbilityDef = Design._by_id(design.abilities, &"lance")
 	design.set_weapon_ability(sword, lance, true)
 	eq(sword.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"l_strike", &"lance", &"loop"], "a weapon's abilities keep ability-list order")
 	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
-	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"piercing_shot", &"volley", &"l_strike", &"lance", &"loop"], "the game plays the abilities of the carried weapons")
+	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"l_strike", &"lance", &"loop", &"piercing_shot", &"volley"], "the game plays the abilities of the carried weapons")
 	design.remove_ability(lance)
 	eq(sword.abilities.size(), 2, "a deleted ability leaves its weapons")
 	var fresh := WeaponDef.new()
@@ -987,3 +987,47 @@ func test_moves_without_a_class_become_a_class_with_its_own_id() -> void:
 	eq(loaded.player.classes.map(func(owned: ClassDef) -> Array: return ids(owned.moves)), [[&"hop"]], "one class with the move")
 	var id := loaded.player.classes[0].id
 	check(id != &"" and ids(loaded.classes).count(id) == 1, "its id is no other class's")
+
+
+func test_full_hands_drop_the_longest_carried_weapon() -> void:
+	var design := small_design()
+	design.player.weapons.clear()
+	design.player.max_weapons = 2
+	var axe := own_weapon(&"axe", [] as Array[AbilityDef])
+	var bow := own_weapon(&"bow", [] as Array[AbilityDef])
+	design.add_weapon(axe)
+	design.add_weapon(bow)
+	for weapon: WeaponDef in [bow, design.weapons[0], axe]:
+		design.set_weapon(weapon, true)
+	eq(ids(design.player.weapons), [&"knife", &"axe"], "the bow was taken first")
+
+
+func test_deleted_ability_leaves_pickups() -> void:
+	var design := small_design()
+	var stab := own_ability(&"stab")
+	design.add_ability(stab)
+	var options: Array[ChoiceOption] = []
+	for ability: AbilityDef in [stab, design.abilities[0]]:
+		var option := GainAbilityOption.new()
+		option.ability = ability
+		options.append(option)
+	var effect := TilePickupEffect.new()
+	effect.options = options
+	var shrine := own_tile(&"shrine", "o")
+	shrine.on_enter = [effect] as Array[TileEffect]
+	design.tiles.append(shrine)
+	design.remove_ability(stab)
+	eq(effect.options.map(func(option: GainAbilityOption) -> StringName: return option.ability.id), [&"slash"], "the other one stays")
+
+	effect.options = options
+	var loaded := save_and_load(design)
+	var left: Array = (loaded.tiles[-1].on_enter[0] as TilePickupEffect).options
+	eq(left.map(func(option: GainAbilityOption) -> StringName: return option.ability.id), [&"slash"], "also in a design saved with the deleted one")
+
+
+func test_rollable_weapons_follow_the_pool_rule() -> void:
+	var base: GameConfig = _base.duplicate()
+	base.rules = _base.rules.duplicate()
+	base.rules.moves_limit_pools = false
+	var design := Design.from_defaults(base)
+	eq(design.rollable_weapons().size(), design.weapons.size() - design.player.weapons.size(), "every weapon not carried")

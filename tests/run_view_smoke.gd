@@ -162,7 +162,7 @@ func _design() -> Design:
 
 
 func _saved() -> Design:
-	return Design.load_saved(DESIGN)
+	return Design.load_saved(DESIGN, main.config)
 
 
 func _side() -> SidePanel:
@@ -509,6 +509,17 @@ func test_choice_is_picked_by_click() -> void:
 	eq(_card_titles(), [], "and closes the choice")
 	await user.key(KEY_D)
 	eq(_state().player.pos, START + Vector2i.RIGHT, "the game goes on")
+
+
+func test_very_slow_tile_shows_every_enemy_phase() -> void:
+	await _start(SHOWN_ENEMIES)
+	var bog: TileDef = _state().tile_at(START).duplicate()
+	bog.move_cost = 5
+	_state().set_tile(START + Vector2i(1, 0), bog)
+	await user.key(KEY_D)
+	await _wait_for_enemy_phase()
+	eq([main.game.is_enemy_phase_pending(), _state().turn_count], [false, 2], "five steps end two turns")
+	eq(_state().player.pos, START + Vector2i(1, 0), "and the player arrives")
 
 
 func test_choice_is_picked_by_number() -> void:
@@ -859,6 +870,15 @@ func test_duplicate_is_edited_on_its_own() -> void:
 	eq((_named(_design().moves, "Slant") as MoveDef).offsets.size(), 4, "the original does not")
 	eq(_design().abilities[-1].sequence.size(), 2, "the copied ability changes")
 	eq((_named(_design().abilities, "Poke") as AbilityDef).sequence.size(), 1, "the original does not")
+
+
+func test_duplicate_weapon_keeps_its_rarity() -> void:
+	await _start()
+	await _open("Weapons")
+	var rare: WeaponDef = _design().weapons.filter(func(weapon: WeaponDef) -> bool: return weapon.rarity != &"common")[0]
+	await user.select(rare.display_name)
+	await user.press("Duplicate")
+	eq(_design().weapons[-1].rarity, rare.rarity, "same rarity as the original")
 
 
 # --- Sandbox: classes and moves ----------------------------------------------
