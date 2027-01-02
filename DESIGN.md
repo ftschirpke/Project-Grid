@@ -100,6 +100,9 @@ Decided by Jakob on 2026-12-12 (session interview):
   Rule switch `item_use_costs_a_move` turns it into a step without moving (like a pass) to
   compare; the move history is untouched either way, so patterns are neither completed nor
   broken.
+  - After a free item the closing phases of a step run (`settles_free_items` in
+    `data/rules.tres`): dead enemies leave, win and lose checks, vision, noticing. A free
+    item can therefore win or lose the room.
 - **[Decided]** Items can be used at any time during the player's turn (before, between or
   after the moves), not during the enemy phase or while a choice is open.
 - **[Decided]** Input: **F** uses the active item, **1-3** the consumables (while a choice is

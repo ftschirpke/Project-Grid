@@ -40,18 +40,23 @@ turn_end_only = true
 
 [sub_resource type="Resource" id="p08_remove_dead"]
 script = ExtResource("5")
+settles_free_items = true
 
 [sub_resource type="Resource" id="p09_win_check"]
 script = ExtResource("6")
+settles_free_items = true
 
 [sub_resource type="Resource" id="p10_lose_check"]
 script = ExtResource("10")
+settles_free_items = true
 
 [sub_resource type="Resource" id="p11_vision"]
 script = ExtResource("11")
+settles_free_items = true
 
 [sub_resource type="Resource" id="p12_activation"]
 script = ExtResource("12")
+settles_free_items = true
 
 [resource]
 script = ExtResource("1")

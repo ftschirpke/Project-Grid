@@ -331,6 +331,19 @@ func test_free_item_killing_last_enemy_wins_only_by_that_rule() -> void:
 		eq(game.can_enter_next_room(), wins, "room won with the rule %s" % wins)
 
 
+class Poison extends ItemEffect:
+	func on_use(state: GameState) -> void:
+		state.damage_unit(state.player, state.player.hp)
+
+
+func test_free_item_can_lose_the_room() -> void:
+	var game := against(enemy(9), "P.x")
+	var vial := usable(ItemDef.Kind.CONSUMABLE, Poison.new())
+	game.state.gain_item(vial)
+	game.use_item(vial)
+	eq(game.state.status, GameState.Status.LOST, "no health left after a free item")
+
+
 func test_room_won_by_item_gives_one_reward() -> void:
 	for costs_move: bool in [false, true]:
 		var game := against(enemy(1), "Px.", {"item_use_costs_a_move": costs_move})

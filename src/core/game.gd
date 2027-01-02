@@ -175,12 +175,9 @@ func use_item(item: ItemDef) -> bool:
 		_queue.append(StepContext.new())
 		_run_queue()
 		return true
-	# Outside the step pipeline: settle what the item changed by hand.
-	state.remove_dead_enemies()
-	if state.is_cleared():
-		state.win("All enemies defeated")
-	state.update_vision()
-	state.update_awareness()
+	for phase in config.rules.phases:
+		if phase != null and phase.settles_free_items and state.status == GameState.Status.PLAYING:
+			phase.run(state, StepContext.new())
 	_offer_rewards()
 	return true
 

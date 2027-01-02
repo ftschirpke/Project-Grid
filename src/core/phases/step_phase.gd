@@ -10,6 +10,8 @@ extends Resource
 ## The enemy phase of a turn starts here. Game can pause before this phase
 ## (Game.pause_before_enemies) so the view can show the two halves apart.
 @export var opens_enemy_phase := false
+## Also run after an item that costs no move.
+@export var settles_free_items := false
 
 
 func run(_state: GameState, _ctx: StepContext) -> void:
