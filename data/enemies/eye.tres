@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/enemies/behaviors/boss_behavior.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/boss_attack.gd" id="3"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/line_attack.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/slam_attack.gd" id="5"]
+
+[sub_resource type="Resource" id="glare"]
+script = ExtResource("5")
+interval = 2
+damage = 1
+radius = 1
+reach = 2
+
+[sub_resource type="Resource" id="beam"]
+script = ExtResource("4")
+interval = 2
+damage = 2
+reach = 12
+min_reach = 1
+
+[sub_resource type="Resource" id="behavior"]
+script = ExtResource("2")
+attacks = Array[ExtResource("3")]([SubResource("glare"), SubResource("beam")])
+exposed_moves = 4
+
+[resource]
+script = ExtResource("1")
+id = &"eye"
+display_name = "The Eye"
+symbol = "Y"
+color = Color(0.48, 0.12, 0.64, 1)
+max_health = 6
+sight_range = 14.0
+pursuit_steps = 2
+behavior = SubResource("behavior")
+threat = 10
+boss = 2
+chamber = "res://data/rooms/chamber_eye.txt"
+sigil = &"eye"

@@ -1359,6 +1359,50 @@ func test_mirror_shade_throws_abilities_back() -> void:
 	eq(shade.telegraph.size(), 0, "each ability is echoed once")
 
 
+func test_pillars_crack_and_crumble_under_the_beam() -> void:
+	var game := quiet("P.I..Y")
+	var eye := game.state.enemies[0]
+	var beam := LineAttack.new()
+	beam.reach = 12
+	eq(beam.tiles(eye, game.state), [Vector2i(4, 0), Vector2i(3, 0), Vector2i(2, 0)] as Array[Vector2i], "the beam stops at the pillar and takes it in")
+	eq(beam.in_reach(eye, game.state), false, "the player behind it is covered")
+	game.state.hit_tile(Vector2i(2, 0))
+	eq([game.state.tile_at(Vector2i(2, 0)).id, game.state.tile_hits.get(Vector2i(2, 0), 0)], [&"pillar", 1], "the first hit cracks it")
+	game.state.hit_tile(Vector2i(2, 0))
+	eq(game.state.tile_at(Vector2i(2, 0)).id, &"floor", "the second breaks it")
+	eq(beam.in_reach(eye, game.state), true, "and the cover is gone")
+	game.state.hit_tile(Vector2i(1, 0))
+	eq(game.state.tile_hits.size(), 0, "floor is not counted")
+
+
+func test_eye_only_takes_damage_after_striking() -> void:
+	var game := quiet("P....Y")
+	var state := game.state
+	var eye := state.enemies[0]
+	var parts := eye.def.behavior as BossBehavior
+	eq(parts.exposed_moves, 4, "the eye opens for 4 moves after a strike")
+	var health := eye.hp
+	state.damage_unit(eye, 2, state.player)
+	eq(eye.hp, health, "closed: the hit glances off")
+	eye.memory[BossBehavior.STRUCK_AT] = state.step_count
+	state.damage_unit(eye, 2, state.player)
+	eq(eye.hp, health - 2, "right after its strike it takes damage")
+	state.step_count += 5
+	state.damage_unit(eye, 2, state.player)
+	eq(eye.hp, health - 2, "5 moves later it is closed again")
+
+
+func test_eye_plays_its_chamber() -> void:
+	var cfg: GameConfig = _shipped.duplicate()
+	cfg.rewards = null
+	cfg.boss_plan = [&"eye"] as Array[StringName]
+	cfg.rules = _shipped.rules.duplicate()
+	cfg.rules.rooms_per_run = 1
+	var game := Game.new(cfg)
+	eq([game.state.width, game.state.height, game.state.tile_at(Vector2i(2, 2)).id], [13, 13, &"pillar"], "the eye's chamber with its pillars")
+	check(game.state.exit_sealed() and game.state.enemies.any(func(e: Unit) -> bool: return e.def.id == &"eye"), "the eye seals the exit")
+
+
 func test_slam_countdown_waits_for_player_in_range() -> void:
 	var game := quiet("E.B....P")
 	var boss := game.state.enemies[0]
@@ -3332,8 +3376,8 @@ func test_validator_rejects_broken_rooms() -> void:
 	check(mentions(RoomValidator.problems(SOUND_ROOM, room_context(1, 1), generated_source(), left_out), "unplaced"), "an unplaced demand")
 
 
-const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_belladonna": 10, &"ram": 8, &"pack_alpha": 8, &"mirror_shade": 8}
-const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_belladonna": EnemyDef.BossKind.MAIN, &"ram": EnemyDef.BossKind.MINI, &"pack_alpha": EnemyDef.BossKind.MINI, &"mirror_shade": EnemyDef.BossKind.MINI}
+const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_belladonna": 10, &"ram": 8, &"pack_alpha": 8, &"mirror_shade": 8, &"eye": 10}
+const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_belladonna": EnemyDef.BossKind.MAIN, &"ram": EnemyDef.BossKind.MINI, &"pack_alpha": EnemyDef.BossKind.MINI, &"mirror_shade": EnemyDef.BossKind.MINI, &"eye": EnemyDef.BossKind.MAIN}
 
 
 func enemy_values(enemies: Array[EnemyDef], property: StringName) -> Dictionary:
@@ -3349,7 +3393,7 @@ func test_shipped_enemies_have_threat() -> void:
 		firing_range[enemy.id] = enemy.behavior.firing_range()
 	eq(enemy_values(_enemies, &"threat"), SHIPPED_THREAT, "threat; the shooter is kept out of generated rooms")
 	eq(enemy_values(_enemies, &"boss"), SHIPPED_BOSS, "the warden is a mini boss, the death belladonna a main boss, the others are no bosses")
-	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_belladonna": 0, &"ram": 0, &"pack_alpha": 0, &"mirror_shade": 0}, "the ranged types fire along a lane")
+	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_belladonna": 0, &"ram": 0, &"pack_alpha": 0, &"mirror_shade": 0, &"eye": 0}, "the ranged types fire along a lane")
 	var shooting := ShootBehavior.new()
 	shooting.max_range = 5
 	var boss := BossBehavior.new()

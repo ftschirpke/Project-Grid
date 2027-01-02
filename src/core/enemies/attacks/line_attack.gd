@@ -26,12 +26,18 @@ func tiles(unit: Unit, state: GameState) -> Array[Vector2i]:
 
 
 ## The tiles from `from` in `dir`, up to `reach` or the first blocking tile.
+## A blocking tile that breaks under hits (a pillar) is included: the beam
+## cracks it.
 func _beam(from: Vector2i, dir: Vector2i, state: GameState) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var pos := from
 	for i in reach:
 		pos += dir
-		if not state.in_bounds(pos) or state.tile_at(pos).blocks_movement:
+		if not state.in_bounds(pos):
+			break
+		if state.tile_at(pos).blocks_movement:
+			if state.tile_at(pos).breaks_after_hits > 0:
+				out.append(pos)
 			break
 		out.append(pos)
 	return out

@@ -244,7 +244,17 @@ func _draw_tiles(s: GameState, ts: float, font: Font) -> void:
 				draw_rect(rect, FOG)
 			if tile.is_exit() and (s.is_visible(pos) or s.is_seen(pos)):
 				_draw_exit_marks(s, rect, ts)
+			if s.tile_hits.has(pos) and (s.is_visible(pos) or s.is_seen(pos)):
+				_draw_cracks(rect)
 			draw_rect(rect, GRID_LINE, false, 1.0)
+
+
+## A tile an attack has hit but not broken yet (a pillar) shows cracks.
+func _draw_cracks(rect: Rect2) -> void:
+	var p := func(x: float, y: float) -> Vector2: return rect.position + Vector2(x, y) * rect.size
+	var crack := PackedVector2Array([p.call(0.3, 0.1), p.call(0.5, 0.42), p.call(0.38, 0.62), p.call(0.62, 0.9)])
+	draw_polyline(crack, SHIELD_GOLD, maxf(1.5, rect.size.x * 0.06))
+	draw_line(p.call(0.5, 0.42), p.call(0.78, 0.36), SHIELD_GOLD, maxf(1.0, rect.size.x * 0.04))
 
 
 ## A sealed exit (main boss alive) is crossed out; the exit before a main
@@ -465,13 +475,15 @@ func _draw_units(s: GameState, ts: float, font: Font) -> void:
 ## A boss shield: a gold diamond in the top left corner while it holds,
 ## otherwise one dot per player move until it is back.
 func _draw_boss_shield(s: GameState, enemy: Unit, rect: Rect2) -> void:
+	var parts := enemy.def.behavior as BossBehavior
 	var shield := enemy.def.boss_shield()
-	if shield == null:
+	var guarded := parts != null and not parts.is_exposed(enemy, s)
+	if shield == null and not guarded:
 		return
 	var r := rect.size.x * 0.16
 	var c := rect.position + Vector2(r * 0.9, r * 0.9)
-	var left := shield.moves_until_back(enemy, s)
-	if left == 0:
+	var left := shield.moves_until_back(enemy, s) if shield != null else 0
+	if left == 0 or guarded:
 		var diamond := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
 		draw_colored_polygon(diamond, SHIELD_GOLD)
 		diamond.append(diamond[0])

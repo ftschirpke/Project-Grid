@@ -1,0 +1,16 @@
+; Chamber of the Eye (main boss): the Eye sees the whole room.
+; I pillar (cover from its beam; cracks on the first hit, crumbles on the second)
+; E exit, sealed while the Eye lives   Y the Eye   P player start
+#####EEE#####
+#...........#
+#.I...I...I.#
+#...........#
+#.I.......I.#
+#...........#
+#.I...Y...I.#
+#...........#
+#.I.......I.#
+#...........#
+#.I...I...I.#
+#.....P.....#
+#############

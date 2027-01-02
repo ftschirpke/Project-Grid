@@ -421,6 +421,12 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   walks the player's moves of each turn mirrored left to right (`MirrorBehavior`), into
   hazards too, so the player can steer it. Every ability the player fires is marked again
   around the shade, mirrored, and hits for 1 on its next action (`EchoAttack`).
+- **[Decided] (2027-01-02)** **The Eye** (main boss, German working title "Das Auge"): sits
+  in the middle of a square chamber with pillars in a checker pattern. It glares on the
+  3x3 around it when the player comes within 2 steps, and beams along the player's row or
+  column (2 damage, up to 12 tiles). Hits glance off it except for 4 player moves after
+  each of its strikes (`exposed_moves`). A **pillar** (tile `breaks_after_hits`) cracks on
+  the first hit of the beam and crumbles on the second, so cover runs out.
 - **[Decided] (2027-01-02)** The sandbox has a **Bosses** tab: the boss plan per room,
   and per enemy type whether it is a boss (none, mini, main), its numbers, what it does
   between attacks, its shield and its attacks (add, remove, tune). A new kind of attack is a script
