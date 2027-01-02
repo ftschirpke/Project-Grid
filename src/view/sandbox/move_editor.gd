@@ -1,158 +1,67 @@
 class_name MoveEditor
-extends HBoxContainer
-## Sandbox tab for the player's moves: the list of every move type in the
-## design on the left, the selected one on the right (the tiles it reaches,
-## whether it jumps, whether the player has it).
+extends ListEditor
+## Sandbox tab for the player's moves: the tiles a move reaches and whether
+## it jumps.
 
-signal changed
-
-var design: Design
-var _selected: MoveDef
-var _list: ItemList
-var _detail: VBoxContainer
-var _grid: OffsetGrid
-var _warning: Label
+const REACH := 3
+const TILE_SIZE := 40.0
 
 
-func _init() -> void:
-	add_theme_constant_override("separation", 24)
-
-	var side := VBoxContainer.new()
-	side.custom_minimum_size.x = 250
-	add_child(side)
-	_list = ItemList.new()
-	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.item_selected.connect(func(index: int) -> void: _select(design.moves[index]))
-	side.add_child(_list)
-	var buttons := HBoxContainer.new()
-	side.add_child(buttons)
-	buttons.add_child(Ui.button("New", _new_move))
-	buttons.add_child(Ui.button("Duplicate", _duplicate_move))
-	buttons.add_child(Ui.button("Delete", _delete_move))
-	side.add_child(Ui.note("[x] marks the moves the player has through their classes (Classes tab)."))
-
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(scroll)
-	_detail = VBoxContainer.new()
-	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_detail.add_theme_constant_override("separation", 10)
-	scroll.add_child(_detail)
+func _noun() -> String:
+	return "move"
 
 
-func bind(new_design: Design) -> void:
-	design = new_design
-	_select(design.moves[0] if not design.moves.is_empty() else null)
+func _entries() -> Array:
+	return design.moves
 
 
-func refresh() -> void:
-	if design != null:
-		_refresh_list()
-		_update_warning()
+func _list_note() -> String:
+	return "[x] marks the moves the player has through their classes (Classes tab)."
 
 
-# --- List --------------------------------------------------------------------
-
-func _select(move: MoveDef) -> void:
-	_selected = move
-	_refresh_list()
-	_rebuild_detail()
+func _is_owned(entry: Resource) -> bool:
+	return design.has_move(entry)
 
 
-func _refresh_list() -> void:
-	_list.clear()
-	for move in design.moves:
-		var mark := "[x]" if design.has_move(move) else "[  ]"
-		_list.add_item("%s  %s" % [mark, move.display_name])
-	var selected := design.moves.find(_selected)
-	if selected >= 0:
-		_list.select(selected)
-
-
-func _new_move() -> void:
+func _add_new(display_name: String) -> Resource:
 	var move := MoveDef.new()
 	move.id = design.free_move_id()
-	move.display_name = "New Move"
+	move.display_name = display_name
 	design.add_move(move)
-	_select(move)
-	changed.emit()
+	return move
 
 
-func _duplicate_move() -> void:
-	if _selected == null:
-		return
-	var copy := Design.deep_copy(_selected) as MoveDef
-	copy.id = design.free_move_id(String(_selected.id))
-	copy.display_name = "%s Copy" % _selected.display_name
+func _add_copy(original: Resource, display_name: String) -> Resource:
+	var copy := Design.deep_copy(original) as MoveDef
+	copy.id = design.free_move_id(String(copy.id))
+	copy.display_name = display_name
 	design.add_move(copy)
-	_select(copy)
-	changed.emit()
+	return copy
 
 
-func _delete_move() -> void:
-	if _selected == null:
-		return
-	var index := design.moves.find(_selected)
-	design.remove_move(_selected)
-	var next := mini(index, design.moves.size() - 1)
-	_select(design.moves[next] if next >= 0 else null)
-	changed.emit()
+func _remove(entry: Resource) -> void:
+	design.remove_move(entry)
 
 
-# --- Detail ------------------------------------------------------------------
-
-func _rebuild_detail() -> void:
-	Ui.clear(_detail)
-	_grid = null
-	_warning = Ui.note("")
-	_warning.modulate = Color(1.0, 0.6, 0.4)
-	if _selected == null:
-		_detail.add_child(Ui.note("No move selected. Create one with New."))
-		_detail.add_child(_warning)
-		_update_warning()
-		return
-	var move := _selected
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	_detail.add_child(row)
-	var name_edit := LineEdit.new()
-	name_edit.text = move.display_name
-	name_edit.custom_minimum_size.x = 220
-	name_edit.text_changed.connect(func(text: String) -> void:
-		move.display_name = text
-		_refresh_list()
-		changed.emit())
-	row.add_child(name_edit)
+func _build_detail(_header: HBoxContainer) -> void:
+	var move := _selected as MoveDef
 	_detail.add_child(_check("Jumps over walls and enemies (otherwise the tiles in between must be free)", move.jumps, func(on: bool) -> void:
 		move.jumps = on))
-	_detail.add_child(_warning)
-
 	_detail.add_child(HSeparator.new())
 	_detail.add_child(Ui.heading("Tiles the move reaches"))
-	_grid = OffsetGrid.new(3, 40.0)
-	_grid.offsets = move.offsets
-	_grid.player_color = design.player.color
-	_grid.edited.connect(func() -> void:
+	var grid := OffsetGrid.new(REACH, TILE_SIZE)
+	grid.offsets = move.offsets
+	grid.player_color = design.player.color
+	grid.edited.connect(func() -> void:
 		_update_warning()
 		changed.emit())
-	_detail.add_child(_grid)
+	_detail.add_child(grid)
 	_detail.add_child(Ui.note("Click tiles to add or remove them. The square is the player; clicking it makes standing still part of the move. Every move takes one of the turn's moves.\n\nIn the game: arrows or WASD step, Space stands still, Q E Z C step diagonally, and any move can be made by clicking its tile on the board."))
-	_update_warning()
 
 
-func _update_warning() -> void:
+func _warning_text() -> String:
 	if design.player.move_list().is_empty():
-		_warning.text = "The player has no move at all and cannot move."
-	elif _selected != null and _selected.offsets.is_empty():
-		_warning.text = "This move reaches no tile yet."
-	else:
-		_warning.text = ""
-	_warning.visible = _warning.text != ""
-
-
-func _check(text: String, on: bool, toggled: Callable) -> CheckBox:
-	return Ui.check(text, on, func(value: bool) -> void:
-		toggled.call(value)
-		changed.emit())
+		return "The player has no move at all and cannot move."
+	if _selected != null and (_selected as MoveDef).offsets.is_empty():
+		return "This move reaches no tile yet."
+	return ""
