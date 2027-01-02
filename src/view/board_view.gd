@@ -20,9 +20,6 @@ const HIT_RED := Color(0.86, 0.08, 0.12)
 const BLOCK_BLUE := Color(0.3, 0.55, 0.9)
 const SHIELD_GOLD := Color(0.95, 0.72, 0.2)
 const SEALED_LINE := Color(0.02, 0.3, 0.32)
-const BOSS_BAR_HEIGHT := 26.0
-const BOSS_BAR_WIDTH := 420.0
-const BOSS_BAR_BACK := Color(0.1, 0.1, 0.12, 0.92)
 const PLANK_LINE := Color(0.42, 0.3, 0.16)
 const CAGE_BACK := Color(0.12, 0.14, 0.1)
 const CAGE_BARS := Color(0.62, 0.64, 0.6)
@@ -203,7 +200,6 @@ func _draw() -> void:
 	_draw_reach(s, ts)
 	_draw_previews(ts)
 	_draw_units(s, ts, font)
-	_draw_boss_bar(s, ts, font)
 	_draw_flashes()
 	_draw_attackers_of_hover(s, ts, font)
 	_draw_sigil_hover(s, ts, font)
@@ -288,45 +284,28 @@ static func _same_tile(s: GameState, pos: Vector2i, tile: TileDef) -> bool:
 	return s.in_bounds(pos) and s.tile_at(pos) == tile
 
 
-## The health bar of the room's boss: a main boss from the start, a mini boss
-## once the player has seen it. Above the board where there is room, else
-## over its top edge. A tick marks half health where phase 2 begins.
-func _draw_boss_bar(s: GameState, ts: float, font: Font) -> void:
+## The board's rectangle in this control.
+func board_rect() -> Rect2:
+	return Rect2(_origin(), Vector2(game.state.width, game.state.height) * _tile_size())
+
+
+## The boss whose health bar shows: a main boss from the start, a mini boss
+## once the player has seen it in this room. Null for none.
+func bar_boss() -> Unit:
+	var s := game.state
 	var boss := s.main_boss()
-	if boss == null:
-		for e in s.enemies:
-			if e.is_alive() and e.def != null and e.def.is_boss():
-				if s.is_visible(e.pos):
-					_seen_bosses[e] = true
-				if _seen_bosses.has(e):
-					boss = e
-					break
-	if boss == null:
-		return
-	var board := Rect2(_origin(), Vector2(s.width, s.height) * ts)
-	var width := minf(BOSS_BAR_WIDTH, board.size.x)
-	var top := board.position.y - BOSS_BAR_HEIGHT - 6.0
-	if top < 0.0:
-		top = board.position.y + 4.0
-	var band := Rect2(Vector2(board.get_center().x - width * 0.5, top), Vector2(width, BOSS_BAR_HEIGHT))
-	draw_rect(band, BOSS_BAR_BACK)
-	var name_width := minf(font.get_string_size(boss.display_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, width * 0.45)
-	draw_string(font, band.position + Vector2(8, 18), boss.display_name(), HORIZONTAL_ALIGNMENT_LEFT, name_width, 14, Color.WHITE)
-	var bar := Rect2(band.position + Vector2(name_width + 16, 6), Vector2(width - name_width - 24 - 44, BOSS_BAR_HEIGHT - 12))
-	draw_rect(bar, Color(0.25, 0.25, 0.28))
-	var share := clampf(float(boss.hp) / maxf(1.0, boss.max_hp), 0.0, 1.0)
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), boss.def.color.lightened(0.15))
-	for i in range(1, boss.max_hp):
-		var x := bar.position.x + bar.size.x * i / boss.max_hp
-		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.5), 1.0)
-	if _has_phase_two(boss.def):
-		var half := bar.position.x + bar.size.x * 0.5
-		draw_line(Vector2(half, band.position.y + 2), Vector2(half, band.end.y - 2), SHIELD_GOLD, 2.0)
-	draw_rect(bar, Color.BLACK, false, 1.0)
-	DrawUtil.text(self, font, Vector2(bar.end.x + 8, band.position.y + 18), "%d/%d" % [maxi(boss.hp, 0), boss.max_hp], 13, Color.WHITE)
+	if boss != null:
+		return boss
+	for e in s.enemies:
+		if e.is_alive() and e.def != null and e.def.is_boss():
+			if s.is_visible(e.pos):
+				_seen_bosses[e] = true
+			if _seen_bosses.has(e):
+				return e
+	return null
 
 
-static func _has_phase_two(def: EnemyDef) -> bool:
+static func has_phase_two(def: EnemyDef) -> bool:
 	var parts := def.behavior as BossBehavior
 	if parts == null:
 		return false

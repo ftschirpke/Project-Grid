@@ -130,6 +130,7 @@ func _build_ui() -> void:
 	_move_indicator = MoveIndicator.new()
 	middle.add_child(_move_indicator)
 	_board = BoardView.new()
+	_move_indicator.board = _board
 	_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_board.move_requested.connect(_move)

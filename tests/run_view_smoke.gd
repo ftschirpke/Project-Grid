@@ -142,6 +142,7 @@ func _run() -> void:
 	check(indicator.arrow_rects().size() == main.game.moves_per_turn() and indicator.used_count() == 0, "an arrow per move of the turn, none used yet")
 	check(indicator.get_global_rect().end.y <= main._board.get_global_rect().position.y, "the arrows sit above the board")
 	check(Rect2(Vector2.ZERO, indicator.size).encloses(indicator.arrow_rects()[0].merge(indicator.arrow_rects()[-1])), "and fit their row")
+	check(indicator.boss_bar_rect() == Rect2(), "no boss seen yet: no health bar, the arrows stay centred")
 	_key(KEY_D)
 	await process_frame
 	check(main.game.state.player.pos == start + Vector2i(1, 0), "D still moves right")
@@ -547,12 +548,33 @@ func _run() -> void:
 	await process_frame
 	await _check_generated_rooms()
 	await _check_keep_exploring()
+	await _check_boss_bar()
 	_cleanup()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
 
 ## X after a room is cleared stays in it; Enter still moves on.
+## A main boss's health bar sits in the row above the board, beside the
+## move arrows, not over the board.
+func _check_boss_bar() -> void:
+	_cleanup()
+	var config := _fixed_room_config()
+	config.room_file = "res://data/rooms/chamber_eye.txt"
+	var main := _start(config)
+	await process_frame
+	await process_frame
+	var indicator: MoveIndicator = main._move_indicator
+	var bar := indicator.boss_bar_rect()
+	var arrows := indicator.arrow_rects()
+	check(bar.size.x > 100.0, "the eye's health bar shows at once")
+	check(Rect2(Vector2.ZERO, indicator.size).encloses(bar) and arrows[-1].end.x < bar.position.x, "in the row above the board, right of the arrows")
+	var board: Rect2 = main._board.board_rect()
+	check(absf(arrows[0].position.x - (board.position.x + main._board.global_position.x - indicator.global_position.x)) < 1.0, "the arrows start at the board's left edge")
+	main.queue_free()
+	await process_frame
+
+
 func _check_keep_exploring() -> void:
 	_cleanup()
 	var main := _start(_fixed_room_config())
