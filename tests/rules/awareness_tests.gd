@@ -72,14 +72,6 @@ func own_def(unit: Unit) -> EnemyDef:
 	return unit.def
 
 
-func record_events(game: Game, wanted: StringName) -> Array:
-	var seen := []
-	game.state.event.connect(func(type: StringName, data: Dictionary) -> void:
-		if type == wanted:
-			seen.append(data))
-	return seen
-
-
 func test_each_enemy_type_has_its_own_sight_range() -> void:
 	var game := quiet("P.....c")
 	var chaser := game.state.enemies[0]
@@ -105,6 +97,17 @@ func test_alerted_enemy_searches_then_gives_up() -> void:
 	eq(lost.size(), 0, "has not given up yet")
 	stand_still(game)
 	eq(lost.size(), 1, "then it loses track")
+
+
+func test_enemy_reports_noticing_the_player_once() -> void:
+	var game := quiet("P#c\n...")
+	game.state.enemies[0].stun = 99
+	var noticed := record_events(game, &"alerted")
+	stand_still(game)
+	eq(noticed.size(), 0, "nothing to report behind the wall")
+	moves(game, "D")
+	stand_still(game, 2)
+	eq(noticed.size(), 1, "reported when it notices, not while it keeps watching")
 
 
 func test_pursuit_steps_zero_gives_up_at_once() -> void:

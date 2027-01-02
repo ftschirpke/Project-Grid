@@ -287,3 +287,101 @@ func test_boxed_in_lose_variant() -> void:
 	var game := classic("P..c", {"boxed_in": GameRules.BoxedIn.LOSE})
 	moves(game, "RLR")
 	eq(game.state.status, GameState.Status.LOST, "boxed in counts as a loss")
+
+
+func test_boxed_in_nothing_variant() -> void:
+	var game := make("P#", {"boxed_in": GameRules.BoxedIn.NOTHING, "win_on_all_enemies_dead": false})
+	eq(game.try_move(R), false, "the key press does nothing")
+	eq([game.state.step_count, game.state.status], [0, GameState.Status.PLAYING], "no time passes")
+
+
+func test_pass_while_boxed_in_is_one_move_of_the_turn() -> void:
+	var game := make("P#...", NO_KILL_WIN)
+	var projectile := game.state.spawn_projectile(Vector2i(2, 0), R, 1, 1)
+	moves(game, "R")
+	eq([game.turn_moves_used(), projectile.pos], [1, Vector2i(2, 0)], "the world waits for the second move")
+	moves(game, "R")
+	eq([game.state.turn_count, projectile.pos], [1, Vector2i(3, 0)], "two passes make a turn")
+
+
+# --- slow terrain in time ----------------------------------------------------
+
+func test_slow_tile_takes_its_cost_in_steps() -> void:
+	var game := make("P~..", NO_KILL_WIN)
+	var mud: TileDef = tile(&"slow").duplicate()
+	mud.move_cost = 3
+	game.state.set_tile(Vector2i(1, 0), mud)
+	eq(game.preview(R).ends_turn, false, "three steps end inside the second turn")
+	moves(game, "R")
+	eq([game.state.step_count, game.state.turn_count, game.turn_moves_used()], [3, 1, 1], "one turn and one move of the next")
+	eq(game.state.history.size(), 1, "one history entry")
+	eq(game.preview(R).ends_turn, true, "one more step ends the second turn")
+
+
+func test_player_killed_while_wading_does_not_arrive() -> void:
+	var game := quiet("P~.\n...")
+	game.state.player.hp = 1
+	game.state.spawn_projectile(Vector2i(0, 1), U, 1, 1)
+	moves(game, "R")
+	eq(game.state.status, GameState.Status.LOST, "hit in the first step")
+	eq([game.state.player.pos, game.state.history.size(), game.state.step_count], [Vector2i(0, 0), 0, 1], "the second step never runs")
+	eq(game.try_move(D), false, "no input after the loss")
+
+
+func test_restart_during_a_wade_drops_its_remaining_steps() -> void:
+	var game := quiet("P~.\n...")
+	game.pause_before_enemies = true
+	game.state.spawn_projectile(Vector2i(2, 1), L, 1, 1)
+	moves(game, "R")
+	eq(game.is_enemy_phase_pending(), true, "paused inside the wade")
+	game.restart()
+	moves(game, "D")
+	eq([game.state.player.pos, game.state.step_count], [Vector2i(0, 1), 1], "only the new move is made")
+
+
+# --- what the enemy phase waits for ------------------------------------------
+
+func test_projectile_alone_pauses_the_enemy_phase() -> void:
+	var game := quiet("P....")
+	game.pause_before_enemies = true
+	var projectile := game.state.spawn_projectile(Vector2i(2, 0), R, 1, 1)
+	stand_still(game)
+	eq([game.is_enemy_phase_pending(), projectile.pos], [true, Vector2i(2, 0)], "paused before it flies")
+	game.resume_enemy_phase()
+	eq(projectile.pos, Vector2i(3, 0), "flies afterwards")
+
+
+func test_motionless_unaware_enemy_in_view_does_not_pause() -> void:
+	var game := quiet("P...c")
+	game.pause_before_enemies = true
+	var statue: EnemyDef = game.state.enemies[0].def.duplicate()
+	statue.sight_range = 0
+	statue.idle = null
+	game.state.enemies[0].def = statue
+	game.state.enemies[0].alerted = false
+	stand_still(game)
+	eq([game.is_enemy_phase_pending(), game.state.turn_count], [false, 1], "nothing would visibly act")
+
+
+# --- order of a step ---------------------------------------------------------
+
+func test_exit_on_the_first_move_of_a_turn_wins_at_once() -> void:
+	var game := make("PE.", NO_KILL_WIN)
+	moves(game, "R")
+	eq(game.state.status, GameState.Status.WON, "no second move needed")
+	eq(game.try_move(R), false, "the room is over")
+
+
+func test_last_enemy_and_player_dying_in_the_same_enemy_phase_wins() -> void:
+	for enemy_dies: bool in [true, false]:
+		var game := make("P..c\n....", {"player_moves_per_turn": 1})
+		var enemy := game.state.enemies[0]
+		enemy.stun = 99
+		enemy.hp = 1 if enemy_dies else 99
+		game.state.set_tile(enemy.pos, tile(&"hazard"))
+		game.state.player.hp = 1
+		game.state.spawn_projectile(Vector2i(1, 1), L, 1, 1)
+		moves(game, "D")
+		eq(game.state.player.hp, 0, "the projectile hits")
+		var expected := GameState.Status.WON if enemy_dies else GameState.Status.LOST
+		eq(game.state.status, expected, "hazard kills the last enemy: %s" % enemy_dies)

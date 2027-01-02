@@ -26,13 +26,13 @@ func test_run_carries_health_and_abilities_over() -> void:
 	var game := classic("PE.....c", {"rooms_per_run": 0})
 	game.state.player.max_hp = 5
 	game.state.player.hp = 2
-	var upgraded := game.state.abilities[0]
+	var ability_ids := func() -> Array: return game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id)
+	var before: Array = ability_ids.call()
 	game.config.rewards = null
 	moves(game, "R")
 	game.next_room()
 	eq([game.state.player.hp, game.state.player.max_hp], [2, 5], "health is kept, not healed")
-	eq(game.state.abilities[0], upgraded, "the same ability instances")
-	eq(game.state.abilities.size(), 2, "all abilities")
+	eq(ability_ids.call(), before, "the same abilities in the same order")
 	check(not game.state.moves.is_empty(), "moves are kept")
 
 
@@ -45,12 +45,12 @@ func test_run_carries_weapons_and_classes_over() -> void:
 	game.state.classes.append(ranger)
 	game.state.moves.append_array(ranger.moves)
 	game.state.abilities[0].effects[0].amount += 1
-	var upgraded := game.state.abilities[0]
+	var upgraded: int = game.state.abilities[0].effects[0].amount
 	moves(game, "R")
 	game.next_room()
 	eq(game.state.weapons, [sword] as Array[WeaponDef], "the weapon picked up, not the starting one")
 	check(game.state.classes.has(ranger) and game.state.moves.has(ranger.moves[0]), "the class and its moves")
-	eq(game.state.abilities[0], upgraded, "the upgraded ability")
+	eq(game.state.abilities[0].effects[0].amount, upgraded, "the upgraded ability")
 	check(game.state.weapon_abilities[sword].all(func(a: AbilityDef) -> bool: return game.state.abilities.has(a)), "the abilities still belong to the weapon")
 	game.state.unequip(sword)
 	eq(game.state.abilities.size(), 0, "so dropping it takes them along")
@@ -96,6 +96,16 @@ func test_lost_room_does_not_lead_on() -> void:
 	var game := classic("PE.....c", {"rooms_per_run": 3})
 	game.state.lose("test")
 	eq(game.can_enter_next_room(), false, "a lost room ends the run")
+
+
+func test_every_room_judges_lost_health_anew() -> void:
+	var game := classic("PE.....c", {"rooms_per_run": 3})
+	game.config.rewards = null
+	game.state.damage_unit(game.state.player, 1)
+	eq(game.state.is_flawless(), false, "health lost in room 1")
+	moves(game, "R")
+	game.next_room()
+	eq(game.state.is_flawless(), true, "room 2 starts flawless, though health is not full")
 
 
 func test_cleared_room_can_be_explored_before_moving_on() -> void:

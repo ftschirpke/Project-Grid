@@ -13,6 +13,20 @@ P#.......
 .........
 """
 
+const MOVES_PER_TURN := 2
+const SLOW_COST := 2
+const HAZARD_DAMAGE := 1
+const CONSUMABLE_SLOTS := 3
+
+
+## Carries out its planned actions one by one, whatever the player does.
+class Scripted extends EnemyBehavior:
+	var plan: Array[UnitAction] = []
+
+	func decide(_unit: Unit, _state: GameState) -> UnitAction:
+		return null if plan.is_empty() else plan.pop_front()
+
+
 var current_test := ""
 var checks := 0
 var failures := 0
@@ -26,8 +40,21 @@ func _init() -> void:
 	_shipped = load("res://data/game.tres")
 	_base = _shipped.duplicate()
 	_base.room_source = null
-	_tiles.assign(ContentLoader.load_dir(_shipped.tiles_dir, TileDef))
+	_base.rules = _shipped.rules.duplicate()
+	_base.rules.player_moves_per_turn = MOVES_PER_TURN
+	_base.rules.consumable_slots = CONSUMABLE_SLOTS
+	_tiles.assign(ContentLoader.load_dir(_shipped.tiles_dir, TileDef).map(_with_test_numbers))
 	_enemies.assign(ContentLoader.load_dir(_shipped.enemies_dir, EnemyDef))
+
+
+## Balance changes in data/ must not break tests of the mechanics.
+func _with_test_numbers(shipped: TileDef) -> TileDef:
+	var tile: TileDef = shipped.duplicate(true)
+	if tile.id == &"slow":
+		tile.move_cost = SLOW_COST
+	elif tile.id == &"hazard":
+		(tile.on_end_step[0] as TileDamageEffect).amount = HAZARD_DAMAGE
+	return tile
 
 
 func check(condition: bool, what: String) -> void:
@@ -41,6 +68,14 @@ func eq(actual: Variant, expected: Variant, what: String) -> void:
 	check(actual == expected, "%s (expected %s, got %s)" % [what, expected, actual])
 
 
+## The one place that knows how own content gets into a game.
+func build_game(cfg: GameConfig, room: String, tiles := _tiles, enemies := _enemies, pools: Dictionary = {}) -> Game:
+	var game := Game.new(cfg, room, tiles, enemies)
+	for pool: String in pools:
+		game.set(pool, pools[pool])
+	return game
+
+
 ## Game on an inline room, with optional rule overrides.
 func make(room: String, overrides: Dictionary = {}) -> Game:
 	var cfg: GameConfig = _base.duplicate()
@@ -48,7 +83,7 @@ func make(room: String, overrides: Dictionary = {}) -> Game:
 	cfg.random_seed = 1
 	for key in overrides:
 		cfg.rules.set(key, overrides[key])
-	return Game.new(cfg, room)
+	return build_game(cfg, room)
 
 
 ## One move per turn and the original L-strike and loop: the engine tests
@@ -169,3 +204,42 @@ func heal(amount: int) -> HealEffect:
 	var effect := HealEffect.new()
 	effect.amount = amount
 	return effect
+
+
+func damage(amount: int) -> DamageEffect:
+	var effect := DamageEffect.new()
+	effect.amount = amount
+	return effect
+
+
+func tile(id: StringName) -> TileDef:
+	return _tiles.filter(func(def: TileDef) -> bool: return def.id == id)[0]
+
+
+func scripted(unit: Unit, plan: Array, health := 1) -> Unit:
+	var script := Scripted.new()
+	script.plan.assign(plan)
+	unit.def = EnemyDef.new()
+	unit.def.idle = script
+	unit.max_hp = health
+	unit.hp = health
+	return unit
+
+
+func walk(target: Vector2i) -> UnitAction:
+	return UnitActions.Move.new(target)
+
+
+func record_events(game: Game, wanted: StringName) -> Array[Dictionary]:
+	var seen: Array[Dictionary] = []
+	game.state.event.connect(func(type: StringName, data: Dictionary) -> void:
+		if type == wanted:
+			seen.append(data))
+	return seen
+
+
+func walk_to_exit(game: Game) -> void:
+	for i in game.state.width:
+		if game.state.status == GameState.Status.PLAYING:
+			game.try_offset(Vector2i.RIGHT)
+	check(game.state.status == GameState.Status.WON, "the exit is reached")

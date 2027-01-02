@@ -274,3 +274,215 @@ func test_passive_items_cannot_be_used() -> void:
 	var heart := item(max_health(1))
 	game.state.gain_item(heart)
 	eq(game.use_item(heart), false, "nothing to use")
+
+
+# --- board after an item -----------------------------------------------------
+
+## Enemy "x". Without a behaviour it never acts.
+func enemy(hp: int, sight := 0.0, behavior: EnemyBehavior = null) -> EnemyDef:
+	var def := EnemyDef.new()
+	def.id = &"test_enemy"
+	def.symbol = "x"
+	def.max_health = hp
+	def.sight_range = sight
+	def.behavior = behavior
+	return def
+
+
+## Player with 5 health who steps or stands still, one move per turn.
+func against(def: EnemyDef, room: String, overrides: Dictionary = {}, own_tiles: Array[TileDef] = []) -> Game:
+	var still := MoveDef.new()
+	still.offsets = [Vector2i.ZERO] as Array[Vector2i]
+	var walker := ClassDef.new()
+	walker.moves = [MoveDef.step(), still] as Array[MoveDef]
+	var cfg: GameConfig = _base.duplicate()
+	cfg.random_seed = 1
+	cfg.rewards = null
+	cfg.rules = _base.rules.duplicate()
+	cfg.rules.player_moves_per_turn = 1
+	cfg.rules.rooms_per_run = 3
+	for key in overrides:
+		cfg.rules.set(key, overrides[key])
+	cfg.player = PlayerConfig.new()
+	cfg.player.max_health = 5
+	cfg.player.classes = [walker] as Array[ClassDef]
+	return build_game(cfg, room, _tiles + own_tiles, [def] as Array[EnemyDef])
+
+
+func gain_bomb(game: Game, amount := 1, radius := 1, id := &"bomb") -> ItemDef:
+	var bomb := usable(ItemDef.Kind.CONSUMABLE, area_damage(amount, radius), id)
+	game.state.gain_item(bomb)
+	return bomb
+
+
+func test_free_item_removes_enemies_it_kills() -> void:
+	var game := against(enemy(1), "xPx.x")
+	var died := record_events(game, &"died")
+	game.use_item(gain_bomb(game))
+	eq(game.state.enemies.map(func(e: Unit) -> Vector2i: return e.pos), [Vector2i(4, 0)], "only the far one is left")
+	eq(died.map(func(data: Dictionary) -> Vector2i: return data.pos), [Vector2i(0, 0), Vector2i(2, 0)], "both announced")
+	eq(game.state.status, GameState.Status.PLAYING, "room goes on")
+	eq(game.try_move(R), true, "onto the tile that is free now")
+
+
+func test_free_item_killing_last_enemy_wins_only_by_that_rule() -> void:
+	for wins: bool in [true, false]:
+		var game := against(enemy(1), "Px.", {"win_on_all_enemies_dead": wins})
+		game.use_item(gain_bomb(game))
+		eq(game.state.enemies.size(), 0, "enemy gone")
+		eq(game.can_enter_next_room(), wins, "room won with the rule %s" % wins)
+
+
+func test_room_won_by_item_gives_one_reward() -> void:
+	for costs_move: bool in [false, true]:
+		var game := against(enemy(1), "Px.", {"item_use_costs_a_move": costs_move})
+		var table := RewardTable.new()
+		table.extra_options = [ChoiceOption.new()] as Array[ChoiceOption]
+		table.item_count = 0
+		table.weapon_count = 0
+		game.config.rewards = table
+		var opened := record_events(game, &"choice_opened")
+		game.use_item(gain_bomb(game))
+		eq(opened.size(), 1, "offered")
+		eq(game.next_room(), false, "pick first")
+		game.choose(0)
+		eq(game.next_room(), true, "then on")
+		eq(opened.size(), 1, "offered only once")
+
+
+func test_no_item_use_after_room_is_over() -> void:
+	var won := against(enemy(9), "PEx")
+	var bomb := gain_bomb(won)
+	moves(won, "R")
+	eq([won.use_item(bomb), won.run.items.has(bomb)], [false, true], "won")
+	var lost := against(enemy(9), "P.x")
+	bomb = gain_bomb(lost)
+	lost.state.lose("test")
+	eq([lost.use_item(bomb), lost.run.items.has(bomb)], [false, true], "lost")
+
+
+func test_teleport_updates_vision_and_noticing() -> void:
+	var game := against(enemy(9, 5.0), "P#.x")
+	var scroll := usable(ItemDef.Kind.CONSUMABLE, TeleportEffect.new())
+	game.state.gain_item(scroll)
+	var teleported := record_events(game, &"teleported")
+	var foe := game.state.enemies[0]
+	eq([game.state.is_visible(foe.pos), foe.alerted], [false, false], "behind a wall before")
+	game.use_item(scroll)
+	eq(teleported, [{"from": Vector2i(0, 0), "to": Vector2i(2, 0)}] as Array[Dictionary], "to the free tile")
+	eq([game.state.is_visible(foe.pos), foe.alerted], [true, true], "both see each other after")
+	eq(game.state.is_visible(Vector2i(0, 0)), false, "start tile out of sight")
+
+
+func test_item_damage_alerts_survivors() -> void:
+	var game := against(enemy(3, 0.0), "Px.")
+	game.use_item(gain_bomb(game))
+	eq([game.state.enemies[0].hp, game.state.enemies[0].alerted], [2, true], "hit by the player")
+
+
+func test_enemies_react_only_if_item_costs_move() -> void:
+	for costs_move: bool in [false, true]:
+		var chase := ChaseBehavior.new()
+		chase.damage = 2
+		var game := against(enemy(9, 5.0, chase), "Px.", {"item_use_costs_a_move": costs_move})
+		game.use_item(gain_bomb(game))
+		eq(game.state.player.hp, 3 if costs_move else 5, "health with costs_a_move %s" % costs_move)
+
+
+# --- using and replacing -----------------------------------------------------
+
+func test_slots_are_counted_per_kind() -> void:
+	var game := against(enemy(9), "P.x", {"active_item_slots": 1, "consumable_slots": 2})
+	gain_bomb(game)
+	gain_bomb(game, 1, 1, &"second")
+	game.state.gain_item(usable(ItemDef.Kind.ACTIVE, heal(1), &"active"))
+	game.state.gain_item(item(shield(1)))
+	eq([game.run.items.size(), game.state.current_choice()], [4, null], "every kind had room")
+	gain_bomb(game, 1, 1, &"third")
+	check(game.state.current_choice() != null, "third consumable has none")
+
+
+func test_replacing_gives_up_picked_item() -> void:
+	var game := against(enemy(9), "P.x", {"consumable_slots": 2})
+	var first := gain_bomb(game)
+	var second := gain_bomb(game, 1, 1, &"second")
+	var third := gain_bomb(game, 1, 1, &"third")
+	first.rarity = &"common"
+	second.rarity = &"rare"
+	third.rarity = &"legendary"
+	var shown := game.state.current_choice().options.map(func(o: ChoiceOption) -> StringName: return o.get_rarity())
+	eq(shown, [&"common", &"rare", &"legendary"], "cards show the items to give up, then the new one")
+	game.choose(1)
+	eq(game.run.items, [first, third] as Array[ItemDef], "second one replaced")
+	eq(game.state.current_choice(), null, "no further question")
+
+
+# --- items over rooms --------------------------------------------------------
+
+func test_shield_of_all_items_is_back_in_next_room() -> void:
+	var game := against(enemy(9), "PEx")
+	game.state.gain_item(item(shield(1), &"one"))
+	game.state.gain_item(item(shield(2), &"two"))
+	game.state.damage_unit(game.state.player, 4)
+	eq([game.state.player.shield, game.state.player.hp], [0, 4], "shield first, then health")
+	moves(game, "R")
+	game.next_room()
+	eq([game.state.player.shield, game.state.player.hp], [3, 4], "shield refilled, health not")
+
+
+func test_restarted_room_is_as_entered() -> void:
+	var pickup_effect := TilePickupEffect.new()
+	pickup_effect.options = [ChoiceOption.new()] as Array[ChoiceOption]
+	var pickup := TileDef.new()
+	pickup.id = &"shrine"
+	pickup.symbol = "o"
+	pickup.on_enter = [pickup_effect] as Array[TileEffect]
+	var game := against(enemy(1), "PE.\nx..\no..", {"win_on_all_enemies_dead": false}, [pickup] as Array[TileDef])
+	var glass := usable(ItemDef.Kind.CONSUMABLE, RestartRoomEffect.new(), &"glass")
+	var amulet := usable(ItemDef.Kind.ACTIVE, area_damage(1, 1), &"amulet", 9)
+	for owned: ItemDef in [item(shield(2)), amulet, glass]:
+		game.state.gain_item(owned)
+	game.state.damage_unit(game.state.player, 3)
+	moves(game, "R")
+	game.next_room()
+	game.use_item(amulet)
+	moves(game, "DD")
+	game.choose(0)
+	game.state.damage_unit(game.state.player, 3)
+	game.state.gain_item(item(max_health(3), &"late"))
+	check(game.state.enemies.is_empty() and game.state.tile_at(Vector2i(0, 2)).id != &"shrine", "enemy killed, pickup taken")
+	eq(game.use_item(glass), true, "restarted")
+	eq([game.state.player.hp, game.state.player.max_hp, game.state.player.shield], [4, 5, 2], "health and shield as entered")
+	eq([game.state.player.pos, game.state.turn_count], [Vector2i(0, 0), 0], "at the start, turn 0")
+	eq([game.state.enemies.size(), game.state.tile_at(Vector2i(0, 2)).id], [1, &"shrine"], "enemy and pickup back")
+	eq(game.run.items.map(func(owned: ItemDef) -> StringName: return owned.id), [&"test_item", &"amulet"], "items as entered, without the used one")
+	eq(game.can_use_item(amulet), true, "ready again")
+	eq(game.state.is_visible(Vector2i(0, 1)), true, "vision is up to date")
+	eq(game.run.room_number, 2, "same room of the run")
+
+
+func test_item_used_to_restart_stays_gone() -> void:
+	var game := against(enemy(9), "P.x")
+	var first := usable(ItemDef.Kind.CONSUMABLE, RestartRoomEffect.new(), &"first")
+	var second := usable(ItemDef.Kind.CONSUMABLE, RestartRoomEffect.new(), &"second")
+	game.state.gain_item(first)
+	game.state.gain_item(second)
+	game.state.win("test")
+	game.next_room()
+	game.use_item(first)
+	eq(game.run.items, [second] as Array[ItemDef], "first used")
+	game.use_item(second)
+	eq(game.run.items, [] as Array[ItemDef], "first does not come back")
+
+
+func test_restarted_room_has_maximum_health_as_entered() -> void:
+	var game := against(enemy(9), "P.x")
+	var glass := usable(ItemDef.Kind.CONSUMABLE, RestartRoomEffect.new(), &"glass")
+	game.state.gain_item(glass)
+	game.state.gain_item(item(max_health(2), &"before"))
+	game.state.win("test")
+	game.next_room()
+	game.state.gain_item(item(max_health(3), &"within"))
+	eq(game.state.player.max_hp, 10, "both gained")
+	game.use_item(glass)
+	eq([game.state.player.max_hp, game.state.player.hp], [7, 7], "only the one from before the room")

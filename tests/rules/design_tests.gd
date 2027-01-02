@@ -1,19 +1,5 @@
 extends "res://tests/rules_test.gd"
 
-func test_invulnerable_player_takes_no_damage() -> void:
-	var room := """
-.c.
-.P.
-...
-"""
-	var game := make(room, {"player_moves_per_turn": 1})
-	moves(game, "D")
-	eq(game.state.player.hp, 2, "normally the chaser's strike lands")
-	game = make(room, {"player_moves_per_turn": 1, "player_invulnerable": true})
-	moves(game, "D")
-	eq(game.state.player.hp, 3, "no damage when invulnerable")
-
-
 func test_default_design_plays_like_the_shipped_game() -> void:
 	var design := Design.from_defaults(_base)
 	check(design.is_usable(), "usable")
@@ -605,3 +591,399 @@ func test_moves_limit_the_ability_pool() -> void:
 	eq(offer.is_available(game.state), false, "the lance is not")
 	game.state.rules.moves_limit_pools = false
 	eq(offer.is_available(game.state), true, "unless the rule is switched off")
+
+
+# --- small own designs -------------------------------------------------------
+
+const SAVED_DESIGN_PATH := "user://_test_small_design.tres"
+const ROOM_WITH_START_IN_THE_MIDDLE := "...\n.P.\n..."
+
+
+func own_tile(id: StringName, symbol: String) -> TileDef:
+	var tile := TileDef.new()
+	tile.id = id
+	tile.symbol = symbol
+	return tile
+
+
+func own_move(id: StringName, offset: Vector2i) -> MoveDef:
+	var move := MoveDef.new()
+	move.id = id
+	move.offsets = [offset] as Array[Vector2i]
+	return move
+
+
+func own_ability(id: StringName) -> AbilityDef:
+	var ability := AbilityDef.new()
+	ability.id = id
+	ability.sequence = pat([U, U])
+	return ability
+
+
+func own_weapon(id: StringName, abilities: Array[AbilityDef]) -> WeaponDef:
+	var weapon := WeaponDef.new()
+	weapon.id = id
+	weapon.abilities = abilities
+	return weapon
+
+
+func own_class(id: StringName, class_moves: Array[MoveDef]) -> ClassDef:
+	var player_class := ClassDef.new()
+	player_class.id = id
+	player_class.moves = class_moves
+	return player_class
+
+
+func small_design(room := ROOM_WITH_START_IN_THE_MIDDLE) -> Design:
+	var design := Design.new()
+	design.version = Design.VERSION
+	design.player = PlayerConfig.new()
+	design.tiles = [own_tile(&"ground", "."), own_tile(&"stone", "#")] as Array[TileDef]
+	var step := MoveDef.step()
+	var slash := own_ability(&"slash")
+	design.moves = [step] as Array[MoveDef]
+	design.classes = [own_class(&"walker", [step] as Array[MoveDef])] as Array[ClassDef]
+	design.abilities = [slash] as Array[AbilityDef]
+	design.weapons = [own_weapon(&"knife", [slash] as Array[AbilityDef])] as Array[WeaponDef]
+	design.rarities = [rarity(&"common", 1.0)] as Array[Rarity]
+	design.player.classes = design.classes.duplicate()
+	design.player.weapons = design.weapons.duplicate()
+	design.set_room_text(room)
+	return design
+
+
+func play(design: Design, rule_overrides: Dictionary = {}) -> Game:
+	var base: GameConfig = _base.duplicate()
+	base.rules = _base.rules.duplicate()
+	base.rules.player_moves_per_turn = 1
+	base.rules.win_on_all_enemies_dead = false
+	for rule in rule_overrides:
+		base.rules.set(rule, rule_overrides[rule])
+	return Game.new(design.make_config(base), design.room_text(), design.tiles, design.enemies)
+
+
+func save_and_load(design: Design) -> Design:
+	eq(design.save(SAVED_DESIGN_PATH), OK, "saved")
+	var loaded := Design.load_saved(SAVED_DESIGN_PATH, _base)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVED_DESIGN_PATH))
+	return loaded
+
+
+func ids(list: Array) -> Array:
+	return list.map(func(entry: Resource) -> StringName: return entry.get(&"id"))
+
+
+func by_id(list: Array, id: StringName) -> Resource:
+	return list.filter(func(entry: Resource) -> bool: return entry.get(&"id") == id).front()
+
+
+## Everything stored in `value`, with a number instead of a resource met
+## before. `met` collects the resources.
+func stored_content(value: Variant, met: Array[Resource]) -> Variant:
+	if value is Array:
+		return value.map(func(entry: Variant) -> Variant: return stored_content(entry, met))
+	if value is Script or not value is Resource:
+		return value
+	if met.has(value):
+		return met.find(value)
+	met.append(value)
+	var content := {}
+	for property: Dictionary in value.get_property_list():
+		if property.usage & PROPERTY_USAGE_STORAGE and not property.name.begins_with("resource_"):
+			content[property.name] = stored_content(value.get(property.name), met)
+	return content
+
+
+func test_default_design_equals_the_data_and_shares_nothing_with_it() -> void:
+	var design := Design.from_defaults(_base)
+	var copies := [design.abilities, design.moves, design.classes, design.weapons, design.rarities, design.tiles, design.enemies, design.player]
+	var data := [
+		ContentLoader.load_dir(_base.abilities_dir, AbilityDef), ContentLoader.load_dir(_base.moves_dir, MoveDef),
+		ContentLoader.load_dir(_base.classes_dir, ClassDef), ContentLoader.load_dir(_base.weapons_dir, WeaponDef),
+		ContentLoader.load_dir(_base.rarities_dir, Rarity), ContentLoader.load_dir(_base.tiles_dir, TileDef),
+		ContentLoader.load_dir(_base.enemies_dir, EnemyDef), _base.player,
+	]
+	var copied: Array[Resource] = []
+	var original: Array[Resource] = []
+	check(stored_content(copies, copied) == stored_content(data, original), "the same content, shared between the same parts")
+	check(not copied.any(func(copy: Resource) -> bool: return original.has(copy)), "no resource of the data files is used")
+	eq(design.version, Design.VERSION, "a new design is current")
+
+
+func test_default_design_lists_what_the_player_starts_with() -> void:
+	var base: GameConfig = _base.duplicate()
+	var hop := own_move(&"own_hop", Vector2i(0, 2))
+	var slash := own_ability(&"own_slash")
+	base.player = PlayerConfig.new()
+	base.player.classes = [own_class(&"own_class", [hop] as Array[MoveDef])] as Array[ClassDef]
+	base.player.weapons = [own_weapon(&"own_weapon", [slash] as Array[AbilityDef])] as Array[WeaponDef]
+	var design := Design.from_defaults(base)
+	check(design.classes.has(design.player.classes[0]), "a class that is in no data folder")
+	check(design.weapons.has(design.player.weapons[0]), "a weapon that is in no data folder")
+	check(design.moves.has(design.player.classes[0].moves[0]), "the moves of that class")
+	check(design.abilities.has(design.player.weapons[0].abilities[0]), "the abilities of that weapon")
+
+
+func test_design_that_cannot_be_played_is_unusable() -> void:
+	check(small_design().is_usable(), "a small design is usable")
+	var breaks := {
+		"no player": func(design: Design) -> void: design.player = null,
+		"no room": func(design: Design) -> void: design.rows = [],
+		"a room without tiles": func(design: Design) -> void: design.rows = [""],
+		"no player start": func(design: Design) -> void: design.rows = ["...", "..."],
+		"rows of different length": func(design: Design) -> void: design.rows = ["P..", ".."],
+		"no floor type": func(design: Design) -> void: design.tiles.remove_at(0),
+		"an empty tile type": func(design: Design) -> void: design.tiles.append(null),
+		"an empty enemy type": func(design: Design) -> void: design.enemies.append(null),
+		"an empty ability": func(design: Design) -> void: design.abilities.append(null),
+		"an empty move": func(design: Design) -> void: design.moves.append(null),
+		"an empty class": func(design: Design) -> void: design.classes.append(null),
+		"an empty class of the player": func(design: Design) -> void: design.player.classes.append(null),
+		"an empty move of a class": func(design: Design) -> void: design.classes[0].moves.append(null),
+		"an empty weapon": func(design: Design) -> void: design.weapons.append(null),
+		"an empty weapon of the player": func(design: Design) -> void: design.player.weapons.append(null),
+		"an empty ability of a weapon": func(design: Design) -> void: design.weapons[0].abilities.append(null),
+		"an empty rarity": func(design: Design) -> void: design.rarities.append(null),
+	}
+	for what: String in breaks:
+		var design := small_design()
+		breaks[what].call(design)
+		eq(design.is_usable(), false, what)
+
+
+func test_unusable_file_is_not_loaded() -> void:
+	check(save_and_load(small_design()) != null, "a small design loads")
+	eq(save_and_load(small_design_without_start()), null, "a design without a player start does not")
+	var without_player := small_design()
+	without_player.player = null
+	eq(save_and_load(without_player), null, "nor one without a player")
+	eq(ResourceSaver.save(MoveDef.step(), SAVED_DESIGN_PATH), OK, "another resource saved in its place")
+	eq(Design.load_saved(SAVED_DESIGN_PATH, _base), null, "nor a file that is no design")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVED_DESIGN_PATH))
+
+
+func small_design_without_start() -> Design:
+	var design := small_design()
+	design.rows = ["...", "..."]
+	return design
+
+
+func test_saving_and_loading_keeps_everything() -> void:
+	var design := Design.from_defaults(_base)
+	design.set_room_text("P#c\n...")
+	design.generated_rooms = false
+	design.fog_off = true
+	design.player.max_health = 8
+	design.player.max_weapons = 3
+	design.enemies[0].threat = 55
+	design.enemies[1].idle = null
+	design.tiles[0].enemies_avoid = true
+	design.rarities.remove_at(0)
+	design.rarities[0].roll_weight = 0.5
+	design.remove_weapon(design.weapons[0])
+	design.remove_class(design.classes[1])
+	design.remove_move(design.moves[0])
+	var hop := own_move(&"hop", Vector2i(0, 2))
+	design.add_move(hop)
+	for listed in design.classes:
+		design.set_class_move(listed, hop, true)
+	var loaded := save_and_load(design)
+	check(loaded != null, "it loads")
+	if loaded != null:
+		check(stored_content(loaded, []) == stored_content(design, []), "the same content, shared between the same parts, no default brought back")
+
+
+func test_room_text_is_completed_to_a_playable_room() -> void:
+	var design := small_design("; a comment\n..\n\n.#..\n")
+	eq(Array(design.rows), ["P...", ".#.."], "comments dropped, short rows filled with floor, a start in the corner")
+	check(design.is_usable(), "usable")
+
+
+func test_room_size_has_a_maximum_and_keeps_the_start() -> void:
+	var design := small_design()
+	design.resize(Design.MAX_SIZE + 1, Design.MAX_SIZE + 2)
+	eq([design.width(), design.height()], [Design.MAX_SIZE, Design.MAX_SIZE], "no larger than the maximum")
+	eq(design.player_pos(), Vector2i(1, 1), "the start stays when the room grows")
+	design.resize(4, 5)
+	eq([design.width(), design.height(), design.player_pos()], [4, 5, Vector2i(1, 1)], "and when it shrinks around it")
+	design.set_cell(Vector2i(3, 0), design.player_symbol)
+	design.resize(3, 5)
+	eq(design.player_pos(), Vector2i(2, 0), "a cut-off start stays in its row")
+	design = small_design_without_start()
+	design.resize(4, 4)
+	eq(design.player_pos(), Vector2i.ZERO, "a room without a start gets one in the corner")
+
+
+func test_deleting_content_used_elsewhere() -> void:
+	var design := small_design("...\n...\n.P.")
+	var hop := own_move(&"hop", Vector2i(0, 2))
+	var stab := own_ability(&"stab")
+	design.add_move(hop)
+	design.add_ability(stab)
+	var hopper := own_class(&"hopper", [hop] as Array[MoveDef])
+	var spare := own_weapon(&"spare", [stab] as Array[AbilityDef])
+	design.add_class(hopper)
+	design.add_weapon(spare)
+	design.set_class(hopper, true)
+	design.set_class_move(design.classes[0], hop, true)
+	design.set_weapon_ability(design.weapons[0], stab, true)
+	eq(play(design).try_offset(Vector2i(0, -2)), true, "the hop is played")
+	eq(ids(play(design).state.abilities), [&"slash", &"stab"], "and both abilities")
+
+	design.remove_move(hop)
+	eq(ids(design.moves) + ids(design.classes[0].moves) + ids(hopper.moves), [&"step", &"step"], "a deleted move leaves every class")
+	eq(play(design).try_offset(Vector2i(0, -2)), false, "and the game")
+	design.remove_ability(stab)
+	eq([ids(design.abilities), design.weapons_with(stab).size()], [[&"slash"], 0], "a deleted ability leaves every weapon")
+	eq(ids(play(design).state.abilities), [&"slash"], "and the game")
+	design.remove_weapon(spare)
+	eq([ids(design.weapons), ids(design.player.weapons)], [[&"knife"], [&"knife"]], "deleting a weapon leaves the carried one")
+	design.remove_weapon(design.weapons[0])
+	eq([design.weapons.size(), play(design).state.weapons.size()], [0, 0], "a deleted weapon is not carried any more")
+	design.remove_class(hopper)
+	eq([ids(design.classes), ids(play(design).state.classes)], [[&"walker"], [&"walker"]], "a deleted class is not the player's any more")
+
+
+func test_ids_stay_unique() -> void:
+	var design := small_design()
+	for n in 3:
+		design.add_ability(own_ability(design.free_ability_id("cut")))
+		design.add_move(own_move(design.free_move_id("hop"), Vector2i(0, 2)))
+		design.add_class(own_class(design.free_class_id("guard"), []))
+		design.add_weapon(own_weapon(design.free_weapon_id("axe"), []))
+	eq(ids(design.abilities), [&"slash", &"cut_1", &"cut_2", &"cut_3"], "abilities")
+	eq(ids(design.moves), [&"step", &"hop_1", &"hop_2", &"hop_3"], "moves")
+	eq(ids(design.classes), [&"walker", &"guard_1", &"guard_2", &"guard_3"], "classes")
+	eq(ids(design.weapons), [&"knife", &"axe_1", &"axe_2", &"axe_3"], "weapons")
+
+
+func test_game_plays_the_edited_tiles_and_enemies() -> void:
+	var design := small_design("....\n.P..\n...m")
+	var burn := TileDamageEffect.new()
+	burn.amount = 2
+	var ember := own_tile(&"ember", "x")
+	ember.on_end_step = [burn] as Array[TileEffect]
+	design.tiles.append(ember)
+	var mouse := EnemyDef.new()
+	mouse.id = &"mouse"
+	mouse.symbol = "m"
+	mouse.max_health = 4
+	design.enemies.append(mouse)
+	design.player.max_health = 5
+	design.set_cell(Vector2i(2, 1), "x")
+	design.set_cell(Vector2i(0, 1), "#")
+	design.tile_by_symbol("#").blocks_movement = true
+	var game := play(design)
+	eq(game.state.enemies.map(func(enemy: Unit) -> Array: return [enemy.def.id, enemy.pos, enemy.hp]), [[&"mouse", Vector2i(3, 2), 4]], "the own enemy, where it was placed")
+	eq(game.try_move(L), false, "the painted wall blocks")
+	eq([game.try_move(R), game.state.player.hp], [true, 3], "the own tile deals its damage")
+
+
+func test_testing_aids_only_add_to_the_rules() -> void:
+	var design := small_design()
+	var switches := func(rules: Dictionary) -> Array:
+		var played := play(design, rules).config.rules
+		return [played.fog_enabled, played.player_invulnerable]
+	eq(switches.call({"fog_enabled": false, "player_invulnerable": true}), [false, true], "aids off: the rules decide")
+	eq(switches.call({"fog_enabled": true, "player_invulnerable": false}), [true, false], "aids off: the rules decide the other way")
+	design.fog_off = true
+	eq(switches.call({"fog_enabled": true, "player_invulnerable": false}), [false, false], "fog off alone")
+	design.fog_off = false
+	design.invulnerable = true
+	eq(switches.call({"fog_enabled": true, "player_invulnerable": false}), [true, true], "invulnerable alone")
+
+
+# --- designs of older versions -----------------------------------------------
+
+func test_loose_abilities_become_a_carried_weapon() -> void:
+	var old := small_design()
+	old.version = 4
+	old.player.weapons.clear()
+	old.player.starting_abilities = old.weapons[0].abilities.duplicate()
+	var loaded := save_and_load(old)
+	eq([ids(loaded.player.weapons), loaded.player.starting_abilities.size()], [[&"knife"], 0], "the listed weapon with exactly these abilities")
+	check(loaded.weapons.has(loaded.player.weapons[0]), "as the entry of the weapon list")
+	eq(loaded.weapons.filter(func(weapon: WeaponDef) -> bool: return ids(weapon.abilities) == [&"slash"]).size(), 1, "no weapon is made for them")
+
+	old = small_design()
+	old.version = 4
+	var stab := own_ability(&"stab")
+	old.add_ability(stab)
+	old.player.starting_abilities = [stab] as Array[AbilityDef]
+	loaded = save_and_load(old)
+	eq(loaded.player.weapons.map(func(weapon: WeaponDef) -> Array: return ids(weapon.abilities)), [[&"slash"], [&"stab"]], "other abilities become a weapon beside the carried one")
+	eq(loaded.player.max_weapons, 2, "with room for both")
+	eq(ids(play(loaded).state.abilities), [&"slash", &"stab"], "and the game plays them all")
+
+
+func test_upgrade_keeps_edited_rarities() -> void:
+	var old := small_design()
+	old.version = 5
+	old.rarities[0].roll_weight = 9.0
+	var loaded := save_and_load(old)
+	eq(loaded.rarity_by_id(&"common").roll_weight, 9.0, "the own weight of a known rarity")
+	eq(loaded.rarities.size(), ContentLoader.load_dir(_base.rarities_dir, Rarity).size(), "the missing ones are added once")
+	eq(loaded.weapon_by_id(&"knife").rarity, &"common", "an own weapon keeps its rarity")
+
+
+func test_upgrade_gives_known_enemies_idle_patterns_and_adds_missing_ones() -> void:
+	const SHIPPED_IDS: Array[StringName] = [&"chaser", &"kiter", &"turret", &"shooter"]
+	var shipped := SHIPPED_IDS.map(func(id: StringName) -> EnemyDef: return by_id(_enemies, id))
+	var symbols := shipped.map(func(enemy: EnemyDef) -> String: return enemy.symbol)
+	var old := small_design()
+	old.version = 7
+	var own_chaser := (shipped[0] as EnemyDef).duplicate() as EnemyDef
+	own_chaser.idle = null
+	own_chaser.max_health = 17
+	var mouse := EnemyDef.new()
+	mouse.id = &"mouse"
+	mouse.symbol = symbols[1]
+	old.enemies = [own_chaser, mouse] as Array[EnemyDef]
+	old.tiles.append(own_tile(&"ember", symbols[2]))
+	old.player_symbol = symbols[3]
+	old.set_room_text("..%s" % symbols[3])
+	var way_out := own_tile(&"way_out", "x")
+	way_out.on_enter = [TileExitEffect.new()] as Array[TileEffect]
+	old.tiles.append(way_out)
+	var loaded := save_and_load(old)
+	check(loaded != null, "it loads")
+	if loaded == null:
+		return
+	var chaser: EnemyDef = by_id(loaded.enemies, &"chaser")
+	check(chaser.idle != null and stored_content(chaser.idle, []) == stored_content(shipped[0].idle, []), "a known enemy gets its default idle pattern")
+	check(chaser.idle != shipped[0].idle, "as the design's own copy")
+	eq(chaser.max_health, 17, "and keeps its edits")
+	eq((by_id(loaded.enemies, &"mouse") as EnemyDef).idle, null, "an own enemy still has none")
+	var wanted: Array[StringName] = [&"boss", &"kiter", &"turret", &"shooter"]
+	eq(wanted.map(func(id: StringName) -> bool: return ids(loaded.enemies).has(id)), [true, false, false, false], "a default enemy is added unless an enemy, a tile or the player start has its symbol")
+	check(by_id(loaded.enemies, &"boss") != by_id(_enemies, &"boss"), "as the design's own copy")
+	eq(loaded.tiles.map(func(tile: TileDef) -> bool: return tile.enemies_avoid), [false, false, false, true], "enemies avoid the exit, no other tile")
+	eq(loaded.version, Design.VERSION, "marked as current")
+
+
+func test_upgrade_adds_defaults_only_for_what_the_version_lacked() -> void:
+	const FIRST_VERSION_WITH_CLASSES := 3
+	const FIRST_VERSION_WITH_RARITIES := 6
+	const FIRST_VERSION_WITH_GENERATED_ROOMS := 7
+	for version in range(FIRST_VERSION_WITH_CLASSES, Design.VERSION + 1):
+		var old := small_design()
+		old.version = version
+		var loaded := save_and_load(old)
+		eq([ids(loaded.classes), ids(loaded.moves)], [[&"walker"], [&"step"]], "version %d: no default class or move" % version)
+		if version >= FIRST_VERSION_WITH_RARITIES:
+			eq([ids(loaded.weapons), ids(loaded.rarities)], [[&"knife"], [&"common"]], "version %d: no default weapon or rarity" % version)
+		eq(loaded.generated_rooms, version >= FIRST_VERSION_WITH_GENERATED_ROOMS, "version %d: generated rooms only if it knew them" % version)
+
+
+func test_moves_without_a_class_become_a_class_with_its_own_id() -> void:
+	var old := small_design()
+	old.version = 2
+	old.classes.clear()
+	old.player.classes.clear()
+	var hop := own_move(&"hop", Vector2i(0, 2))
+	old.add_move(hop)
+	old.player.moves = [hop] as Array[MoveDef]
+	var loaded := save_and_load(old)
+	eq(loaded.player.classes.map(func(owned: ClassDef) -> Array: return ids(owned.moves)), [[&"hop"]], "one class with the move")
+	var id := loaded.player.classes[0].id
+	check(id != &"" and ids(loaded.classes).count(id) == 1, "its id is no other class's")

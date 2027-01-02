@@ -215,3 +215,226 @@ func test_game_reports_progress_and_resets_after_the_trigger() -> void:
 	eq(strict.ability_progress(hook), 1, "turn-end rule: first move of the turn counts")
 	moves(strict, "U")
 	eq(strict.ability_progress(hook), 0, "turn-end rule: the last move of a turn cannot start it")
+
+
+# --- own content -------------------------------------------------------------
+
+const BOTH_PAUSE_MODES: Array[bool] = [false, true]
+const CAGED_ENEMY_ROOM := """
+P..~..#c#
+.~~...###
+...~.....
+.#..~....
+~....~...
+"""
+
+
+func probe(id: StringName, sequence: Array[Vector2i], effects: Array[AbilityEffect] = []) -> AbilityDef:
+	var ability := AbilityDef.new()
+	ability.id = id
+	ability.display_name = id
+	ability.sequence = sequence
+	ability.area = [Vector2i(0, 1)] as Array[Vector2i]
+	ability.effects = effects
+	return ability
+
+
+## One weapon with `abilities`, one class with the moves `move_ids`, no
+## rewards, and a room that is not won by killing everything.
+func play(room: String, abilities: Array[AbilityDef], overrides: Dictionary = {}, move_ids: Array[String] = ["step"]) -> Game:
+	var weapon := WeaponDef.new()
+	weapon.abilities = abilities
+	var walker := ClassDef.new()
+	for id in move_ids:
+		walker.moves.append(load("res://data/moves/%s.tres" % id) as MoveDef)
+	var cfg: GameConfig = _base.duplicate()
+	cfg.random_seed = 1
+	cfg.rewards = null
+	cfg.player = _base.player.duplicate()
+	cfg.player.weapons = [weapon] as Array[WeaponDef]
+	cfg.player.classes = [walker] as Array[ClassDef]
+	cfg.rules = _base.rules.duplicate()
+	cfg.rules.win_on_all_enemies_dead = false
+	for key in overrides:
+		cfg.rules.set(key, overrides[key])
+	return build_game(cfg, room)
+
+
+## Ability id -> numbers of the moves it fired on.
+func firing_moves(game: Game) -> Dictionary:
+	var out := {}
+	for ability in game.state.abilities:
+		out[ability.id] = []
+	game.state.event.connect(func(type: StringName, data: Dictionary) -> void:
+		if type == &"ability_fired":
+			out[data.ability.id].append(game.state.history.size()))
+	return out
+
+
+func turns_of(moves_per_turn: int, only_at_turn_end: bool) -> Dictionary:
+	return {"player_moves_per_turn": moves_per_turn, "abilities_only_at_turn_end": only_at_turn_end}
+
+
+# --- turns and patterns ------------------------------------------------------
+
+func check_firing(room: String, walk: String, rules: Dictionary, pair: Array, triple: Array) -> void:
+	var game := play(room, [probe(&"pair", pat([U, U])), probe(&"triple", pat([U, U, U]))], rules)
+	var fired := firing_moves(game)
+	moves(game, walk)
+	eq(fired, {&"pair": pair, &"triple": triple}, "%s in %s with %s" % [walk, room.strip_edges(), rules])
+
+
+func test_straight_walk_fires_on_any_move_without_reusing_moves() -> void:
+	for per_turn in [1, 2, 3]:
+		check_firing("P........", "RRRRRRRR", turns_of(per_turn, false), [2, 4, 6, 8], [3, 6])
+		check_firing("P.......\n........", "DRRRRRRR", turns_of(per_turn, false), [3, 5, 7], [4, 7])
+
+
+func test_turn_end_switch_waits_for_the_last_move_of_a_turn() -> void:
+	check_firing("P........", "RRRRRRRR", turns_of(1, true), [2, 4, 6, 8], [3, 6])
+	check_firing("P........", "RRRRRRRR", turns_of(2, true), [2, 4, 6, 8], [4, 8])
+	check_firing("P........", "RRRRRRRR", turns_of(3, true), [3, 6], [3, 6])
+
+
+func test_turn_end_switch_keeps_short_patterns_in_one_turn_and_lets_long_ones_span() -> void:
+	var room := "P.......\n........"
+	check_firing(room, "DRRRRRRR", turns_of(1, true), [3, 5, 7], [4, 7])
+	check_firing(room, "DRRRRRRR", turns_of(2, true), [4, 6, 8], [4, 8])
+	check_firing(room, "DRRRRRRR", turns_of(3, true), [3, 6], [6])
+
+
+func test_slow_terrain_shifts_turn_ends_but_not_patterns() -> void:
+	for room: String in ["P.~.....", "P~......"]:
+		check_firing(room, "RRRRRRR", turns_of(1, false), [2, 4, 6], [3, 6])
+		check_firing(room, "RRRRRRR", turns_of(2, false), [2, 4, 6], [3, 6])
+		check_firing(room, "RRRRRRR", turns_of(1, true), [2, 4, 6], [3, 6])
+		check_firing(room, "RRRRRRR", turns_of(2, true), [3, 5, 7], [3, 7])
+
+
+func progress_along(walk: String, pattern: Array, rules: Dictionary) -> Array:
+	var game := play("P........", [probe(&"probe", pat(pattern))], rules)
+	var out := []
+	for step in walk:
+		moves(game, step)
+		out.append(game.ability_progress(game.state.find_ability(&"probe")))
+	return out
+
+
+func test_progress_starts_over_after_firing_and_skips_starts_that_cannot_fire() -> void:
+	eq(progress_along("RRRRRRRR", [U, U, U], turns_of(2, false)), [1, 2, 0, 1, 2, 0, 1, 2], "any move can complete it")
+	eq(progress_along("RRRRRRRR", [U, U, U], turns_of(2, true)), [0, 1, 2, 0, 0, 1, 2, 0], "only starts that end with a turn count")
+	eq(progress_along("RRRRRR", [U, U, U], turns_of(3, true)), [1, 2, 0, 1, 2, 0], "a pattern as long as the turn")
+	eq(progress_along("RRRRRR", [U, U], turns_of(3, true)), [0, 1, 0, 0, 1, 0], "a pattern shorter than the turn")
+
+
+# --- preview equals outcome --------------------------------------------------
+
+func hit_list(ability: AbilityDef, tiles: Array) -> Array:
+	var sorted := tiles.duplicate()
+	sorted.sort()
+	return [ability.id, sorted]
+
+
+## Walks `count` moves. Before each one every offset is previewed; afterwards
+## the previewed result of the move made is compared with what it did.
+func walk_and_compare(game: Game, count: int) -> Dictionary:
+	var offsets: Array[Vector2i] = []
+	for y in range(-2, 3):
+		for x in range(-2, 3):
+			offsets.append(Vector2i(x, y))
+	var random := RandomNumberGenerator.new()
+	random.seed = 7
+	var out := {"outcomes": [], "mismatches": [], "fired": 0, "wades": 0, "pauses": 0}
+	var last := Vector2i.ZERO
+	for i in count:
+		game.state.alert(game.state.enemies[0])
+		var previews := {}
+		for offset in offsets:
+			var preview := game.preview_offset(offset)
+			if preview.valid:
+				previews[offset] = preview
+			elif game.try_offset(offset):
+				out.mismatches.append("move %d: %s is previewed as invalid but passes time" % [i, offset])
+		var keeps_direction: bool = previews.has(last) and random.randf() < 0.5
+		var offset: Vector2i = last if keeps_direction else previews.keys()[random.randi_range(0, previews.size() - 1)]
+		last = offset
+		var preview: Dictionary = previews[offset]
+		var predicted := [preview.target, preview.ends_turn, preview.hits.map(func(hit: Dictionary) -> Array: return hit_list(hit.ability, hit.tiles))]
+		var hits := []
+		var listen := func(type: StringName, data: Dictionary) -> void:
+			if type == &"ability_fired":
+				hits.append(hit_list(data.ability, data.tiles))
+		var steps_before := game.state.step_count
+		game.state.event.connect(listen)
+		game.try_offset(offset)
+		while game.is_enemy_phase_pending():
+			out.pauses += 1
+			var moves_made := game.state.history.size()
+			var pending_progress := game.state.abilities.map(game.ability_progress)
+			game.resume_enemy_phase()
+			if game.state.history.size() == moves_made and game.state.abilities.map(game.ability_progress) != pending_progress:
+				out.mismatches.append("move %d: progress changes with the enemy phase" % i)
+		game.state.event.disconnect(listen)
+		var outcome := [game.state.player.pos, game.state.turn_step == 0, hits]
+		if outcome != predicted:
+			out.mismatches.append("move %d by %s: previewed %s, got %s" % [i, offset, predicted, outcome])
+		out.outcomes.append(outcome)
+		out.fired += hits.size()
+		out.wades += int(game.state.step_count - steps_before > 1)
+	return out
+
+
+func test_preview_equals_outcome_on_long_walks() -> void:
+	var corner := probe(&"corner", pat([U, R]))
+	corner.mirrorable = true
+	corner.area = [Vector2i(1, 0), Vector2i(2, 1)] as Array[Vector2i]
+	var fixed := probe(&"fixed", pat([R]))
+	fixed.rotatable = false
+	var abilities: Array[AbilityDef] = [probe(&"pair", pat([U, U])), corner, probe(&"triple", pat([U, U, U])), fixed]
+	for per_turn in [1, 2, 3]:
+		for only_at_turn_end: bool in [false, true]:
+			var rules := turns_of(per_turn, only_at_turn_end)
+			var walks := []
+			for pause in BOTH_PAUSE_MODES:
+				var game := play(CAGED_ENEMY_ROOM, abilities, rules, ["step", "stay", "diagonal", "knight"])
+				game.pause_before_enemies = pause
+				var walk := walk_and_compare(game, 120)
+				eq(walk.mismatches, [], "preview equals outcome with %s, pause %s" % [rules, pause])
+				check(walk.fired > 5 and walk.wades > 5, "the walk fires abilities and wades with %s" % rules)
+				eq(walk.pauses > 0, pause, "the enemy phase is pending only with the pause")
+				walks.append(walk.outcomes)
+			eq(walks[1], walks[0], "the pause changes no outcome with %s" % rules)
+
+
+# --- what does not touch the pattern -----------------------------------------
+
+func test_rejected_input_does_not_break_a_pattern() -> void:
+	var game := play("P...", [probe(&"pair", pat([U, U]))])
+	var fired := firing_moves(game)
+	moves(game, "RUDR")
+	eq(fired, {&"pair": [2]}, "the walls bumped into in between do not count")
+
+
+func test_item_use_neither_completes_nor_breaks_a_pattern() -> void:
+	for costs_a_move: bool in [false, true]:
+		var game := play("P...", [probe(&"pair", pat([U, U]))], {"item_use_costs_a_move": costs_a_move})
+		var fired := firing_moves(game)
+		var tonic := usable(ItemDef.Kind.CONSUMABLE, ItemEffect.new())
+		game.state.gain_item(tonic)
+		moves(game, "R")
+		eq(game.use_item(tonic), true, "item used")
+		eq(fired, {&"pair": []}, "nothing fires on the item")
+		moves(game, "R")
+		eq(fired, {&"pair": [2]}, "the pattern goes on, item costs a move: %s" % costs_a_move)
+
+
+func test_patterns_start_over_in_the_next_room_and_run() -> void:
+	var game := play("P.E", [probe(&"pair", pat([U, U])), probe(&"triple", pat([U, U, U]))])
+	for room in ["first room", "second room", "new run"]:
+		var fired := firing_moves(game)
+		moves(game, "RR")
+		eq(fired, {&"pair": [2], &"triple": []}, "%s: only moves made here count" % room)
+		if room == "first room":
+			eq(game.next_room(), true, "next room entered")
+		else:
+			game.restart()

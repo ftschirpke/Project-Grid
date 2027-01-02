@@ -383,3 +383,151 @@ func test_run_seed_is_rolled_unless_configured() -> void:
 	cfg.random_seed = 0
 	check(Game.new(cfg, "PE.....c").run.seed > 0, "a seed is rolled")
 	eq(make("PE.....c").run.seed, 1, "the configured seed is taken")
+
+
+# --- basics, judged without the validator ------------------------------------
+
+const BASIC_RUN_SEEDS: Array[int] = [101, 102, 103, 104, 105]
+const UNREACHABLE_DISTANCE := 1000
+const OWN_SIGHT := 5.0
+const OWN_VISION := 6.0
+
+
+class SingleRoomSource extends RoomSource:
+	var text := ""
+
+	func make_room(_context: RoomContext) -> String:
+		return text
+
+
+func own_enemy(symbol: String, threat: int, boss := false) -> EnemyDef:
+	var enemy := EnemyDef.new()
+	enemy.id = StringName(symbol)
+	enemy.symbol = symbol
+	enemy.threat = threat
+	enemy.boss_room_only = boss
+	enemy.sight_range = OWN_SIGHT
+	return enemy
+
+
+func own_context(enemies: Array[EnemyDef], last_room := false, run_seed := 1) -> RoomContext:
+	var cfg: GameConfig = _base.duplicate()
+	cfg.player = _base.player.duplicate()
+	cfg.player.vision_radius = OWN_VISION
+	return RoomContext.make(cfg, _tiles, enemies, run_seed, 1, last_room)
+
+
+func symbol_of_tile(id: StringName) -> String:
+	return room_context(1, 1).tile_symbol(id)
+
+
+func cells_with(rows: PackedStringArray, symbols: String) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	for y in rows.size():
+		for x in rows[y].length():
+			if symbols.contains(rows[y][x]):
+				found.append(Vector2i(x, y))
+	return found
+
+
+func cells_reached(rows: PackedStringArray, start: Vector2i, blocked: String) -> Array[Vector2i]:
+	var room := Rect2i(0, 0, rows[0].length(), rows.size())
+	var reached: Array[Vector2i] = [start]
+	for pos in reached:
+		for step: Vector2i in Grid.VECTORS:
+			var next := pos + step
+			if room.has_point(next) and not reached.has(next) and not blocked.contains(rows[next.y][next.x]):
+				reached.append(next)
+	return reached
+
+
+func test_generated_room_basics() -> void:
+	var source := generated_source()
+	var wall := symbol_of_tile(&"wall")
+	var hazard := symbol_of_tile(&"hazard")
+	for run_seed in BASIC_RUN_SEEDS:
+		for room_number in range(1, ROOMS_PER_RUN + 1):
+			var room := "run seed %d, room %d" % [run_seed, room_number]
+			var text := source.make_room(room_context(run_seed, room_number))
+			var rows := RoomLoader.parse_rows(text)
+			var starts := cells_with(rows, _shipped.player_symbol)
+			var exits := cells_with(rows, symbol_of_tile(&"exit"))
+			eq(starts.size(), 1, "%s: one start" % room)
+			check(not exits.is_empty(), "%s: an exit" % room)
+			if starts.size() != 1 or exits.is_empty():
+				continue
+			var unhurt := cells_reached(rows, starts[0], wall + hazard)
+			check(exits.any(func(pos: Vector2i) -> bool: return unhurt.has(pos)), "%s: the exit can be reached without damage" % room)
+			var walkable := rows.size() * rows[0].length() - cells_with(rows, wall).size()
+			eq(cells_reached(rows, starts[0], wall).size(), walkable, "%s: nothing is enclosed" % room)
+			var game := Game.new(_base, text)
+			check(game.state.enemies.all(func(enemy: Unit) -> bool: return enemy.def.threat > 0), "%s: only enemies with a threat" % room)
+
+
+func crowded_source() -> GeneratedRoomSource:
+	var source := sized_source(12, 12)
+	source.terrain_weights = {&"floor": 1.0, &"wall": 1.0, &"hazard": 1.0}
+	source.terrain_rules = []
+	for rule in generated_source().terrain_rules:
+		var own: RoomRule = rule.duplicate()
+		if own is PatchRule and own.tile == &"hazard":
+			own.min_tiles = 30
+			own.max_tiles = 30
+		elif own is WallShapeRule:
+			own.max_share = 0.4
+			own.overlong_weight = own.line_weight
+		source.terrain_rules.append(own)
+	return source
+
+
+func test_rooms_crowded_with_hazards_and_walls_keep_a_way_out() -> void:
+	var source := crowded_source()
+	var enemies: Array[EnemyDef] = [own_enemy("a", 3)]
+	var wall := symbol_of_tile(&"wall")
+	var hazard := symbol_of_tile(&"hazard")
+	for run_seed in BASIC_RUN_SEEDS:
+		var room := "run seed %d" % run_seed
+		var rows := RoomLoader.parse_rows(source.make_room(own_context(enemies, false, run_seed)))
+		eq(source.last_used_fallback, false, "%s: generated" % room)
+		var start: Vector2i = cells_with(rows, _shipped.player_symbol)[0]
+		var unhurt := cells_reached(rows, start, wall + hazard)
+		var exits := cells_with(rows, symbol_of_tile(&"exit"))
+		check(exits.any(func(pos: Vector2i) -> bool: return unhurt.has(pos)), "%s: the exit can be reached without damage" % room)
+		check(cells_with(rows, hazard).size() > 0, "%s: with hazards" % room)
+
+
+func test_enemies_are_bought_from_the_budget() -> void:
+	var source := sized_source(16, 16)
+	source.budget_per_room = 0
+	var enemies: Array[EnemyDef] = [own_enemy("a", 3), own_enemy("b", 7, true), own_enemy("h", 0)]
+	var bought := func(budget: int, last_room: bool) -> Array:
+		source.base_budget = budget
+		var text := source.make_room(own_context(enemies, last_room))
+		eq(source.last_used_fallback, false, "budget %d: generated" % budget)
+		return [text.count("a"), text.count("b"), text.count("h")]
+	eq(bought.call(11, false), [3, 0, 0], "three enemies of 3 from 11; the boss waits, no threat is never placed")
+	eq(bought.call(12, false), [4, 0, 0], "the budget can be spent completely")
+	eq(bought.call(13, true), [2, 1, 0], "one boss of 7 in the last room, two enemies from the rest")
+
+
+func test_room_that_cannot_be_generated_is_replaced_by_the_fallback() -> void:
+	var placeable: Array[EnemyDef] = [own_enemy("a", 3)]
+	var spare := SingleRoomSource.new()
+	spare.text = "P..E"
+	var source := sized_source(9, 9)
+	source.fallback = spare
+	source.max_attempts = 2
+	source.far_distance = UNREACHABLE_DISTANCE
+	eq(source.make_room(own_context(placeable)), "P..E", "no enemy fits: the fallback room")
+	eq([source.last_used_fallback, source.last_attempts], [true, 2], "after all attempts")
+
+	source.far_distance = generated_source().far_distance
+	var without_threat: Array[EnemyDef] = [own_enemy("h", 0), own_enemy("b", 7, true)]
+	eq(source.make_room(own_context(without_threat)), "P..E", "no enemy type to place: the fallback room")
+	eq([source.last_used_fallback, source.last_attempts], [true, 0], "without an attempt")
+	var without_exit := own_context(placeable)
+	without_exit.tile_types = _tiles.filter(func(tile: TileDef) -> bool: return tile.id != &"exit")
+	eq(source.make_room(without_exit), "P..E", "no exit type: the fallback room")
+
+	check(source.make_room(own_context(placeable)) != "P..E", "a room that can be generated")
+	eq(source.last_used_fallback, false, "is not the fallback")

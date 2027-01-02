@@ -195,3 +195,81 @@ func test_shipped_rewards() -> void:
 	for id: StringName in rewards.flawless_weight_factors:
 		check(game.rarity_by_id(id) != null, "flawless factor for a known rarity: %s" % id)
 	check(rewards.extra_options.any(func(o: ChoiceOption) -> bool: return o is HealOption), "healing on offer")
+
+
+# --- own content -------------------------------------------------------------
+
+func offering(table: RewardTable, items: Array[ItemDef], weights: Dictionary, overrides: Dictionary = {}) -> Game:
+	var o := {"rooms_per_run": 3}
+	o.merge(overrides, true)
+	o["player_moves_per_turn"] = 1
+	var cfg: GameConfig = _base.duplicate()
+	cfg.random_seed = 1
+	cfg.rewards = table
+	cfg.rules = _base.rules.duplicate()
+	for key in o:
+		cfg.rules.set(key, o[key])
+	return build_game(cfg, "PE.....c", _tiles, _enemies, {"item_types": items, "rarities": tiers(weights)})
+
+
+func item_table(count: int) -> RewardTable:
+	var table := RewardTable.new()
+	table.item_count = count
+	table.weapon_count = 0
+	return table
+
+
+func offered_items(game: Game) -> Array:
+	var choice := game.state.current_choice()
+	return choice.options.map(func(o: GainItemOption) -> StringName: return o.item.id) if choice != null else []
+
+
+func test_offer_shows_each_item_once() -> void:
+	var items: Array[ItemDef] = [rarity_item(&"r", &"rare"), rarity_item(&"c1", &"common"), rarity_item(&"never", &"unused"), rarity_item(&"c2", &"common")]
+	var game := offering(item_table(9), items, {&"common": 5.0, &"rare": 1.0, &"unused": 0.0})
+	moves(game, "R")
+	var offered := offered_items(game)
+	eq(offered.size(), 3, "no more than can be rolled")
+	check(offered.has(&"c1") and offered.has(&"c2"), "both common ones")
+	eq(offered[-1], &"r", "rare one last")
+
+
+func test_room_without_lost_health_has_better_odds() -> void:
+	var items: Array[ItemDef] = [rarity_item(&"c", &"common"), rarity_item(&"r", &"rare")]
+	for lost: int in [0, 1]:
+		var table := item_table(1)
+		table.flawless_weight_factors = {&"rare": 1e12}
+		var game := offering(table, items, {&"common": 1.0, &"rare": 1e-6})
+		game.state.gain_item(item(shield(1)))
+		game.state.damage_unit(game.state.player, 1 + lost)
+		moves(game, "R")
+		eq(offered_items(game), [&"c"] if lost > 0 else [&"r"], "%d health lost" % lost)
+
+
+func test_nothing_to_offer_leads_straight_on() -> void:
+	var game := offering(item_table(2), [], {&"common": 1.0})
+	moves(game, "R")
+	eq([game.state.current_choice(), game.can_enter_next_room()], [null, true], "no empty choice")
+
+
+func test_picked_items_count_once_in_next_room() -> void:
+	var items: Array[ItemDef] = [item(shield(2), &"shield"), item(max_health(2), &"health")]
+	for picked: int in [0, 1]:
+		var game := offering(item_table(2), items, {&"common": 1.0})
+		game.state.player.max_hp = 5
+		game.state.player.hp = 4
+		moves(game, "R")
+		var index := offered_items(game).find(items[picked].id)
+		game.choose(index)
+		eq(game.next_room(), true, "on to the next room")
+		eq([game.state.player.shield, game.state.player.hp, game.state.player.max_hp], [[2, 4, 5], [0, 6, 7]][picked], "with %s" % items[picked].id)
+		eq(game.run.items, [items[picked]] as Array[ItemDef], "in the inventory")
+
+
+func test_won_room_waits_for_valid_pick() -> void:
+	var game := offering(item_table(1), [rarity_item(&"c", &"common")] as Array[ItemDef], {&"common": 1.0})
+	moves(game, "R")
+	eq([game.choose(-1), game.choose(1), game.next_room()], [false, false, false], "no such option")
+	eq(game.choose(0), true, "picked")
+	eq(game.choose(0), false, "only once")
+	eq(game.run.items.size(), 1, "one item")
