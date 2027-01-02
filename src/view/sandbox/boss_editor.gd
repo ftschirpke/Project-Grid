@@ -12,6 +12,8 @@ const ATTACK_KINDS := {
 	"Slam": preload("res://src/core/enemies/attacks/slam_attack.gd"),
 	"Line": preload("res://src/core/enemies/attacks/line_attack.gd"),
 	"Shield ring": preload("res://src/core/enemies/attacks/shield_ring_attack.gd"),
+	"Charge": preload("res://src/core/enemies/attacks/charge_attack.gd"),
+	"Summon": preload("res://src/core/enemies/attacks/summon_attack.gd"),
 }
 ## Labels of EnemyDef.BossKind, in its order.
 const KIND_NAMES: Array[String] = ["No boss", "Mini boss", "Main boss"]

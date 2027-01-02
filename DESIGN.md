@@ -411,6 +411,12 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   2 damage to whoever is in the way (it stops there). Dodged, it runs into the wall or the
   room edge: stunned for 2 actions, double damage meanwhile. **[Open]** A generator rule
   that promises pillars near it; walls are common enough for now.
+- **[Decided] (2027-01-02)** **Pack Alpha** (mini boss, German working title "Rudel", after
+  Oskar's ambush idea): the first time it acts on the player it howls and three chasers
+  come running from different sides, 3 to 7 steps from the player (`SummonAttack`). It
+  chases and bites for 2. When it falls, every other enemy skips two actions
+  (`followers_stunned_on_death`). **[Open]** The ambush around an exit in the middle of the
+  room needs a generator rule; for now the alpha guards the exit like every boss.
 - **[Decided] (2027-01-02)** The sandbox has a **Bosses** tab: the boss plan per room,
   and per enemy type whether it is a boss (none, mini, main), its numbers, what it does
   between attacks, its shield and its attacks (add, remove, tune). A new kind of attack is a script

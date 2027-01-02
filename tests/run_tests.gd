@@ -1302,6 +1302,31 @@ func test_ram_crashes_into_the_wall_when_dodged() -> void:
 	check(ram_def.boss == EnemyDef.BossKind.MINI and (ram_def.behavior as BossBehavior).attacks[0] is ChargeAttack, "the battering ram: a mini boss with a charge")
 
 
+func test_pack_alpha_howls_for_its_pack_once() -> void:
+	var alpha: EnemyDef = load("res://data/enemies/pack_alpha.tres")
+	var howl := (alpha.behavior as BossBehavior).attacks[0] as SummonAttack
+	var game := boss_game("...........\n...........\n.....P....L\n...........\n...........", [howl] as Array[BossAttack])
+	var state := game.state
+	stand_still(game)
+	var pack := state.enemies.filter(func(e: Unit) -> bool: return e.def.id == &"chaser")
+	eq(pack.size(), 3, "three chasers come running")
+	for chaser: Unit in pack:
+		var steps := Grid.manhattan(chaser.pos, state.player.pos)
+		check(steps >= 3 and steps <= 7 and chaser.alerted, "each 3 to 7 steps from the player, and on the hunt")
+	check(Grid.manhattan(pack[0].pos, pack[1].pos) > 2 and Grid.manhattan(pack[1].pos, pack[2].pos) > 2, "spread out, not in a clump")
+	stand_still(game)
+	eq(state.enemies.filter(func(e: Unit) -> bool: return e.def.id == &"chaser").size(), 3, "only once")
+
+
+func test_pack_scatters_when_the_alpha_falls() -> void:
+	var game := quiet("P..L.c.c")
+	var state := game.state
+	var leader := state.enemies[0]
+	leader.hp = 0
+	state.remove_dead_enemies()
+	check(state.enemies.all(func(e: Unit) -> bool: return e.stun == 2), "the rest of the pack skips two actions")
+
+
 func test_slam_countdown_waits_for_player_in_range() -> void:
 	var game := quiet("E.B....P")
 	var boss := game.state.enemies[0]
@@ -3275,8 +3300,8 @@ func test_validator_rejects_broken_rooms() -> void:
 	check(mentions(RoomValidator.problems(SOUND_ROOM, room_context(1, 1), generated_source(), left_out), "unplaced"), "an unplaced demand")
 
 
-const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_belladonna": 10, &"ram": 8}
-const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_belladonna": EnemyDef.BossKind.MAIN, &"ram": EnemyDef.BossKind.MINI}
+const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_belladonna": 10, &"ram": 8, &"pack_alpha": 8}
+const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_belladonna": EnemyDef.BossKind.MAIN, &"ram": EnemyDef.BossKind.MINI, &"pack_alpha": EnemyDef.BossKind.MINI}
 
 
 func enemy_values(enemies: Array[EnemyDef], property: StringName) -> Dictionary:
@@ -3292,7 +3317,7 @@ func test_shipped_enemies_have_threat() -> void:
 		firing_range[enemy.id] = enemy.behavior.firing_range()
 	eq(enemy_values(_enemies, &"threat"), SHIPPED_THREAT, "threat; the shooter is kept out of generated rooms")
 	eq(enemy_values(_enemies, &"boss"), SHIPPED_BOSS, "the warden is a mini boss, the death belladonna a main boss, the others are no bosses")
-	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_belladonna": 0, &"ram": 0}, "the ranged types fire along a lane")
+	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_belladonna": 0, &"ram": 0, &"pack_alpha": 0}, "the ranged types fire along a lane")
 	var shooting := ShootBehavior.new()
 	shooting.max_range = 5
 	var boss := BossBehavior.new()
