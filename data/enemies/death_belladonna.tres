@@ -42,8 +42,8 @@ shield = SubResource("shield")
 
 [resource]
 script = ExtResource("1")
-id = &"death_knell"
-display_name = "Death Knell"
+id = &"death_belladonna"
+display_name = "Death Belladonna"
 symbol = "G"
 color = Color(0.72, 0.52, 0.18, 1)
 max_health = 10
@@ -52,5 +52,5 @@ pursuit_steps = 3
 behavior = SubResource("behavior")
 threat = 10
 boss = 2
-chamber = "res://data/rooms/chamber_death_knell.txt"
+chamber = "res://data/rooms/chamber_death_belladonna.txt"
 sigil = &"bell"

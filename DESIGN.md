@@ -385,8 +385,8 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   far: **slam** (the square around the boss, `radius`, `reach` in walking steps) and
   **line** (a beam along the player's row or column, up to `reach` tiles or a wall).
   Every attack has `interval` and `damage`.
-- **[Decided] (2027-01-02)** The first main boss is the **Death Knell** (Jakob's design,
-  German working title "Totenglocke"): a bell that stands still in the middle of its chamber.
+- **[Decided] (2027-01-02)** The first main boss is the **Death Belladonna** (Jakob's design,
+  first called "Totenglocke", renamed 2027-01-02): a bell that stands still in the middle of its chamber.
   A **shield** (`BossShield`) swallows one hit whole; a hit swallowed from the player
   throws the player one tile straight away from the boss (after the attack, so the rest of
   it lands where aimed). The shield is back after 3 player moves from the break (the 4th
@@ -400,8 +400,8 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   file) instead of a generated room; its exit is **sealed** while it lives (drawn crossed
   out). The exit tiles of the room before carry the boss's **symbol** on their usual
   colour, and hovering one names the boss. **[Default]** The symbols are placeholders
-  (`EnemyDef.sigil`: the Death Knell a bell); every boss gets its own art later.
-- **[Decided] (2027-01-02)** As its shield returns the Death Knell rings: the 3x3 around it
+  (`EnemyDef.sigil`: the Death Belladonna a bell); every boss gets its own art later.
+- **[Decided] (2027-01-02)** As its shield returns the Death Belladonna rings: the 3x3 around it
   is marked on its last action before the shield is back, then everyone there is pushed
   one tile away (`ShieldRingAttack`). Above half health the ring only pushes, so the
   player learns it safely; from half health on (phase 2) it also deals 1 damage.

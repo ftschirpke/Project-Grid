@@ -150,7 +150,7 @@ static func load_saved(path: String, base: GameConfig = null) -> Design:
 ## (Its boss, marked `boss_room_only`, becomes a mini boss by itself, see
 ## EnemyDef.)
 ## Before version 10 there was no main boss: the default enemy and tile types
-## the design lacks (the Death Knell, the abyss of its chamber) are added
+## the design lacks (the Death Belladonna, the abyss of its chamber) are added
 ## where their symbol is free, and the design gets the default boss plan.
 func upgrade(base: GameConfig = null) -> void:
 	if version >= VERSION:

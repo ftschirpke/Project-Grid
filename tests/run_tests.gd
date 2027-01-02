@@ -1107,7 +1107,7 @@ func test_boss_shield_swallows_a_hit_and_throws_the_player_back() -> void:
 	var state := game.state
 	var bell := state.enemies[0]
 	var shield := bell.def.boss_shield()
-	check(shield != null, "the death knell has a shield")
+	check(shield != null, "the death belladonna has a shield")
 	if shield == null:
 		return
 	eq([shield.charges, shield.recharge_moves, shield.knockback], [1, 3, 1], "one charge, back after 3 moves, pushes 1 tile")
@@ -1128,7 +1128,7 @@ func test_boss_shield_swallows_a_hit_and_throws_the_player_back() -> void:
 	eq([bell.hp, state.pending_pushes.size()], [health - 2, 0], "it swallows any hit, but only the player's push back")
 
 
-## A death knell next to the player with only its shield and ring.
+## A death belladonna next to the player with only its shield and ring.
 func ring_game() -> Game:
 	var ring := ShieldRingAttack.new()
 	var game := boss_game(".....\n..PG.\n.....", [ring] as Array[BossAttack])
@@ -1209,7 +1209,7 @@ func test_push_stops_at_walls_and_hurts_at_the_abyss() -> void:
 
 func test_main_boss_seals_the_exit() -> void:
 	var game := quiet("PE..G")
-	eq(game.state.exit_sealed(), true, "sealed while the death knell lives")
+	eq(game.state.exit_sealed(), true, "sealed while the death belladonna lives")
 	moves(game, "R")
 	eq([game.state.status, game.state.exit_reached], [GameState.Status.PLAYING, false], "stepping onto it does nothing")
 	game.state.enemies[0].hp = 0
@@ -1221,10 +1221,10 @@ func test_main_boss_seals_the_exit() -> void:
 	eq(warden.state.exit_sealed(), false, "a mini boss does not seal the exit")
 
 
-func test_death_knell_tolls_close_and_sends_waves_far() -> void:
-	var knell: EnemyDef = load("res://data/enemies/death_knell.tres")
-	var parts := knell.behavior as BossBehavior
-	eq([knell.boss, knell.sigil, parts.base], [EnemyDef.BossKind.MAIN, &"bell", null], "a main boss with the bell symbol that stands still between attacks")
+func test_death_belladonna_tolls_close_and_sends_waves_far() -> void:
+	var belladonna: EnemyDef = load("res://data/enemies/death_belladonna.tres")
+	var parts := belladonna.behavior as BossBehavior
+	eq([belladonna.boss, belladonna.sigil, parts.base], [EnemyDef.BossKind.MAIN, &"bell", null], "a main boss with the bell symbol that stands still between attacks")
 	check(parts.attacks[0] is ShieldRingAttack and parts.attacks[1] is SlamAttack and parts.attacks[2] is LineAttack, "the shield ring first, then a toll around it, then a sound wave")
 	var game := quiet("P.....G")
 	var wave := parts.attacks[2] as LineAttack
@@ -1240,11 +1240,11 @@ func test_main_boss_plays_its_chamber() -> void:
 	var game := Game.new(cfg)
 	eq(game.upcoming_main_boss(), null, "room 1: the warden comes next, no main boss")
 	enter_next_room(game)
-	eq(game.upcoming_main_boss().id if game.upcoming_main_boss() != null else &"", &"death_knell", "room 2: the death knell waits behind the exit")
+	eq(game.upcoming_main_boss().id if game.upcoming_main_boss() != null else &"", &"death_belladonna", "room 2: the death belladonna waits behind the exit")
 	enter_next_room(game)
 	eq(game.run.room_number, 3, "room 3")
-	var knell := game.state.enemies.filter(func(e: Unit) -> bool: return e.def.id == &"death_knell")
-	eq(knell.size(), 1, "the death knell is there")
+	var belladonna := game.state.enemies.filter(func(e: Unit) -> bool: return e.def.id == &"death_belladonna")
+	eq(belladonna.size(), 1, "the death belladonna is there")
 	eq([game.state.width, game.state.height], [13, 13], "in its chamber")
 	eq(game.state.tile_at(Vector2i(0, 0)).id, &"abyss", "over the abyss")
 	check(game.state.exit_sealed(), "with a sealed exit")
@@ -1254,7 +1254,7 @@ func test_design_from_before_the_main_boss_is_upgraded() -> void:
 	var path := "user://_test_design_v9.tres"
 	var old := Design.from_defaults(_base)
 	old.version = 9
-	old.enemies = old.enemies.filter(func(e: EnemyDef) -> bool: return e.id != &"death_knell")
+	old.enemies = old.enemies.filter(func(e: EnemyDef) -> bool: return e.id != &"death_belladonna")
 	old.tiles = old.tiles.filter(func(t: TileDef) -> bool: return t.id != &"abyss")
 	old.boss_plan = [&"boss", &"boss", &"boss"] as Array[StringName]
 	eq(old.save(path), OK, "saved as it was before the main boss")
@@ -1263,7 +1263,7 @@ func test_design_from_before_the_main_boss_is_upgraded() -> void:
 	check(loaded != null, "it loads")
 	if loaded == null:
 		return
-	check(loaded.enemy_by_symbol("G") != null and loaded.tile_by_symbol("V") != null, "it gets the death knell and the abyss")
+	check(loaded.enemy_by_symbol("G") != null and loaded.tile_by_symbol("V") != null, "it gets the death belladonna and the abyss")
 	eq(loaded.boss_plan, _base.boss_plan, "and the default plan")
 
 
@@ -1324,7 +1324,7 @@ func test_design_from_before_idle_patterns_is_upgraded() -> void:
 	check(loaded != null, "it loads")
 	if loaded == null:
 		return
-	eq([loaded.version, loaded.enemies.size()], [Design.VERSION, 6], "current, with turret, kiter and the death knell added")
+	eq([loaded.version, loaded.enemies.size()], [Design.VERSION, 6], "current, with turret, kiter and the death belladonna added")
 	check(loaded.enemy_by_symbol("t") != null and loaded.enemy_by_symbol("k") != null, "under their own symbols")
 	check(loaded.enemy_by_symbol("c").idle is WanderBehavior, "the chaser gets its wandering")
 	check(loaded.enemy_by_symbol("B").idle is PatrolBehavior, "the boss its patrol")
@@ -2840,7 +2840,7 @@ func test_killing_a_boss_is_remembered() -> void:
 
 func test_boss_plan_picks_the_boss_per_room() -> void:
 	var cfg: GameConfig = _shipped.duplicate()
-	eq(cfg.boss_plan, [&"boss", &"boss", &"death_knell"] as Array[StringName], "shipped: the warden ends rooms 1 and 2, the death knell room 3")
+	eq(cfg.boss_plan, [&"boss", &"boss", &"death_belladonna"] as Array[StringName], "shipped: the warden ends rooms 1 and 2, the death belladonna room 3")
 	cfg.boss_plan = [&"", &"boss"] as Array[StringName]
 	eq(RoomContext.planned_boss(cfg, _enemies, 1), null, "an empty entry: no boss")
 	eq(RoomContext.planned_boss(cfg, _enemies, 2).id, &"boss", "the named boss")
@@ -2852,7 +2852,7 @@ func test_boss_plan_picks_the_boss_per_room() -> void:
 	eq(design.planned_boss(5).id, &"boss", "and names the boss there")
 	design.set_planned_boss(1, null)
 	eq([design.planned_boss(1), design.make_config(_base).boss_plan[0]], [null, &""], "no boss in room 1, in the design and its game")
-	eq(design.bosses().map(func(e: EnemyDef) -> StringName: return e.id), [&"boss", &"death_knell"], "the design's boss types")
+	eq(design.bosses().map(func(e: EnemyDef) -> StringName: return e.id), [&"boss", &"death_belladonna"], "the design's boss types")
 
 
 func test_rewards_go_from_common_to_rare() -> void:
@@ -3240,8 +3240,8 @@ func test_validator_rejects_broken_rooms() -> void:
 	check(mentions(RoomValidator.problems(SOUND_ROOM, room_context(1, 1), generated_source(), left_out), "unplaced"), "an unplaced demand")
 
 
-const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_knell": 10}
-const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_knell": EnemyDef.BossKind.MAIN}
+const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_belladonna": 10}
+const SHIPPED_BOSS := {&"chaser": EnemyDef.BossKind.NONE, &"kiter": EnemyDef.BossKind.NONE, &"shooter": EnemyDef.BossKind.NONE, &"turret": EnemyDef.BossKind.NONE, &"boss": EnemyDef.BossKind.MINI, &"death_belladonna": EnemyDef.BossKind.MAIN}
 
 
 func enemy_values(enemies: Array[EnemyDef], property: StringName) -> Dictionary:
@@ -3256,8 +3256,8 @@ func test_shipped_enemies_have_threat() -> void:
 	for enemy in _enemies:
 		firing_range[enemy.id] = enemy.behavior.firing_range()
 	eq(enemy_values(_enemies, &"threat"), SHIPPED_THREAT, "threat; the shooter is kept out of generated rooms")
-	eq(enemy_values(_enemies, &"boss"), SHIPPED_BOSS, "the warden is a mini boss, the death knell a main boss, the others are no bosses")
-	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_knell": 0}, "the ranged types fire along a lane")
+	eq(enemy_values(_enemies, &"boss"), SHIPPED_BOSS, "the warden is a mini boss, the death belladonna a main boss, the others are no bosses")
+	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_belladonna": 0}, "the ranged types fire along a lane")
 	var shooting := ShootBehavior.new()
 	shooting.max_range = 5
 	var boss := BossBehavior.new()
