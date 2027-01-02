@@ -10,6 +10,8 @@ extends EnemyBehavior
 const ARMED := "armed_attack"
 ## unit.memory key: step of the boss's last strike (see exposed_moves).
 const STRUCK_AT := "struck_at"
+## unit.memory key: the next action goes to `base` (see moves_after_strike).
+const REPOSITION := "reposition"
 ## Saved designs from before attacks were parts store the one slam on the
 ## behaviour itself: old property -> property of the SlamAttack.
 const LEGACY_SLAM := {&"slam_interval": &"interval", &"slam_radius": &"radius", &"slam_damage": &"damage", &"slam_range": &"reach"}
@@ -22,6 +24,10 @@ const LEGACY_SLAM := {&"slam_interval": &"interval", &"slam_radius": &"radius", 
 ## Above 0 the boss only takes damage for this many player moves after each
 ## of its strikes (it opens up to attack); every other hit glances off.
 @export_range(0, 99) var exposed_moves := 0
+## After each strike the boss spends its next action on `base` (moving into
+## a new position) before it may mark the next attack. Without it a boss
+## whose attacks are always due never moves.
+@export var moves_after_strike := false
 ## When the boss dies, every other enemy skips this many actions (a pack
 ## that loses its leader).
 @export_range(0, 9) var followers_stunned_on_death := 0
@@ -39,10 +45,18 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 	if armed >= 0:
 		unit.memory[ARMED] = -1
 		unit.memory[STRUCK_AT] = state.step_count
+		if moves_after_strike:
+			unit.memory[REPOSITION] = true
 		var attack: BossAttack = attacks[armed] if armed < attacks.size() else null
 		if attack == null:
 			return UnitActions.Attack.new(unit.telegraph.duplicate(), unit.telegraph_damage)
 		return attack.strike(unit, state)
+
+	if unit.memory.get(REPOSITION, false):
+		unit.memory.erase(REPOSITION)
+		var step := base.decide(unit, state) if base != null else null
+		if step != null:
+			return step
 
 	for i in attacks.size():
 		var attack := attacks[i]

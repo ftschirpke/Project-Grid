@@ -60,6 +60,7 @@ script = ExtResource("2")
 base = SubResource("align")
 attacks = Array[ExtResource("3")]([SubResource("ring"), SubResource("toll"), SubResource("shockwave"), SubResource("wave")])
 shield = SubResource("shield")
+moves_after_strike = true
 
 [resource]
 script = ExtResource("1")

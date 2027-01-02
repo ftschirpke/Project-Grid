@@ -393,7 +393,9 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   first called "Totenglocke", renamed 2027-01-02): a bell on a platform over the abyss.
   Reworked after the first playtest (it felt static): it now **moves** one tile per action
   (`AlignBehavior`) towards a spot from which its push would slam the player into a
-  pillar or throw them over the abyss, else into line with the player.
+  pillar or throw them over the abyss, else into line with the player. After each strike
+  its next action is such a step (`moves_after_strike`), so it moves even when an attack
+  is always due.
   - **Shield** (`BossShield`, one charge): swallows a hit whole and throws the player
     **2 tiles** away (after the attack, so the rest of it lands where aimed); back after 3
     player moves from the break. A pulsing blue bubble shows it.

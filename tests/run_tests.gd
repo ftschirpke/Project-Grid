@@ -1256,6 +1256,24 @@ func test_death_belladonna_tolls_close_and_sends_waves_far() -> void:
 	eq(wave.in_reach(close.state.enemies[0], close.state), false, "right next to it: too close for the wave")
 
 
+func test_death_belladonna_moves_between_attacks() -> void:
+	var cfg: GameConfig = _shipped.duplicate()
+	cfg.rewards = null
+	cfg.boss_plan = [&"death_belladonna"] as Array[StringName]
+	cfg.rules = _shipped.rules.duplicate()
+	cfg.rules.rooms_per_run = 1
+	var game := Game.new(cfg)
+	game.state.player.hp = 99
+	var bell := game.state.main_boss()
+	var seen := {}
+	for turn in 12:
+		# Left and right on the bottom row: always in reach of an attack.
+		game.try_move(Grid.Dir.LEFT)
+		game.try_move(Grid.Dir.RIGHT)
+		seen[bell.pos] = true
+	check(seen.size() > 1, "even with the player always in reach it moves (%d spots in 12 turns)" % seen.size())
+
+
 func test_shockwave_throws_the_player_into_the_pillar() -> void:
 	var game := quiet("#..P..G\n.......")
 	var state := game.state
