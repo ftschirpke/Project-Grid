@@ -449,8 +449,14 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
     everyone still in sight takes 2 damage.
   - A pillar that shelters the player from a gaze **cracks**, the second time it
     crumbles, so the player has to move from pillar to pillar.
-  - After each gaze it is **open for 3 player moves** (`exposed_moves`); otherwise hits
-    glance off (blue bubble). It keeps watching when it cannot see the player.
+  - **Weak pillar** (`weak_pillar`): it always marks one standing pillar the player can
+    hide behind (framed in its colour, with its symbol). Hits glance off it (blue
+    bubble) until the marked pillar breaks, which happens when the player shelters behind
+    it from two gazes. Then it is **dazed**: it does nothing and takes every hit the
+    player lands in their next turn; on its next action its guard is back and it marks
+    another pillar. This replaced a window of 3 open moves after each gaze: from a shadow
+    it took at least 6 moves (7 on average) to reach the Eye. It keeps watching when it
+    cannot see the player.
   - **Blink**: whoever stands next to it is pushed 2 tiles away, 2 damage on a slam; it
     does not open the eye, so camping next to it does not pay.
   - **Phase 2** (from half health): the gaze covers three quarters of the room (270
@@ -458,7 +464,7 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
     and after each gaze the 3 pillars nearest to the player crack (`PillarCrackAttack`).
     From no tile is a gaze unavoidable.
   - Chamber 15x15: three free tiles around the Eye in every direction, then a ring of 8
-    pillars and 4 more near the walls; 8 health. A main boss's telegraph shows on every known tile of its chamber.
+    pillars and 4 more near the walls; 6 health. A main boss's telegraph shows on every known tile of its chamber.
 - **[Decided] (2027-01-02)** **Patchwork** (main boss, German working title "Flickwerk",
   after Oskar's Frankenstein idea): stands on a raised platform over the abyss, reached
   over two bridges. It throws a **gnome** at the tile the player stands on (1 damage, the

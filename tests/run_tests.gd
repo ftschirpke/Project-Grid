@@ -1447,22 +1447,31 @@ func test_pillars_crack_and_crumble_under_the_beam() -> void:
 	eq(game.state.tile_hits.size(), 0, "floor is not counted")
 
 
-func test_eye_only_takes_damage_after_striking() -> void:
-	var game := quiet("P....Y")
+func test_eye_is_dazed_when_its_marked_pillar_breaks() -> void:
+	var game := quiet(".......\n.I...I.\n...Y...\n.......\nP......")
 	var state := game.state
 	var eye := state.enemies[0]
 	var parts := eye.def.behavior as BossBehavior
-	eq(parts.exposed_moves, 3, "the eye opens for 3 moves after a gaze")
+	check(parts.weak_pillar and eye.def.max_health == 6, "the eye has a weak pillar and 6 health")
+	var marked := parts.marked_pillar(eye)
+	check(marked == Vector2i(1, 1) or marked == Vector2i(5, 1), "on entering it marks one of the standing pillars")
 	var health := eye.hp
 	state.damage_unit(eye, 2, state.player)
-	eq(eye.hp, health, "closed: the hit glances off")
-	eye.memory[BossBehavior.STRUCK_AT] = state.step_count
+	eq(eye.hp, health, "guarded: the hit glances off")
+	var other := Vector2i(5, 1) if marked == Vector2i(1, 1) else Vector2i(1, 1)
+	state.hit_tile(other)
+	state.hit_tile(other)
+	eq(parts.is_dazed(eye), false, "another pillar breaking does not daze it")
+	state.hit_tile(marked)
+	eq(parts.is_dazed(eye), false, "a crack is not enough")
+	state.hit_tile(marked)
+	eq(parts.is_dazed(eye), true, "the marked pillar breaks: dazed")
+	eq(parts.decide(eye, state), null, "dazed, it does nothing")
 	state.damage_unit(eye, 2, state.player)
-	eq(eye.hp, health - 2, "right after its strike it takes damage")
-	state.step_count += 4
 	state.damage_unit(eye, 2, state.player)
-	eq(eye.hp, health - 2, "4 moves later it is closed again")
-
+	eq(eye.hp, health - 4, "every hit of that turn lands")
+	parts.decide(eye, state)
+	eq(parts.is_dazed(eye), true, "no pillar left to mark: it stays open")
 
 func test_gaze_sweeps_half_the_room_but_not_the_shadows() -> void:
 	var game := quiet(".......\n...I...\n...Y...\n.......\n..P....")
@@ -1511,13 +1520,37 @@ func test_eye_keeps_watching_and_blinks_off_who_stands_next_to_it() -> void:
 	eq([game.state.tile_hits.get(Vector2i(5, 3), 0), game.state.tile_hits.get(Vector2i(6, 3), 0), game.state.tile_hits.get(Vector2i(0, 0), 0)], [1, 1, 1], "in phase 2 the pillars nearest to the player crack after each gaze")
 
 
+func test_eye_only_marks_pillars_one_can_hide_behind() -> void:
+	var game := quiet("......I\n.......\n.I.Y...\n.......\n.......")
+	var eye := game.state.enemies[0]
+	var parts := eye.def.behavior as BossBehavior
+	for i in 10:
+		parts.mark_pillar(eye, game.state)
+		eq(parts.marked_pillar(eye), Vector2i(1, 2), "never the corner pillar with no shadow behind it")
+
+
+func test_eye_recovers_after_the_hit_and_marks_a_new_pillar() -> void:
+	var game := quiet(".......\n.I...I.\n...Y...\n.......\nP......")
+	var state := game.state
+	var eye := state.enemies[0]
+	var parts := eye.def.behavior as BossBehavior
+	var first := parts.marked_pillar(eye)
+	state.hit_tile(first)
+	state.hit_tile(first)
+	state.damage_unit(eye, 1, state.player)
+	parts.decide(eye, state)
+	eq(parts.is_dazed(eye), false, "after the hit, on its next action, its guard is back")
+	var second := parts.marked_pillar(eye)
+	check(second != first and state.tile_at(second).id == &"pillar", "and it marks the pillar that still stands")
+
+
 func test_eye_blinks_before_it_gazes() -> void:
 	var eye_def: EnemyDef = load("res://data/enemies/eye.tres")
 	var parts := eye_def.behavior as BossBehavior
 	var gaze := parts.attacks[1] as GazeAttack
 	var blink := parts.attacks[2] as SlamAttack
 	check(gaze.needs_priming and blink.primes, "the gaze waits for a blink")
-	var game := quiet("...........\n...........\n.....Y.....\n...........\n...........\n.....P.....")
+	var game := quiet("...........\n...........\n.I...Y.....\n...........\n...........\n.....P.....")
 	var state := game.state
 	state.player.hp = 99
 	var eye := state.enemies[0]

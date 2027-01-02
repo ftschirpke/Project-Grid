@@ -36,8 +36,8 @@ impact = 2
 [sub_resource type="Resource" id="behavior"]
 script = ExtResource("2")
 attacks = Array[ExtResource("3")]([SubResource("crack"), SubResource("gaze"), SubResource("blink")])
-exposed_moves = 3
 attacks_unseen = true
+weak_pillar = true
 
 [resource]
 script = ExtResource("1")
@@ -45,7 +45,7 @@ id = &"eye"
 display_name = "The Eye"
 symbol = "Y"
 color = Color(0.48, 0.12, 0.64, 1)
-max_health = 8
+max_health = 6
 sight_range = 14.0
 pursuit_steps = 99
 behavior = SubResource("behavior")

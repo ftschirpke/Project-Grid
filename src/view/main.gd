@@ -522,6 +522,14 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 				_add_log("%s comes running" % data.unit.display_name())
 		&"followers_scattered":
 			_add_log("%s falls: the others scatter" % data.unit.display_name())
+		&"pillar_marked":
+			_board.flash([data.pos], data.unit.def.color)
+			_add_log("%s fixes on a pillar: break it" % data.unit.display_name())
+		&"dazed":
+			_board.float_text(data.pos, "DAZED", Color(1.0, 0.85, 0.0))
+			_add_log("%s is dazed: strike now" % data.unit.display_name())
+		&"recovered":
+			_add_log("%s recovers its guard" % data.unit.display_name())
 		&"gaze":
 			_board.flash(data.tiles, Color(data.unit.def.color, 0.8))
 			_add_log("%s looks around" % data.unit.display_name())

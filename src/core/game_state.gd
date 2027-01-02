@@ -290,6 +290,8 @@ func damage_unit(unit: Unit, amount: int, source: Unit = null) -> void:
 	if parts != null and not parts.is_exposed(unit, self):
 		emit_event(&"shield_blocked", {"unit": unit, "amount": amount, "pos": unit.pos})
 		return
+	if parts != null and parts.weak_pillar and parts.is_dazed(unit):
+		unit.memory[BossBehavior.HIT_WHILE_DAZED] = true
 	if unit.stun > 0 and unit.memory.has(STUNNED_DAMAGE_FACTOR):
 		amount *= int(unit.memory[STUNNED_DAMAGE_FACTOR])
 	var boss_shield := unit.def.boss_shield() if unit.def != null else null
@@ -417,6 +419,21 @@ func hit_tile(pos: Vector2i) -> void:
 	if broken != null:
 		set_tile(pos, broken)
 	emit_event(&"tile_broke", {"pos": pos})
+	_daze_bosses_marking(pos)
+
+
+## A boss whose weak pillar (BossBehavior.weak_pillar) was at `pos` is dazed:
+## its marked attack is called off and it waits for the player's hit.
+func _daze_bosses_marking(pos: Vector2i) -> void:
+	for e in enemies:
+		var parts := e.def.behavior as BossBehavior if e.is_alive() and e.def != null else null
+		if parts == null or not parts.weak_pillar or parts.marked_pillar(e) != pos:
+			continue
+		e.memory.erase(BossBehavior.MARKED)
+		e.memory[BossBehavior.DAZED] = true
+		e.memory[BossBehavior.ARMED] = -1
+		UnitActions.clear_telegraph(e)
+		emit_event(&"dazed", {"unit": e, "pos": e.pos})
 
 
 ## The tile type with `id` (any type the room knows), or null.
@@ -437,6 +454,9 @@ func reveal_main_boss() -> void:
 		for x in width:
 			seen_tiles[Vector2i(x, y)] = true
 	alert(boss)
+	var parts := boss.def.behavior as BossBehavior
+	if parts != null and parts.weak_pillar and parts.marked_pillar(boss) == NO_TILE:
+		parts.mark_pillar(boss, self)
 
 
 ## The living main boss of this room, or null.

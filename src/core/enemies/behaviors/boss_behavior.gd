@@ -10,6 +10,11 @@ extends EnemyBehavior
 const ARMED := "armed_attack"
 ## unit.memory key: step of the boss's last strike (see exposed_moves).
 const STRUCK_AT := "struck_at"
+## unit.memory keys of the weak pillar (see weak_pillar): the marked tile,
+## the boss is dazed, a hit has landed while dazed.
+const MARKED := "marked_pillar"
+const DAZED := "dazed"
+const HIT_WHILE_DAZED := "hit_while_dazed"
 ## unit.memory key: an attack that primes has struck (see BossAttack.primes).
 const PRIMED := "primed"
 ## unit.memory key: the next action goes to `base` (see moves_after_strike).
@@ -33,6 +38,12 @@ const LEGACY_SLAM := {&"slam_interval": &"interval", &"slam_radius": &"radius", 
 ## Keeps attacking while the player is out of sight (an eye that watches the
 ## whole room); otherwise it only searches with `base`.
 @export var attacks_unseen := false
+## The boss keeps one breaking tile (a pillar) marked as its weak point.
+## Hits glance off it, until the marked pillar is broken: then the boss is
+## dazed, does nothing and takes damage until the player's next attack lands
+## (every hit of that turn counts). Then its guard is back and it marks
+## another standing pillar. Replaces `exposed_moves`.
+@export var weak_pillar := false
 ## When the boss dies, every other enemy skips this many actions (a pack
 ## that loses its leader).
 @export_range(0, 9) var followers_stunned_on_death := 0
@@ -40,12 +51,59 @@ const LEGACY_SLAM := {&"slam_interval": &"interval", &"slam_radius": &"radius", 
 
 ## True while hits land on the boss (see exposed_moves).
 func is_exposed(unit: Unit, state: GameState) -> bool:
+	if weak_pillar:
+		return is_dazed(unit)
 	if exposed_moves <= 0:
 		return true
 	return unit.memory.has(STRUCK_AT) and state.step_count - int(unit.memory[STRUCK_AT]) <= exposed_moves
 
 
+func is_dazed(unit: Unit) -> bool:
+	return unit.memory.get(DAZED, false)
+
+
+## The marked weak pillar, or NO_TILE.
+func marked_pillar(unit: Unit) -> Vector2i:
+	return unit.memory.get(MARKED, GameState.NO_TILE)
+
+
+## Marks a standing breaking tile at random as the weak pillar, one the
+## player can hide behind (it shelters at least one tile from the boss's
+## sight, so a gaze can break it); none if there is no such pillar (then the
+## boss stays dazed: nothing left to hide it).
+func mark_pillar(unit: Unit, state: GameState) -> void:
+	var sheltering := {}
+	for y in state.height:
+		for x in state.width:
+			var pos := Vector2i(x, y)
+			if pos == unit.pos or state.tile_at(pos).blocks_movement or state.has_line_of_sight(unit.pos, pos):
+				continue
+			var cover := GazeAttack.shelter(state, unit.pos, pos)
+			if cover != GameState.NO_TILE:
+				sheltering[cover] = true
+	var standing: Array[Vector2i] = []
+	for pos: Vector2i in sheltering:
+		standing.append(pos)
+	standing.sort()
+	if standing.is_empty():
+		unit.memory.erase(MARKED)
+		unit.memory[DAZED] = true
+		return
+	unit.memory[MARKED] = standing[state.rng.randi_range(0, standing.size() - 1)]
+	state.emit_event(&"pillar_marked", {"unit": unit, "pos": unit.memory[MARKED]})
+
+
 func decide(unit: Unit, state: GameState) -> UnitAction:
+	if weak_pillar:
+		if is_dazed(unit):
+			if not unit.memory.get(HIT_WHILE_DAZED, false):
+				return null
+			unit.memory.erase(DAZED)
+			unit.memory.erase(HIT_WHILE_DAZED)
+			state.emit_event(&"recovered", {"unit": unit})
+			mark_pillar(unit, state)
+		elif marked_pillar(unit) == GameState.NO_TILE:
+			mark_pillar(unit, state)
 	var armed: int = unit.memory.get(ARMED, -1)
 	if armed >= 0 and unit.telegraph_wait > 0:
 		# Still winding up: the marked tiles stay, nothing else happens.

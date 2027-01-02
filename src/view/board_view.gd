@@ -248,6 +248,7 @@ func _draw() -> void:
 	_draw_reach(s, ts)
 	_draw_previews(ts)
 	_draw_push_previews(s, ts, font)
+	_draw_weak_pillars(s, ts)
 	_draw_units(s, ts, font)
 	_draw_waves(ts)
 	_draw_flashes()
@@ -577,7 +578,9 @@ func _draw_units(s: GameState, ts: float, font: Font) -> void:
 			color = color.lerp(Color(0.75, 0.75, 0.75), 0.55)
 		draw_rect(rect, color)
 		draw_rect(rect, Color.BLACK, false, 1.5)
-		if enemy.stun > 0:
+		var parts := enemy.def.behavior as BossBehavior
+		var dazed := parts != null and parts.weak_pillar and parts.is_dazed(enemy)
+		if enemy.stun > 0 or dazed:
 			draw_rect(rect.grow(3.0), Color(1.0, 0.85, 0.0), false, 3.0)
 		DrawUtil.text_centered(self, font, rect, str(enemy.hp), font_size, Color.WHITE)
 		_draw_awareness(enemy, rect, font)
@@ -657,6 +660,23 @@ static func is_guarded(enemy: Unit, s: GameState) -> bool:
 		return true
 	var shield := enemy.def.boss_shield()
 	return shield != null and shield.moves_until_back(enemy, s) == 0
+
+
+## The pillar a boss has marked as its weak point (BossBehavior.weak_pillar):
+## a pulsing frame in the boss's colour with its symbol on it.
+func _draw_weak_pillars(s: GameState, ts: float) -> void:
+	for enemy in s.enemies:
+		var parts := enemy.def.behavior as BossBehavior if enemy.is_alive() and enemy.def != null else null
+		if parts == null or not parts.weak_pillar:
+			continue
+		var pos := parts.marked_pillar(enemy)
+		if pos == GameState.NO_TILE or not (s.is_visible(pos) or s.is_seen(pos)):
+			continue
+		_bubble_on = true
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / BUBBLE_PULSE_MS * TAU)
+		var rect := _rect(pos)
+		draw_rect(rect.grow(2.0 + 2.0 * pulse), Color(enemy.def.color.lightened(0.3), 0.6 + 0.4 * pulse), false, maxf(3.0, ts * 0.12))
+		DrawUtil.boss_sigil(self, rect.grow(-ts * 0.2), enemy.def.sigil, enemy.def.color)
 
 
 ## Shock rings spreading out and fading.
