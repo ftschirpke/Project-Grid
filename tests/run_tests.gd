@@ -1424,7 +1424,11 @@ func test_patchwork_throws_gnomes_while_cages_stand() -> void:
 	eq(throw.interval_for(patchwork, state), 3, "one cage broken: every 3")
 	cages[1].hp = 0
 	state.remove_dead_enemies()
-	eq(throw.in_reach(patchwork, state), false, "no cage left: no more gnomes")
+	eq([throw.in_reach(patchwork, state), throw.interval_for(patchwork, state)], [true, 4], "no cage left: it still throws, every 4 actions")
+	var before: int = gnomes.call()
+	patchwork.telegraph = throw.tiles(patchwork, state)
+	throw.strike(patchwork, state).execute(patchwork, state)
+	eq([gnomes.call(), state.player.hp], [before, 97], "a boulder: damage, but no gnome")
 
 
 func test_patchwork_leaps_and_the_bridges_fall_in_phase_two() -> void:
@@ -1438,7 +1442,9 @@ func test_patchwork_leaps_and_the_bridges_fall_in_phase_two() -> void:
 	patchwork.hp = patchwork.max_hp / 2
 	eq([collapse.usable(patchwork), leap.usable(patchwork)], [true, true], "at half health both are on")
 	state.player.pos = Vector2i(2, 0)
-	collapse.act(patchwork, state).execute(patchwork, state)
+	var bridges_only := CollapseAttack.new()
+	bridges_only.throw_player_down = false
+	bridges_only.act(patchwork, state).execute(patchwork, state)
 	eq([state.tile_at(Vector2i(2, 0)).id, state.tile_at(Vector2i(4, 0)).id], [&"bridge", &"abyss"], "the bridges fall, except where someone stands")
 	eq(collapse.is_due(patchwork, state), false, "only once")
 	state.player.pos = Vector2i(6, 0)
@@ -1447,6 +1453,50 @@ func test_patchwork_leaps_and_the_bridges_fall_in_phase_two() -> void:
 	leap.strike(patchwork, state).execute(patchwork, state)
 	eq(state.player.hp, 3, "the leap hits for 2")
 	check(Grid.manhattan(patchwork.pos, state.player.pos) == 1 and patchwork.stun == 1, "it lands next to the player and rests")
+
+
+func test_patchwork_throws_the_player_down_and_leaps_after() -> void:
+	var cfg: GameConfig = _shipped.duplicate()
+	cfg.rewards = null
+	cfg.boss_plan = [&"patchwork"] as Array[StringName]
+	cfg.rules = _shipped.rules.duplicate()
+	cfg.rules.rooms_per_run = 1
+	var game := Game.new(cfg)
+	var state := game.state
+	var patchwork := state.main_boss()
+	var parts := patchwork.def.behavior as BossBehavior
+	state.player.pos = patchwork.pos + Vector2i(0, 1)
+	state.player.hp = 9
+	patchwork.hp = patchwork.max_hp / 2
+	var collapse := parts.attacks[0] as CollapseAttack
+	var landing := collapse.landing_for(patchwork, state)
+	eq(landing.y >= 7, true, "the landing is down in the arena")
+	var action := parts.decide(patchwork, state)
+	check(action is UnitActions.ChangeTiles, "at half health it first throws the player down")
+	action.execute(patchwork, state)
+	eq([state.player.pos, state.player.hp], [landing, 8], "into the middle of the arena, for 1 damage")
+	eq(state.tile_at(Vector2i(6, 5)).id, &"abyss", "and the bridges are gone")
+	var leap := parts.decide(patchwork, state)
+	check(leap is UnitActions.Telegraph, "then it marks its leap at once")
+	leap.execute(patchwork, state)
+	check(patchwork.telegraph.has(state.player.pos), "onto the player")
+	var landing_action := parts.decide(patchwork, state)
+	landing_action.execute(patchwork, state)
+	check(Grid.manhattan(patchwork.pos, state.player.pos) <= 1, "and lands next to them")
+
+
+func test_patchwork_keeps_to_its_platform_but_strikes() -> void:
+	var game := quiet("P.HHH.F")
+	var state := game.state
+	var patchwork := state.enemies[0]
+	patchwork.alerted = true
+	var parts := patchwork.def.behavior as BossBehavior
+	check(parts.base is FencedChaseBehavior, "it chases between attacks")
+	eq(parts.base.decide(patchwork, state) is UnitActions.Move, true, "a step towards the player on its own floor")
+	patchwork.pos = Vector2i(5, 0)
+	eq(parts.base.decide(patchwork, state), null, "but never onto the bridge")
+	state.player.pos = Vector2i(4, 0)
+	check(parts.base.decide(patchwork, state) is UnitActions.Attack, "a player next to it is struck")
 
 
 func test_patchwork_plays_its_chamber() -> void:
@@ -1459,7 +1509,10 @@ func test_patchwork_plays_its_chamber() -> void:
 	var ids := game.state.enemies.map(func(e: Unit) -> StringName: return e.def.id)
 	ids.sort()
 	eq(ids, [&"gnome_cage", &"gnome_cage", &"patchwork"], "patchwork and two gnome cages")
-	eq([game.state.width, game.state.height, game.state.tile_at(Vector2i(6, 4)).id], [17, 11, &"bridge"], "in its chamber with the bridges")
+	eq([game.state.width, game.state.height], [17, 13], "in its chamber")
+	eq([game.state.tile_at(Vector2i(6, 4)).id, game.state.tile_at(Vector2i(6, 5)).id, game.state.tile_at(Vector2i(6, 6)).id], [&"bridge", &"bridge", &"bridge"], "with bridges three tiles long")
+	check(game.state.seen_tiles.size() == 17 * 13, "the whole chamber is known from the start")
+	check(game.state.main_boss().alerted, "and the boss is aware of the player at once")
 	check(game.state.exit_sealed(), "the exit is sealed")
 
 

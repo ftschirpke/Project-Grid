@@ -179,6 +179,7 @@ func _open_room() -> void:
 	state.start_room_items()
 	state.update_vision()
 	state.update_awareness()
+	state.reveal_main_boss()
 
 
 ## True if the player can use `item` right now (see GameState.can_use_item):

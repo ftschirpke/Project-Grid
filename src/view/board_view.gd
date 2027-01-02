@@ -20,6 +20,12 @@ const HIT_RED := Color(0.86, 0.08, 0.12)
 const BLOCK_BLUE := Color(0.3, 0.55, 0.9)
 const SHIELD_GOLD := Color(0.95, 0.72, 0.2)
 const SEALED_LINE := Color(0.02, 0.3, 0.32)
+const BOSS_BAR_HEIGHT := 26.0
+const BOSS_BAR_WIDTH := 420.0
+const BOSS_BAR_BACK := Color(0.1, 0.1, 0.12, 0.92)
+const PLANK_LINE := Color(0.42, 0.3, 0.16)
+const CAGE_BACK := Color(0.12, 0.14, 0.1)
+const CAGE_BARS := Color(0.62, 0.64, 0.6)
 const SEARCHING_YELLOW := Color(1.0, 0.85, 0.0)
 const AWARENESS_SIGN_SHARE := 0.45
 const AWARENESS_FONT_SHARE := 0.9
@@ -40,6 +46,8 @@ var _floats: Array = [] # { pos: Vector2i, text, color, time }
 var _shake := 0.0
 var _edge := 0.0
 var _hover := GameState.NO_TILE
+## Mini bosses the player has seen in this room: their health bar stays.
+var _seen_bosses: Dictionary = {}
 
 
 func _init() -> void:
@@ -50,6 +58,7 @@ func _init() -> void:
 
 func bind(new_game: Game) -> void:
 	game = new_game
+	_seen_bosses.clear()
 	_flashes.clear()
 	_lunges.clear()
 	_floats.clear()
@@ -194,6 +203,7 @@ func _draw() -> void:
 	_draw_reach(s, ts)
 	_draw_previews(ts)
 	_draw_units(s, ts, font)
+	_draw_boss_bar(s, ts, font)
 	_draw_flashes()
 	_draw_attackers_of_hover(s, ts, font)
 	_draw_sigil_hover(s, ts, font)
@@ -237,9 +247,11 @@ func _draw_tiles(s: GameState, ts: float, font: Font) -> void:
 			if s.is_visible(pos):
 				draw_rect(rect, tile.color)
 				_draw_tile_label(tile, rect, ts, font, 0.75)
+				_draw_tile_pattern(s, tile, pos, rect, 1.0)
 			elif s.is_seen(pos):
 				draw_rect(rect, tile.color.lerp(DIM, 0.55))
 				_draw_tile_label(tile, rect, ts, font, 0.4)
+				_draw_tile_pattern(s, tile, pos, rect, 0.5)
 			else:
 				draw_rect(rect, FOG)
 			if tile.is_exit() and (s.is_visible(pos) or s.is_seen(pos)):
@@ -247,6 +259,78 @@ func _draw_tiles(s: GameState, ts: float, font: Font) -> void:
 			if s.tile_hits.has(pos) and (s.is_visible(pos) or s.is_seen(pos)):
 				_draw_cracks(rect)
 			draw_rect(rect, GRID_LINE, false, 1.0)
+
+
+## Drawn patterns of tile types (TileDef.pattern). Planks: a bridge, with
+## cross planks and rails along the sides it does not continue to.
+func _draw_tile_pattern(s: GameState, tile: TileDef, pos: Vector2i, rect: Rect2, alpha: float) -> void:
+	if tile.pattern != &"planks":
+		return
+	var line := Color(PLANK_LINE, alpha)
+	var vertical := _same_tile(s, pos + Vector2i.UP, tile) or _same_tile(s, pos + Vector2i.DOWN, tile)
+	var width := maxf(1.5, rect.size.x * 0.05)
+	for i in range(1, 4):
+		var t := rect.size.x * i / 4.0
+		if vertical:
+			draw_line(rect.position + Vector2(0, t), rect.position + Vector2(rect.size.x, t), line, width)
+		else:
+			draw_line(rect.position + Vector2(t, 0), rect.position + Vector2(t, rect.size.y), line, width)
+	var rail := maxf(2.5, rect.size.x * 0.12)
+	if vertical:
+		draw_rect(Rect2(rect.position, Vector2(rail, rect.size.y)), line)
+		draw_rect(Rect2(rect.position + Vector2(rect.size.x - rail, 0), Vector2(rail, rect.size.y)), line)
+	else:
+		draw_rect(Rect2(rect.position, Vector2(rect.size.x, rail)), line)
+		draw_rect(Rect2(rect.position + Vector2(0, rect.size.y - rail), Vector2(rect.size.x, rail)), line)
+
+
+static func _same_tile(s: GameState, pos: Vector2i, tile: TileDef) -> bool:
+	return s.in_bounds(pos) and s.tile_at(pos) == tile
+
+
+## The health bar of the room's boss: a main boss from the start, a mini boss
+## once the player has seen it. Above the board where there is room, else
+## over its top edge. A tick marks half health where phase 2 begins.
+func _draw_boss_bar(s: GameState, ts: float, font: Font) -> void:
+	var boss := s.main_boss()
+	if boss == null:
+		for e in s.enemies:
+			if e.is_alive() and e.def != null and e.def.is_boss():
+				if s.is_visible(e.pos):
+					_seen_bosses[e] = true
+				if _seen_bosses.has(e):
+					boss = e
+					break
+	if boss == null:
+		return
+	var board := Rect2(_origin(), Vector2(s.width, s.height) * ts)
+	var width := minf(BOSS_BAR_WIDTH, board.size.x)
+	var top := board.position.y - BOSS_BAR_HEIGHT - 6.0
+	if top < 0.0:
+		top = board.position.y + 4.0
+	var band := Rect2(Vector2(board.get_center().x - width * 0.5, top), Vector2(width, BOSS_BAR_HEIGHT))
+	draw_rect(band, BOSS_BAR_BACK)
+	var name_width := minf(font.get_string_size(boss.display_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x, width * 0.45)
+	draw_string(font, band.position + Vector2(8, 18), boss.display_name(), HORIZONTAL_ALIGNMENT_LEFT, name_width, 14, Color.WHITE)
+	var bar := Rect2(band.position + Vector2(name_width + 16, 6), Vector2(width - name_width - 24 - 44, BOSS_BAR_HEIGHT - 12))
+	draw_rect(bar, Color(0.25, 0.25, 0.28))
+	var share := clampf(float(boss.hp) / maxf(1.0, boss.max_hp), 0.0, 1.0)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * share, bar.size.y)), boss.def.color.lightened(0.15))
+	for i in range(1, boss.max_hp):
+		var x := bar.position.x + bar.size.x * i / boss.max_hp
+		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.5), 1.0)
+	if _has_phase_two(boss.def):
+		var half := bar.position.x + bar.size.x * 0.5
+		draw_line(Vector2(half, band.position.y + 2), Vector2(half, band.end.y - 2), SHIELD_GOLD, 2.0)
+	draw_rect(bar, Color.BLACK, false, 1.0)
+	DrawUtil.text(self, font, Vector2(bar.end.x + 8, band.position.y + 18), "%d/%d" % [maxi(boss.hp, 0), boss.max_hp], 13, Color.WHITE)
+
+
+static func _has_phase_two(def: EnemyDef) -> bool:
+	var parts := def.behavior as BossBehavior
+	if parts == null:
+		return false
+	return parts.attacks.any(func(a: BossAttack) -> bool: return a != null and (a.below_health_percent < 100 or a is ShieldRingAttack))
 
 
 ## A tile an attack has hit but not broken yet (a pillar) shows cracks.
@@ -440,7 +524,13 @@ func _draw_previews(ts: float) -> void:
 func _draw_units(s: GameState, ts: float, font: Font) -> void:
 	var font_size := int(ts * 0.38)
 	for enemy in s.enemies:
-		if not s.is_visible(enemy.pos):
+		# A main boss is always shown; so are fixed objects (a cage) once their
+		# tile is known.
+		var fixed_object := enemy.def.look != &"" and s.is_seen(enemy.pos)
+		if not s.is_visible(enemy.pos) and not enemy.def.is_main_boss() and not fixed_object:
+			continue
+		if enemy.def.look == &"cage":
+			_draw_cage(enemy, _rect(enemy.pos, ts * 0.08), font, font_size)
 			continue
 		var rect := _rect(enemy.pos, ts * 0.16)
 		if _lunges.has(enemy):
@@ -470,6 +560,24 @@ func _draw_units(s: GameState, ts: float, font: Font) -> void:
 	draw_rect(player_rect, s.player_color)
 	draw_rect(player_rect, Color.BLACK, false, 1.5)
 	DrawUtil.text_centered(self, font, player_rect, str(maxi(s.player.hp, 0)), font_size, Color.WHITE)
+
+
+## A cage: dark inside, bars, and something small behind them; its health
+## in the corner.
+func _draw_cage(enemy: Unit, rect: Rect2, font: Font, font_size: int) -> void:
+	draw_rect(rect, CAGE_BACK)
+	var inside := rect.get_center() + Vector2(0, rect.size.y * 0.08)
+	draw_circle(inside, rect.size.x * 0.18, enemy.def.color.lightened(0.35))
+	var bar := maxf(1.5, rect.size.x * 0.07)
+	for i in range(0, 5):
+		var x := rect.position.x + rect.size.x * i / 4.0
+		draw_line(Vector2(x, rect.position.y), Vector2(x, rect.end.y), CAGE_BARS, bar)
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x, bar * 1.6)), CAGE_BARS)
+	draw_rect(Rect2(rect.position + Vector2(0, rect.size.y - bar * 1.6), Vector2(rect.size.x, bar * 1.6)), CAGE_BARS)
+	draw_rect(rect, Color.BLACK, false, 1.5)
+	var corner := Rect2(rect.end - Vector2(rect.size.x * 0.42, rect.size.y * 0.42), Vector2(rect.size.x * 0.42, rect.size.y * 0.42))
+	draw_rect(corner, Color(0, 0, 0, 0.75))
+	DrawUtil.text_centered(self, font, corner, str(enemy.hp), int(font_size * 0.75), Color.WHITE)
 
 
 ## A boss shield: a gold diamond in the top left corner while it holds,

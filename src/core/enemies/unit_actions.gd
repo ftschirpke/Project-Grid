@@ -179,6 +179,8 @@ class Throw extends UnitAction:
 		state.emit_event(&"attack", {"unit": unit, "tiles": tiles})
 		for target in state.targets_on(tiles, unit):
 			state.damage_unit(target, damage, unit)
+		if minion == null:
+			return
 		var landing := tiles[0]
 		for pos: Vector2i in [landing] + Grid.neighbors8(landing):
 			if state.spawn_enemy(minion, pos) != null:
@@ -206,7 +208,10 @@ class Leap extends UnitAction:
 		for target in state.targets_on(tiles, unit):
 			state.damage_unit(target, damage, unit)
 		var middle := tiles[tiles.size() / 2]
-		var spots := [middle] + tiles
+		# The middle if free, else the free marked tile closest to it (next to
+		# the player rather than diagonal, so it can strike right away).
+		var spots := tiles.duplicate()
+		spots.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return Grid.manhattan(a, middle) < Grid.manhattan(b, middle))
 		for pos: Vector2i in spots:
 			if state.can_enemy_enter(pos, unit):
 				unit.pos = pos
@@ -216,15 +221,28 @@ class Leap extends UnitAction:
 
 
 ## Turn every tile of one type into another, except where someone stands.
+## With a `throw_to` tile the player is first thrown there and takes
+## `damage`.
 class ChangeTiles extends UnitAction:
 	var from_id: StringName
 	var to_id: StringName
+	var throw_to: Vector2i
+	var damage: int
 
-	func _init(from_tile: StringName, to_tile: StringName) -> void:
+	func _init(from_tile: StringName, to_tile: StringName, throw_target := GameState.NO_TILE, amount := 0) -> void:
 		from_id = from_tile
 		to_id = to_tile
+		throw_to = throw_target
+		damage = amount
 
-	func execute(_unit: Unit, state: GameState) -> void:
+	func execute(unit: Unit, state: GameState) -> void:
+		if throw_to != GameState.NO_TILE and state.unit_at(throw_to) == null:
+			var from := state.player.pos
+			state.player.pos = throw_to
+			state.trail.append(throw_to)
+			state.emit_event(&"attack", {"unit": unit, "tiles": [from] as Array[Vector2i]})
+			state.emit_event(&"pushed", {"unit": state.player, "from": from, "to": throw_to})
+			state.damage_unit(state.player, damage, unit)
 		var into := state.tile_type(to_id)
 		if into == null:
 			return

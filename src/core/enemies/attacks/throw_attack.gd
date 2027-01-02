@@ -4,8 +4,9 @@ extends BossAttack
 ## and on the boss's next action whoever is there takes `damage` and the
 ## minion lands there (or next to it). The minions come out of cages (enemies
 ## of type `cage_id`): every cage destroyed adds `slowdown_per_cage` actions
-## to the interval, and with no cage left nothing is thrown. Without a cage
-## type (empty id) it always throws at the plain interval.
+## to the interval, and with no cage left the boss throws plain boulders
+## (the damage without a minion). Without a cage type (empty id) it always
+## throws minions at the plain interval.
 
 ## unit.memory key: cages in the room the first time the boss looked.
 const CAGES_AT_START := "cages_at_start"
@@ -23,9 +24,9 @@ func _init() -> void:
 
 
 func in_reach(unit: Unit, state: GameState) -> bool:
-	if minion == null or Grid.manhattan(unit.pos, state.player.pos) > reach:
-		return false
-	return cage_id == &"" or cages_left(unit, state) > 0
+	if cage_id != &"":
+		cages_left(unit, state)
+	return Grid.manhattan(unit.pos, state.player.pos) <= reach
 
 
 func interval_for(unit: Unit, state: GameState) -> int:
@@ -38,8 +39,9 @@ func tiles(_unit: Unit, state: GameState) -> Array[Vector2i]:
 	return [state.player.pos] as Array[Vector2i]
 
 
-func strike(unit: Unit, _state: GameState) -> UnitAction:
-	return UnitActions.Throw.new(unit.telegraph.duplicate(), damage_for(unit), minion)
+func strike(unit: Unit, state: GameState) -> UnitAction:
+	var thrown := minion if cage_id == &"" or cages_left(unit, state) > 0 else null
+	return UnitActions.Throw.new(unit.telegraph.duplicate(), damage_for(unit), thrown)
 
 
 func cages_left(unit: Unit, state: GameState) -> int:

@@ -39,6 +39,12 @@ func is_due(_unit: Unit, _state: GameState) -> bool:
 	return false
 
 
+## True if the attack must go on this action, whatever its countdown and
+## reach (one attack setting up another).
+func is_forced(_unit: Unit) -> bool:
+	return false
+
+
 ## Actions until the next telegraph after one; may depend on the room.
 func interval_for(_unit: Unit, _state: GameState) -> int:
 	return interval

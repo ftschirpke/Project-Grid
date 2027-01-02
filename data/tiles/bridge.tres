@@ -8,4 +8,4 @@ id = &"bridge"
 display_name = "Bridge"
 symbol = "H"
 color = Color(0.78, 0.64, 0.44, 1)
-label = "="
+pattern = &"planks"

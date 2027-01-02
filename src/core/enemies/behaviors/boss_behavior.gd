@@ -49,7 +49,9 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 		if attack == null or not attack.usable(unit):
 			continue
 		var key := timer_key(i)
-		if attack.is_timed():
+		if attack.is_forced(unit):
+			pass
+		elif attack.is_timed():
 			if not attack.in_reach(unit, state):
 				continue
 			var timer: int = unit.memory.get(key, attack.interval_for(unit, state)) - 1

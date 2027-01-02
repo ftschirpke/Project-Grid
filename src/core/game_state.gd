@@ -398,6 +398,26 @@ func tile_type(id: StringName) -> TileDef:
 	return null
 
 
+## In a main boss's chamber the whole room is known from the start and the
+## boss is aware of the player: the fight begins at once.
+func reveal_main_boss() -> void:
+	var boss := main_boss()
+	if boss == null:
+		return
+	for y in height:
+		for x in width:
+			seen_tiles[Vector2i(x, y)] = true
+	alert(boss)
+
+
+## The living main boss of this room, or null.
+func main_boss() -> Unit:
+	for e in enemies:
+		if e.is_alive() and e.def != null and e.def.is_main_boss():
+			return e
+	return null
+
+
 ## True while a main boss is alive: its chamber's exit does not open.
 func exit_sealed() -> bool:
 	return enemies.any(func(e: Unit) -> bool: return e.is_alive() and e.def != null and e.def.is_main_boss())

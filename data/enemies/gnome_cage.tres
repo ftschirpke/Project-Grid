@@ -17,3 +17,4 @@ sight_range = 0.0
 pursuit_steps = 0
 behavior = SubResource("behavior")
 threat = 0
+look = &"cage"

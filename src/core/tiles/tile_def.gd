@@ -11,6 +11,9 @@ extends Resource
 @export var color := Color.WHITE
 ## Short text drawn on the tile (keep to plain letters and punctuation).
 @export var label := ""
+## A drawn pattern instead of a label (BoardView), e.g. &"planks" for a
+## bridge; empty for none.
+@export var pattern := &""
 
 @export_group("Blocking")
 @export var blocks_movement := false

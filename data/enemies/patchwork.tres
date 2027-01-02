@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="EnemyDef" load_steps=11 format=3]
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
 [ext_resource type="Script" path="res://src/core/enemies/behaviors/boss_behavior.gd" id="2"]
@@ -7,10 +7,20 @@
 [ext_resource type="Script" path="res://src/core/enemies/attacks/leap_attack.gd" id="5"]
 [ext_resource type="Script" path="res://src/core/enemies/attacks/throw_attack.gd" id="6"]
 [ext_resource type="Resource" path="res://data/enemies/gnome.tres" id="7"]
+[ext_resource type="Script" path="res://src/core/enemies/behaviors/fenced_chase_behavior.gd" id="8"]
+
+[sub_resource type="Resource" id="stomp"]
+script = ExtResource("8")
+damage = 2
+attack_after_move = false
+avoid_hazards = true
+never_enters = Array[StringName]([&"bridge"])
 
 [sub_resource type="Resource" id="collapse"]
 script = ExtResource("4")
+damage = 1
 below_health_percent = 50
+throw_player_down = true
 from_tile = &"bridge"
 to_tile = &"abyss"
 
@@ -34,6 +44,7 @@ reach = 9
 
 [sub_resource type="Resource" id="behavior"]
 script = ExtResource("2")
+base = SubResource("stomp")
 attacks = Array[ExtResource("3")]([SubResource("collapse"), SubResource("leap"), SubResource("throw")])
 
 [resource]

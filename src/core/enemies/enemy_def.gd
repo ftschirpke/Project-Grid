@@ -29,6 +29,9 @@ const RENAMED_PROPERTIES := {&"activation_range": &"sight_range"}
 ## Placeholder symbol drawn on the exit of the room before a main boss
 ## (see DrawUtil.boss_sigil), e.g. &"bell".
 @export var sigil := &""
+## How the board draws this enemy instead of a plain box (DrawUtil), e.g.
+## &"cage"; empty for the box.
+@export var look := &""
 
 
 func is_boss() -> bool:
