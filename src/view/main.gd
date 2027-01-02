@@ -440,6 +440,7 @@ func _refresh() -> void:
 	_side.sandbox_note = _sandbox_note()
 	_side.room_kind = _room_kind()
 	_move_indicator.enemy_phase_shown = _busy
+	_move_indicator.refresh_size()
 	_move_indicator.queue_redraw()
 	_board.queue_redraw()
 	_abilities.queue_redraw()

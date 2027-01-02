@@ -443,10 +443,10 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   damage), then **leaps** after them onto the 3x3 around them (2 damage, lands next to
   them, then rests one action; `LeapAttack`). **[Default]** It takes one tile, not 2x2 as
   in the mockup: units are one tile for now.
-- **[Decided] (2027-01-02)** A boss shows a **health bar** in the row above the board (a
+- **[Decided] (2027-01-02)** A boss shows a **health bar** above the board (a
   tick at half health where phase 2 begins): a main boss from the start, a mini boss once
-  seen. The move arrows then move to the board's left edge and the bar fills the rest of
-  the row, so it never covers the board. A main
+  seen. It sits centred over the board, under the move arrows, so it never covers the
+  board. A main
   boss's chamber is known from the start and the boss is aware of the player at once;
   the boss is drawn even in the fog, and so are fixed objects like cages.
 - **[Decided] (2027-01-02)** The sandbox has a **Bosses** tab: the boss plan per room,

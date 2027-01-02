@@ -1,9 +1,8 @@
 class_name MoveIndicator
 extends Control
-## The row above the board: one arrow per move of the turn, grey once made.
-## While a boss is in the room the arrows move to the board's left edge and
-## the boss's health bar fills the rest of the row, so nothing covers the
-## board.
+## Above the board: one arrow per move of the turn, grey once made, centred.
+## While a boss is in the room its health bar follows in a second row,
+## centred over the board, so nothing covers the board.
 
 const HEIGHT := 44.0
 const ARROW_SIZE := Vector2(72, 36)
@@ -15,8 +14,9 @@ const USED := Color(0.74, 0.74, 0.77)
 const AVAILABLE_LINE := Color(0.04, 0.3, 0.1)
 const USED_LINE := Color(0.55, 0.55, 0.6)
 const LINE_WIDTH := 2.0
-const BOSS_GAP := 18.0
+const BOSS_ROW := 36.0
 const BOSS_BAR_HEIGHT := 28.0
+const BOSS_BAR_WIDTH := 440.0
 const BOSS_BAR_BACK := Color(0.1, 0.1, 0.12, 0.92)
 const BOSS_TICK := Color(0.95, 0.72, 0.2)
 
@@ -49,11 +49,9 @@ func arrow_rects() -> Array[Rect2]:
 	if size.x <= gaps:
 		return out
 	var width_per_arrow := (size.x - gaps) / count
-	var arrow := Vector2(minf(ARROW_SIZE.x, width_per_arrow), minf(ARROW_SIZE.y, size.y))
+	var arrow := Vector2(minf(ARROW_SIZE.x, width_per_arrow), minf(ARROW_SIZE.y, HEIGHT))
 	var left := (size.x - arrow.x * count - gaps) * 0.5
-	if _boss() != null:
-		left = _board_span().position.x
-	var top := (size.y - arrow.y) * 0.5
+	var top := (HEIGHT - arrow.y) * 0.5
 	for i in count:
 		out.append(Rect2(Vector2(left + i * (arrow.x + GAP), top), arrow))
 	return out
@@ -68,19 +66,26 @@ func _draw() -> void:
 		var made := i < used
 		_draw_arrow(rects[i], USED if made else AVAILABLE, USED_LINE if made else AVAILABLE_LINE)
 	var boss := _boss()
-	if boss != null and not rects.is_empty():
-		var span := _board_span()
-		var left := rects[-1].end.x + BOSS_GAP
-		_draw_boss_bar(boss, Rect2(left, (size.y - BOSS_BAR_HEIGHT) * 0.5, span.end.x - left, BOSS_BAR_HEIGHT))
+	if boss != null:
+		_draw_boss_bar(boss, boss_bar_rect())
 
 
-## The boss health bar's rectangle, empty when there is none (for tests).
+## Grows by a row while a boss's health bar shows. Call when the room or the
+## boss's visibility may have changed.
+func refresh_size() -> void:
+	var wanted := HEIGHT + (BOSS_ROW if _boss() != null else 0.0)
+	if custom_minimum_size.y != wanted:
+		custom_minimum_size = Vector2(0, wanted)
+
+
+## The boss health bar's rectangle: under the arrows, centred over the board;
+## empty when there is none.
 func boss_bar_rect() -> Rect2:
-	var rects := arrow_rects()
-	if _boss() == null or rects.is_empty():
+	if _boss() == null:
 		return Rect2()
-	var left := rects[-1].end.x + BOSS_GAP
-	return Rect2(left, (size.y - BOSS_BAR_HEIGHT) * 0.5, _board_span().end.x - left, BOSS_BAR_HEIGHT)
+	var span := _board_span()
+	var width := minf(BOSS_BAR_WIDTH, span.size.x)
+	return Rect2(span.get_center().x - width * 0.5, HEIGHT + (BOSS_ROW - BOSS_BAR_HEIGHT) * 0.5, width, BOSS_BAR_HEIGHT)
 
 
 func _boss() -> Unit:
