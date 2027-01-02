@@ -199,6 +199,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	_draw_red_edge(s, ts)
 	_draw_phase_banner(s, ts, font)
+	_draw_exploring_banner(s, ts, font)
 	_draw_end_banner(s, font)
 
 
@@ -210,6 +211,18 @@ func _draw_phase_banner(s: GameState, ts: float, font: Font) -> void:
 	var band := Rect2(board.position, Vector2(board.size.x, 34))
 	draw_rect(band, Color(0.45, 0.0, 0.06, 0.85))
 	DrawUtil.text_centered(self, font, band, phase_banner, 20, Color.WHITE)
+
+
+## A quiet strip at the bottom of the board while a won room is explored,
+## so the way on stays known.
+func _draw_exploring_banner(s: GameState, ts: float, font: Font) -> void:
+	if not s.exploring or s.status != GameState.Status.PLAYING:
+		return
+	var board := Rect2(_origin(), Vector2(s.width, s.height) * ts)
+	var band := Rect2(Vector2(board.position.x, board.end.y - 28), Vector2(board.size.x, 28))
+	draw_rect(band, Color(0, 0, 0, 0.6))
+	var way_on := "the exit ends the run" if game.run.is_last_room() else "Enter or the exit: next room"
+	DrawUtil.text_centered(self, font, band, "Exploring  -  %s" % way_on, 15, Color(0.4, 1.0, 0.6))
 
 
 func _draw_tiles(s: GameState, ts: float, font: Font) -> void:
@@ -443,9 +456,10 @@ func _draw_end_banner(s: GameState, font: Font) -> void:
 	var hint := "press R for a new run"
 	if game.is_run_complete():
 		title = "RUN COMPLETE"
+		hint = "R: new run  ·  X: keep exploring"
 	elif won:
 		title = "ROOM CLEARED"
-		hint = "press Enter for the next room"
+		hint = "Enter: next room  ·  X: keep exploring"
 	var title_color := Color(0.4, 1.0, 0.6) if won else Color(1.0, 0.4, 0.4)
 	DrawUtil.text_centered(self, font, Rect2(band.position, Vector2(band.size.x, 70)), title, 40, title_color)
 	DrawUtil.text_centered(self, font, Rect2(band.position + Vector2(0, 62), Vector2(band.size.x, 40)),

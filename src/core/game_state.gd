@@ -11,7 +11,7 @@ extends RefCounted
 ## choice_opened {choice} · choice_resolved {option} · weapon_equipped {weapon}
 ## item_gained {item} · item_used {item} · healed {unit, amount}
 ## shield_blocked {unit, amount, pos} · area_hit {tiles, color} · teleported {from, to}
-## won {reason} · lost {reason} · step_finished {}
+## won {reason} · lost {reason} · exploring {} · step_finished {}
 signal event(type: StringName, data: Dictionary)
 
 enum Status { PLAYING, WON, LOST }
@@ -58,6 +58,9 @@ var step_count := 0
 var health_lost := 0
 ## The end of room rewards have been offered.
 var rewards_offered := false
+## The room was won and the player went back into it: no more win for an
+## empty room, only entering the exit again (or Enter) ends it.
+var exploring := false
 ## Active items cooling down: ItemDef -> turns left. Empty at room start.
 var cooldowns: Dictionary = {}
 ## Set by an item that restarts the room; Game carries it out.
@@ -719,6 +722,12 @@ func carry_over_from(previous: GameState) -> void:
 	weapons = previous.weapons
 	abilities = previous.abilities
 	weapon_abilities = previous.weapon_abilities
+
+
+## True if the room is won because no enemy is left, which does not count
+## again while the player keeps exploring a won room.
+func is_cleared() -> bool:
+	return rules.win_on_all_enemies_dead and enemies.is_empty() and not exploring
 
 
 func win(reason: String) -> void:

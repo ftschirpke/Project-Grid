@@ -2518,6 +2518,56 @@ func test_cleared_room_offers_rewards() -> void:
 	eq(game.can_enter_next_room(), true, "then on")
 
 
+func test_cleared_room_can_be_explored_before_moving_on() -> void:
+	var game := make("P.....E", {"rooms_per_run": 3, "player_moves_per_turn": 1})
+	eq(game.can_keep_exploring(), false, "nothing to explore while the room is played")
+	moves(game, "R")
+	eq([game.state.status, game.state.end_reason], [GameState.Status.WON, "All enemies defeated"], "no enemy left: cleared")
+	eq(game.can_keep_exploring(), false, "the reward comes first")
+	while game.state.current_choice() != null:
+		game.choose(0)
+	eq(game.can_keep_exploring(), true, "then the player may stay")
+	eq(game.keep_exploring(), true, "keep exploring")
+	eq([game.state.status, game.state.exploring], [GameState.Status.PLAYING, true], "the room is played again")
+	moves(game, "R")
+	eq(game.state.status, GameState.Status.PLAYING, "an empty room does not end it again")
+	eq(game.state.player.pos, Vector2i(2, 0), "the player walks on")
+	eq(game.can_enter_next_room(), true, "Enter still moves on")
+	eq(game.can_keep_exploring(), false, "not while exploring")
+	moves(game, "RRRR")
+	eq([game.state.status, game.state.end_reason], [GameState.Status.WON, "Exit reached"], "the exit ends the room")
+	eq(game.state.current_choice(), null, "without a second reward")
+	eq(game.next_room(), true, "next room")
+	eq(game.state.exploring, false, "the new room starts normally")
+
+
+func test_exit_can_be_left_again() -> void:
+	var game := make("P.E..c", {"rooms_per_run": 3, "player_moves_per_turn": 1, "win_on_all_enemies_dead": false})
+	moves(game, "RR")
+	eq([game.state.status, game.state.end_reason], [GameState.Status.WON, "Exit reached"], "stepped onto the exit")
+	eq(game.can_keep_exploring(), false, "the reward comes first")
+	while game.state.current_choice() != null:
+		game.choose(0)
+	eq(game.keep_exploring(), true, "but the player may turn back")
+	eq([game.state.status, game.state.exploring, game.state.exit_reached], [GameState.Status.PLAYING, true, false], "the room is played again")
+	eq(game.state.enemies.size(), 1, "with its enemies")
+	moves(game, "L")
+	eq([game.state.status, game.state.player.pos], [GameState.Status.PLAYING, Vector2i(1, 0)], "stepping off the exit")
+	moves(game, "R")
+	eq([game.state.status, game.state.end_reason], [GameState.Status.WON, "Exit reached"], "entering it again moves on")
+	eq(game.state.current_choice(), null, "without a second reward")
+
+
+func test_last_room_can_be_explored_too() -> void:
+	var game := make("P.....E", {"rooms_per_run": 1, "player_moves_per_turn": 1})
+	moves(game, "R")
+	eq(game.is_run_complete(), true, "the run is over")
+	eq(game.keep_exploring(), true, "but the last room can still be looked at")
+	eq(game.can_enter_next_room(), false, "there is no next room")
+	moves(game, "RRRRR")
+	eq(game.is_run_complete(), true, "the exit ends the run")
+
+
 func test_rewards_go_from_common_to_rare() -> void:
 	var rarities: Array[Rarity] = []
 	for id: StringName in [&"common", &"rare", &"legendary"]:

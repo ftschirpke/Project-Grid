@@ -518,9 +518,39 @@ func _run() -> void:
 	main.queue_free()
 	await process_frame
 	await _check_generated_rooms()
+	await _check_keep_exploring()
 	_cleanup()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## X after a room is cleared stays in it; Enter still moves on.
+func _check_keep_exploring() -> void:
+	_cleanup()
+	var main := _start(_fixed_room_config())
+	await process_frame
+	await process_frame
+	var room: GameState = main.game.state
+	room.enemies.clear()
+	for key: Key in [KEY_D, KEY_S, KEY_A, KEY_W]:
+		_key(key)
+		await process_frame
+		if room.status != GameState.Status.PLAYING:
+			break
+	check(room.status == GameState.Status.WON and room.end_reason == "All enemies defeated", "an empty room is cleared")
+	while room.current_choice() != null:
+		_key(KEY_1)
+		await process_frame
+	check(main.game.can_keep_exploring(), "then exploring is offered")
+	_key(KEY_X)
+	await process_frame
+	check(room.exploring and room.status == GameState.Status.PLAYING and main.game.state == room, "X stays in the cleared room")
+	var number: int = main.game.run.room_number
+	_key(KEY_ENTER)
+	await process_frame
+	check(main.game.run.room_number == number + 1 and not main.game.state.exploring, "Enter moves on to the next room")
+	main.queue_free()
+	await process_frame
 
 
 func _check_generated_rooms() -> void:

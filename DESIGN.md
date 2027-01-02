@@ -63,6 +63,11 @@ the other as a **run**.
 
 - **[Decided]** Winning a room no longer ends the game: Enter leads into the next room. R
   starts a new run in room 1. Losing a room ends the run.
+- **[Decided]** (2027-01-02) Winning a room does not force the player on. After the reward,
+  X goes back into the room, whether it was won by killing all enemies or by stepping onto
+  the exit (by mistake, or to fight on). Enemies left keep fighting; entering the exit again
+  or Enter leads into the next room, without a second reward. In the last room the exit
+  then ends the run.
 - **[Decided]** Health, abilities (with their upgrades) and moves carry over from room to
   room. Everything else (enemies, pickups, turn counter, move history) belongs to the room.
 - **[Default]** No healing between rooms; healing is meant to come from end of room rewards.
