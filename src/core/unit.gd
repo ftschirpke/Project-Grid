@@ -20,6 +20,14 @@ var memory: Dictionary = {}
 var telegraph: Array[Vector2i] = []
 ## Damage the telegraphed attack will deal (0 if unknown).
 var telegraph_damage := 0
+## Tiles the telegraphed attack pushes whoever it hits (0: no push), the
+## direction (ZERO: away from this unit) and the damage of a slam.
+var telegraph_push := 0
+var telegraph_push_dir := Vector2i.ZERO
+var telegraph_impact := 0
+## Actions this unit still waits before its telegraphed attack strikes (0:
+## on its next action).
+var telegraph_wait := 0
 ## Progress of a multi-step move into slow terrain.
 var wade_target := GameState.NO_TILE
 var wade_progress := 0

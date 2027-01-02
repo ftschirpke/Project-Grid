@@ -127,6 +127,8 @@ func _build_ui() -> void:
 	_move_indicator = MoveIndicator.new()
 	middle.add_child(_move_indicator)
 	_board = BoardView.new()
+	_move_indicator.board = _board
+	_board.resized.connect(_move_indicator.queue_redraw)
 	_board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_board.move_requested.connect(_move)
@@ -453,6 +455,7 @@ func _refresh() -> void:
 	_side.sandbox_note = _sandbox_note()
 	_side.room_kind = _room_kind()
 	_move_indicator.enemy_phase_shown = _busy
+	_move_indicator.refresh_size()
 	_move_indicator.queue_redraw()
 	_board.queue_redraw()
 	_abilities.queue_redraw()
@@ -524,6 +527,55 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 			if data.unit.is_player:
 				_board.float_text(data.pos, "blocked", BoardView.BLOCK_BLUE)
 				_add_log("Your shield blocks %d damage" % data.amount)
+			elif state.is_visible(data.pos) or data.unit.def.is_main_boss():
+				_board.float_text(data.pos, "KLONG", BoardView.SHIELD_BLUE)
+				_board.wave(data.pos, BoardView.SHIELD_BLUE)
+				_add_log("%s shrugs off the hit" % data.unit.display_name())
+		&"spawned":
+			if state.is_visible(data.pos):
+				_add_log("%s comes running" % data.unit.display_name())
+		&"followers_scattered":
+			_add_log("%s falls: the others scatter" % data.unit.display_name())
+		&"pillar_marked":
+			_board.flash([data.pos], data.unit.def.color)
+			_add_log("%s fixes on a pillar: break it" % data.unit.display_name())
+		&"dazed":
+			_board.float_text(data.pos, "DAZED", Color(1.0, 0.85, 0.0))
+			_add_log("%s is dazed: strike now" % data.unit.display_name())
+		&"recovered":
+			_add_log("%s recovers its guard" % data.unit.display_name())
+		&"gaze":
+			_board.flash(data.tiles, Color(data.unit.def.color, 0.8))
+			_add_log("%s looks around" % data.unit.display_name())
+		&"tile_cracked":
+			if state.is_visible(data.pos) or state.is_seen(data.pos):
+				_board.flash([data.pos], BoardView.SHIELD_GOLD)
+				_board.float_text(data.pos, "crack", BoardView.SHIELD_GOLD)
+		&"tile_broke":
+			if state.is_visible(data.pos):
+				_board.float_text(data.pos, "crumbles", BoardView.SHIELD_GOLD)
+				_add_log("A pillar crumbles")
+		&"tiles_changed":
+			_board.flash(data.tiles, Color(0.1, 0.13, 0.25))
+			_add_log("The ground gives way")
+		&"crashed":
+			if state.is_visible(data.pos):
+				_board.float_text(data.pos, "crash!", BoardView.SHIELD_GOLD)
+				_add_log("%s crashes and is stunned" % data.unit.display_name())
+		&"pushed":
+			_board.slide(data.unit, data.from, data.to)
+			if data.unit.is_player:
+				_add_log("You are thrown back")
+		&"slammed":
+			_board.flash([data.against], BoardView.SLAM_RED)
+			_board.float_text(data.pos, "SLAM", BoardView.SLAM_RED)
+			if data.unit.is_player:
+				_board.shake(2.0)
+				_add_log("You slam into the wall: %d damage" % data.amount)
+		&"fell":
+			if data.unit.is_player:
+				_board.shake()
+				_add_log("You stagger at the edge of the abyss")
 		&"item_gained":
 			_add_log("Gained %s" % data.item.display_name)
 		&"item_used":

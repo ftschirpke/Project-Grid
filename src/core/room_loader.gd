@@ -43,7 +43,7 @@ static func build(config: GameConfig, text: String, content: GameContent) -> Gam
 			if state.tile_types.has(symbol):
 				tile = state.tile_types[symbol]
 			elif enemy_by_symbol.has(symbol):
-				state.enemies.append(_make_enemy(enemy_by_symbol[symbol], pos))
+				state.enemies.append(make_enemy(enemy_by_symbol[symbol], pos))
 			elif symbol == config.player_symbol:
 				state.player.pos = pos
 			else:
@@ -66,7 +66,8 @@ static func parse_rows(text: String) -> PackedStringArray:
 	return rows
 
 
-static func _make_enemy(def: EnemyDef, pos: Vector2i) -> Unit:
+## A new enemy of type `def` on `pos`, at full health.
+static func make_enemy(def: EnemyDef, pos: Vector2i) -> Unit:
 	var unit := Unit.new()
 	unit.def = def
 	unit.pos = pos

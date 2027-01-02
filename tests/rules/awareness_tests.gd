@@ -142,7 +142,7 @@ func test_telegraphed_attack_is_carried_out_whatever_the_enemy_knows() -> void:
 	var boss := game.state.enemies[0]
 	eq(boss.alerted, false, "the boss has not seen the player")
 	boss.telegraph = [Vector2i(7, 1)] as Array[Vector2i]
-	boss.memory["slam_armed"] = true
+	boss.memory[BossBehavior.ARMED] = 0
 	stand_still(game)
 	eq(boss.telegraph.size(), 0, "no warning stays on the board")
 
@@ -389,7 +389,7 @@ func test_design_from_before_idle_patterns_is_upgraded() -> void:
 	check(loaded != null, "it loads")
 	if loaded == null:
 		return
-	eq([loaded.version, loaded.enemies.size()], [Design.VERSION, 5], "current, with turret and kiter added")
+	eq([loaded.version, loaded.enemies.size()], [Design.VERSION, ContentLoader.load_dir(_base.enemies_dir, EnemyDef).size()], "current, with every shipped enemy type added")
 	check(loaded.enemy_by_symbol("t") != null and loaded.enemy_by_symbol("k") != null, "under their own symbols")
 	check(loaded.enemy_by_symbol("c").idle is WanderBehavior, "the chaser gets its wandering")
 	check(loaded.enemy_by_symbol("B").idle is PatrolBehavior, "the boss its patrol")

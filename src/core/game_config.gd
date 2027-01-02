@@ -6,6 +6,9 @@ extends Resource
 @export var player: PlayerConfig
 ## Offered after each cleared room except the last of a run. None: no rewards.
 @export var rewards: RewardTable
+## Enemy id of the boss of each room of a run, room 1 first; an empty entry
+## (or none) means no boss. Used by generated rooms.
+@export var boss_plan: Array[StringName] = []
 @export_file("*.txt") var room_file := "res://data/rooms/room_01.txt"
 @export var room_source: RoomSource
 ## Every TileDef / EnemyDef resource in these folders is loaded automatically

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="TileDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/tiles/tile_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pillar"
+display_name = "Pillar"
+symbol = "I"
+color = Color(0.36, 0.36, 0.42, 1)
+blocks_movement = true
+blocks_sight = true
+blocks_projectiles = true
+breaks_after_hits = 2
+broken_into = &"floor"

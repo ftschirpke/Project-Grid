@@ -1,0 +1,20 @@
+; Chamber of the Eye (main boss): the Eye looks into the quarter of the room
+; you are in; only the shadow of a pillar (I) keeps you safe. A pillar that
+; shelters you cracks, the second time it crumbles, so keep moving. Three
+; tiles stay free around the Eye in every direction.
+; E exit, sealed while the Eye lives   Y the Eye   P player start
+######EEE######
+#....I...I....#
+#.............#
+#..I...I...I..#
+#.............#
+#.............#
+#.............#
+#..I...Y...I..#
+#.............#
+#.............#
+#.............#
+#..I...I...I..#
+#.............#
+#....I.P.I....#
+###############

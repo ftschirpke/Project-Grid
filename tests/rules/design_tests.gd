@@ -956,7 +956,8 @@ func test_upgrade_gives_known_enemies_idle_patterns_and_adds_missing_ones() -> v
 	var wanted: Array[StringName] = [&"boss", &"kiter", &"turret", &"shooter"]
 	eq(wanted.map(func(id: StringName) -> bool: return ids(loaded.enemies).has(id)), [true, false, false, false], "a default enemy is added unless an enemy, a tile or the player start has its symbol")
 	check(by_id(loaded.enemies, &"boss") != by_id(_enemies, &"boss"), "as the design's own copy")
-	eq(loaded.tiles.map(func(tile: TileDef) -> bool: return tile.enemies_avoid), [false, false, false, true], "enemies avoid the exit, no other tile")
+	# The design's own four tiles; the default tiles version 10 adds follow them.
+	eq(loaded.tiles.slice(0, 4).map(func(tile: TileDef) -> bool: return tile.enemies_avoid), [false, false, false, true], "enemies avoid the exit, no other tile")
 	eq(loaded.version, Design.VERSION, "marked as current")
 
 

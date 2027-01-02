@@ -95,8 +95,19 @@ func sized_source(width: int, height: int) -> GeneratedRoomSource:
 	return source
 
 
+## The generator tests play a plan with the warden in every room: a main boss
+## brings its own chamber instead of a generated room.
+const GENERATED_PLAN: Array[StringName] = [&"boss", &"boss", &"boss"]
+
+
+func generated_config() -> GameConfig:
+	var cfg: GameConfig = _shipped.duplicate()
+	cfg.boss_plan = GENERATED_PLAN.duplicate()
+	return cfg
+
+
 func room_context(run_seed: int, room_number: int) -> RoomContext:
-	return RoomContext.make(_shipped, own_content(_tiles, _enemies), run_seed, room_number, room_number == ROOMS_PER_RUN)
+	return RoomContext.make(generated_config(), own_content(_tiles, _enemies), run_seed, room_number, room_number == ROOMS_PER_RUN)
 
 
 func room_problems(room: String) -> PackedStringArray:
@@ -119,7 +130,7 @@ func first_attempt_room(source: GeneratedRoomSource, context: RoomContext, room:
 
 
 func generated_game(run_seed: int, rooms_per_run := ROOMS_PER_RUN) -> Game:
-	var cfg: GameConfig = _shipped.duplicate()
+	var cfg := generated_config()
 	cfg.rules = _shipped.rules.duplicate()
 	cfg.rules.rooms_per_run = rooms_per_run
 	cfg.rewards = null
@@ -130,7 +141,7 @@ func generated_game(run_seed: int, rooms_per_run := ROOMS_PER_RUN) -> Game:
 func boss_room_enemies(game: Game) -> int:
 	var found := 0
 	for enemy in game.state.enemies:
-		if enemy.def.boss_room_only:
+		if enemy.def.is_boss():
 			found += 1
 	return found
 
@@ -220,7 +231,7 @@ func test_generated_room_uses_the_symbols_of_the_given_types() -> void:
 		if copy.id == &"wall":
 			copy.symbol = "X"
 		tiles.append(copy)
-	var context := RoomContext.make(_shipped, own_content(tiles, _enemies), 1, 1, false)
+	var context := RoomContext.make(generated_config(), own_content(tiles, _enemies), 1, 1, false)
 	var text := source.make_room(context)
 	eq(RoomValidator.problems(text, context, source), PackedStringArray(), "no problem with another wall symbol")
 	eq(text, source.make_room(room_context(1, 1)).replace("#", "X"), "the same room in the other symbol")
@@ -237,8 +248,11 @@ func test_validator_rejects_broken_rooms() -> void:
 	check(mentions(RoomValidator.problems(SOUND_ROOM, room_context(1, 1), generated_source(), left_out), "unplaced"), "an unplaced demand")
 
 
-const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8}
-const SHIPPED_BOSS_ROOM_ONLY := {&"chaser": false, &"kiter": false, &"shooter": false, &"turret": false, &"boss": true}
+const SHIPPED_THREAT := {&"chaser": 2, &"kiter": 4, &"shooter": 0, &"turret": 3, &"boss": 8, &"death_belladonna": 10, &"eye": 10, &"gnome": 0, &"gnome_cage": 0, &"mirror_shade": 8, &"pack_alpha": 8, &"patchwork": 10, &"ram": 8}
+const NO_BOSS := EnemyDef.BossKind.NONE
+const MINI := EnemyDef.BossKind.MINI
+const MAIN := EnemyDef.BossKind.MAIN
+const SHIPPED_BOSS := {&"chaser": NO_BOSS, &"kiter": NO_BOSS, &"shooter": NO_BOSS, &"turret": NO_BOSS, &"boss": MINI, &"death_belladonna": MAIN, &"eye": MAIN, &"gnome": NO_BOSS, &"gnome_cage": NO_BOSS, &"mirror_shade": MINI, &"pack_alpha": MINI, &"patchwork": MAIN, &"ram": MINI}
 
 
 func enemy_values(enemies: Array[EnemyDef], property: StringName) -> Dictionary:
@@ -253,8 +267,8 @@ func test_shipped_enemies_have_threat() -> void:
 	for enemy in _enemies:
 		firing_range[enemy.id] = enemy.behavior.firing_range()
 	eq(enemy_values(_enemies, &"threat"), SHIPPED_THREAT, "threat; the shooter is kept out of generated rooms")
-	eq(enemy_values(_enemies, &"boss_room_only"), SHIPPED_BOSS_ROOM_ONLY, "only the boss waits for the boss room")
-	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0}, "the ranged types fire along a lane")
+	eq(enemy_values(_enemies, &"boss"), SHIPPED_BOSS, "four mini and three main bosses, the others are no bosses")
+	eq(firing_range, {&"chaser": 0, &"kiter": 6, &"shooter": 8, &"turret": 6, &"boss": 0, &"death_belladonna": 0, &"eye": 0, &"gnome": 0, &"gnome_cage": 0, &"mirror_shade": 0, &"pack_alpha": 0, &"patchwork": 0, &"ram": 0}, "the ranged types fire along a lane")
 	var shooting := ShootBehavior.new()
 	shooting.max_range = 5
 	var boss := BossBehavior.new()
@@ -269,7 +283,7 @@ func test_design_from_before_generated_rooms_is_upgraded() -> void:
 	old.version = 6
 	for enemy in old.enemies:
 		enemy.threat = 0
-		enemy.boss_room_only = false
+		enemy.boss = EnemyDef.BossKind.NONE
 	eq(old.save(path), OK, "saved as it was before generated rooms")
 	var loaded := Design.load_saved(path, _base)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -278,7 +292,7 @@ func test_design_from_before_generated_rooms_is_upgraded() -> void:
 		return
 	eq([loaded.version, loaded.generated_rooms], [Design.VERSION, false], "current, and it keeps playing its own room")
 	eq(enemy_values(loaded.enemies, &"threat"), SHIPPED_THREAT, "enemies get their default threat")
-	eq(enemy_values(loaded.enemies, &"boss_room_only"), SHIPPED_BOSS_ROOM_ONLY, "and the boss its boss room")
+	eq(enemy_values(loaded.enemies, &"boss"), SHIPPED_BOSS, "and the bosses their boss kind")
 
 
 func test_game_plays_generated_rooms() -> void:
@@ -291,13 +305,13 @@ func test_game_plays_generated_rooms() -> void:
 			var room := "run seed %d, room %d" % [run_seed, room_number]
 			eq([game.run.room_number, game.state.status], [room_number, GameState.Status.PLAYING], "%s: playing after opening" % room)
 			eq(source.last_used_fallback, false, "%s: generated, not the fallback" % room)
-			var boss_room_only := 0
+			var bosses := 0
 			var threat := 0
 			for enemy in game.state.enemies:
 				threat += enemy.def.threat
-				if enemy.def.boss_room_only:
-					boss_room_only += 1
-			eq(boss_room_only, 1 if room_number == ROOMS_PER_RUN else 0, "%s: a boss in the last room only" % room)
+				if enemy.def.is_boss():
+					bosses += 1
+			eq(bosses, 1, "%s: the boss the plan names" % room)
 			check(threat > 0 and threat <= source.enemy_budget(room_number), "%s: threat %d within the budget" % [room, threat])
 			check(game.state.enemies.any(func(e: Unit) -> bool: return not e.alerted), "%s: an enemy is unaware at the start" % room)
 			eq(layout(game), source.make_room(room_context(run_seed, room_number)), "%s: the room of its seed and number" % room)
@@ -307,10 +321,13 @@ func test_game_plays_generated_rooms() -> void:
 		eq(layouts.size(), ROOMS_PER_RUN, "run seed %d: every room is another" % run_seed)
 
 
-func test_endless_run_has_no_boss_room() -> void:
+func test_endless_run_follows_the_boss_plan() -> void:
 	var game := generated_game(1, ENDLESS_RUN)
+	game.config.boss_plan = [&"", &"boss"] as Array[StringName]
+	game.restart()
 	for room_number in range(1, ROOMS_PER_RUN + 1):
-		eq([game.run.room_number, game.room_is_fallback, boss_room_enemies(game)], [room_number, false, 0], "room %d: generated, without a boss" % room_number)
+		var planned := 1 if room_number == 2 else 0
+		eq([game.run.room_number, game.room_is_fallback, boss_room_enemies(game)], [room_number, false, planned], "room %d: generated, with the planned boss only" % room_number)
 		if room_number < ROOMS_PER_RUN:
 			enter_next_room(game)
 
@@ -327,9 +344,9 @@ func test_last_room_without_a_boss_type_gets_no_boss() -> void:
 	var source := generated_source()
 	var regulars: Array[EnemyDef] = []
 	for enemy in _enemies:
-		if not enemy.boss_room_only:
+		if not enemy.is_boss():
 			regulars.append(enemy)
-	var context := RoomContext.make(_shipped, own_content(_tiles, regulars), 1, ROOMS_PER_RUN, true)
+	var context := RoomContext.make(generated_config(), own_content(_tiles, regulars), 1, ROOMS_PER_RUN, true)
 	var text := source.make_room(context)
 	eq(source.last_used_fallback, false, "generated, not the fallback")
 	eq(RoomValidator.problems(text, context, source), PackedStringArray(), "no problem")
@@ -405,7 +422,7 @@ func own_enemy(symbol: String, threat: int, boss := false) -> EnemyDef:
 	enemy.id = StringName(symbol)
 	enemy.symbol = symbol
 	enemy.threat = threat
-	enemy.boss_room_only = boss
+	enemy.boss = EnemyDef.BossKind.MINI if boss else EnemyDef.BossKind.NONE
 	enemy.sight_range = OWN_SIGHT
 	return enemy
 
@@ -414,6 +431,11 @@ func own_context(enemies: Array[EnemyDef], last_room := false, run_seed := 1) ->
 	var cfg: GameConfig = _base.duplicate()
 	cfg.player = _base.player.duplicate()
 	cfg.player.vision_radius = OWN_VISION
+	# A boss only in the "last" room: there the plan asks for a random mini boss.
+	var plan: Array[StringName] = []
+	if last_room:
+		plan.append(RoomContext.RANDOM_MINI)
+	cfg.boss_plan = plan
 	return RoomContext.make(cfg, own_content(_tiles, enemies), run_seed, 1, last_room)
 
 
@@ -531,3 +553,17 @@ func test_room_that_cannot_be_generated_is_replaced_by_the_fallback() -> void:
 
 	check(source.make_room(own_context(placeable)) != "P..E", "a room that can be generated")
 	eq(source.last_used_fallback, false, "is not the fallback")
+
+
+func test_every_mini_boss_gets_a_generated_room() -> void:
+	var source := generated_source()
+	for boss in _enemies.filter(func(e: EnemyDef) -> bool: return e.boss == EnemyDef.BossKind.MINI):
+		var cfg := generated_config()
+		cfg.boss_plan = [boss.id, boss.id] as Array[StringName]
+		for run_seed in range(1, 6):
+			for room_number in [1, 2]:
+				var context := RoomContext.make(cfg, own_content(_tiles, _enemies), run_seed, room_number, false)
+				var text := source.make_room(context)
+				var where := "%s, seed %d, room %d" % [boss.id, run_seed, room_number]
+				eq(source.last_used_fallback, false, "%s: generated, not the fallback" % where)
+				check(text.contains(boss.symbol), "%s: the boss is placed" % where)

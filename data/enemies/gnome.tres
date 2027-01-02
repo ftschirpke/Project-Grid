@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/enemies/behaviors/chase_behavior.gd" id="2"]
+
+[sub_resource type="Resource" id="behavior"]
+script = ExtResource("2")
+damage = 1
+attack_after_move = true
+avoid_hazards = true
+
+[resource]
+script = ExtResource("1")
+id = &"gnome"
+display_name = "Gnome"
+symbol = "n"
+color = Color(0.43, 0.66, 0.23, 1)
+max_health = 1
+sight_range = 8.0
+pursuit_steps = 4
+behavior = SubResource("behavior")
+threat = 0

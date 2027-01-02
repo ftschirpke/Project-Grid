@@ -3,6 +3,7 @@ extends Control
 ## Status column: health, recent moves, what each next move would trigger,
 ## a legend generated from the tile and enemy data, and a short event log.
 
+const LEGEND_COLUMN := 140.0
 const HISTORY_SHOWN := 8
 ## Four lines, as for the four steps: the column is laid out for that height.
 const MAX_PREVIEW_LINES := 4
@@ -116,14 +117,28 @@ func _draw() -> void:
 	DrawUtil.text(self, font, Vector2(0, y), "Legend", 16)
 	y += 8
 	var column := 0
+	# Only what is in this room: with many enemy and tile types the full list
+	# would not fit.
 	var entries: Array = [[s.player_color, "You (health)", Art.PLAYER]]
+	var shown_enemies: Array[EnemyDef] = []
+	for unit in s.enemies:
+		if unit.is_alive() and unit.def != null and not shown_enemies.has(unit.def):
+			shown_enemies.append(unit.def)
 	for enemy in game.content.enemies:
-		entries.append([enemy.color, "%s (%d hp)" % [enemy.display_name, enemy.max_health], Art.ENEMIES.get(enemy.id)])
+		if shown_enemies.has(enemy):
+			entries.append([enemy.color, "%s (%d hp)" % [enemy.display_name, enemy.max_health], Art.ENEMIES.get(enemy.id)])
+	var shown_tiles := {}
+	for tile in s.tiles:
+		shown_tiles[tile] = true
 	for tile in game.content.tiles:
-		if tile.id != &"floor":
+		if tile.id != &"floor" and shown_tiles.has(tile):
 			entries.append([tile.color, tile.display_name, tile])
 	for entry in entries:
-		var x := column * 140.0
+		# A long name takes a whole row.
+		var wide := font.get_string_size(entry[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > LEGEND_COLUMN - 24.0
+		if wide and column == 1:
+			column = 0
+		var x := column * LEGEND_COLUMN
 		if column == 0:
 			y += 22
 		var swatch := Rect2(x, y - 12, 14, 14)
@@ -135,7 +150,7 @@ func _draw() -> void:
 			draw_rect(swatch, entry[0])
 		draw_rect(swatch, Color.BLACK, false, 1.0)
 		DrawUtil.text(self, font, Vector2(x + 20, y), entry[1], 13)
-		column = (column + 1) % 2
+		column = 0 if wide else (column + 1) % 2
 	y += 20
 	DrawUtil.text(self, font, Vector2(0, y), "Pale enemy = idle.  Yellow frame = stunned.", 11, DrawUtil.MUTED)
 	y += 15

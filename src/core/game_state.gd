@@ -12,7 +12,12 @@ extends RefCounted
 ## item_gained {item} · item_used {item} · healed {unit, amount}
 ## shield_blocked {unit, amount, pos} · area_hit {tiles, color} · teleported {from, to}
 ## won {reason} · lost {reason} · exploring {} · step_finished {}
+## pushed {unit, from, to} · fell {unit, pos} · spawned {unit, pos} · followers_scattered {unit}
+## tile_cracked {pos} · tile_broke {pos} · crashed {unit, pos}
 signal event(type: StringName, data: Dictionary)
+
+## unit.memory key: damage factor while the unit is stunned (a crashed ram).
+const STUNNED_DAMAGE_FACTOR := "stunned_damage_factor"
 
 enum Status { PLAYING, WON, LOST }
 
@@ -45,6 +50,16 @@ var step_count := 0
 var health_lost := 0
 ## The end of room rewards have been offered.
 var rewards_offered := false
+## Boss types the player has beaten in this room.
+var defeated_bosses: Array[EnemyDef] = []
+## Abilities the player fired: [{step, tiles, anchor}] (anchor: where the
+## player stood). Bosses that echo the player read it.
+var fired_log: Array[Dictionary] = []
+## Tiles hit by attacks that break tiles: position -> hits so far.
+var tile_hits: Dictionary = {}
+## Pushes waiting for the end of the attack that caused them, so the rest of
+## the attack still lands where it was aimed: [{unit, from, tiles}].
+var pending_pushes: Array[Dictionary] = []
 ## The room was won and the player went back into it: no more win for an
 ## empty room, only entering the exit again (or Enter) ends it.
 var exploring := false
@@ -247,6 +262,20 @@ func damage_unit(unit: Unit, amount: int, source: Unit = null) -> void:
 		return
 	if unit.is_player and rules.player_invulnerable:
 		return
+	var parts := unit.def.behavior as BossBehavior if unit.def != null else null
+	if parts != null and not parts.is_exposed(unit, self):
+		emit_event(&"shield_blocked", {"unit": unit, "amount": amount, "pos": unit.pos})
+		return
+	if parts != null and parts.weak_pillar and parts.is_dazed(unit):
+		unit.memory[BossBehavior.HIT_WHILE_DAZED] = true
+	if unit.stun > 0 and unit.memory.has(STUNNED_DAMAGE_FACTOR):
+		amount *= int(unit.memory[STUNNED_DAMAGE_FACTOR])
+	var boss_shield := unit.def.boss_shield() if unit.def != null else null
+	if boss_shield != null and boss_shield.absorb(unit, self):
+		emit_event(&"shield_blocked", {"unit": unit, "amount": amount, "pos": unit.pos})
+		if source != null and source.is_player and boss_shield.knockback > 0:
+			pending_pushes.append({"unit": source, "from": unit.pos, "tiles": boss_shield.knockback, "impact": boss_shield.impact_damage})
+		return
 	if unit.shield > 0:
 		var blocked := mini(unit.shield, amount)
 		unit.shield -= blocked
@@ -261,6 +290,162 @@ func damage_unit(unit: Unit, amount: int, source: Unit = null) -> void:
 	if hit_by_player and unit.is_alive() and rules.damage_alerts_enemies:
 		alert(unit)
 	emit_event(&"damaged", {"unit": unit, "amount": amount, "pos": unit.pos, "source": source})
+
+
+## Carries out the pushes of the attack that just ended (see pending_pushes).
+func resolve_pushes() -> void:
+	var pushes := pending_pushes.duplicate()
+	pending_pushes.clear()
+	for push: Dictionary in pushes:
+		push_away(push.unit, push.from, push.tiles, int(push.get("impact", 0)))
+
+
+## Pushes `unit` up to `tiles` tiles straight away from `from`: along the
+## axis it is farther off on, diagonally when both are equal. It stops before
+## anything that blocks or holds a unit. A tile with fall damage (an abyss)
+## hurts it instead, and it stays. Slammed into a wall, a pillar or the room
+## edge before the push is done, it takes `impact` damage.
+func push_away(unit: Unit, from: Vector2i, tiles: int, impact := 0) -> void:
+	push_along(unit, push_direction(from, unit.pos), tiles, impact)
+
+
+## Like push_away(), in a fixed direction.
+func push_along(unit: Unit, dir: Vector2i, tiles: int, impact := 0) -> void:
+	if dir == Vector2i.ZERO or not unit.is_alive() or tiles <= 0:
+		return
+	var start := unit.pos
+	var path := push_preview(unit.pos, dir, tiles)
+	for pos: Vector2i in path.tiles:
+		unit.pos = pos
+		if unit.is_player:
+			trail.append(pos)
+		run_tile_effects(tile_at(pos).on_enter, unit, pos)
+	if unit.pos != start:
+		emit_event(&"pushed", {"unit": unit, "from": start, "to": unit.pos})
+	if path.falls != NO_TILE:
+		emit_event(&"fell", {"unit": unit, "pos": path.falls})
+		damage_unit(unit, tile_at(path.falls).fall_damage)
+	elif path.slams != NO_TILE and impact > 0:
+		emit_event(&"slammed", {"unit": unit, "pos": unit.pos, "against": path.slams, "amount": impact})
+		damage_unit(unit, impact)
+
+
+## Where a push of `tiles` tiles from `from` in `dir` ends, without changing
+## anything: {tiles: the tiles passed (the last is where it ends), falls:
+## an abyss tile it would go over or NO_TILE, slams: the wall, pillar or
+## edge it would hit before the end or NO_TILE}. Units stop it without a slam.
+func push_preview(from: Vector2i, dir: Vector2i, tiles: int) -> Dictionary:
+	var passed: Array[Vector2i] = []
+	var out := {"tiles": passed, "falls": NO_TILE, "slams": NO_TILE}
+	var pos := from
+	for i in tiles:
+		var target := pos + dir
+		if not in_bounds(target):
+			out.slams = target
+			break
+		if unit_at(target) != null and target != from:
+			break
+		var tile := tile_at(target)
+		if tile.fall_damage > 0:
+			out.falls = target
+			break
+		if tile.blocks_movement:
+			out.slams = target
+			break
+		pos = target
+		passed.append(pos)
+	return out
+
+
+static func push_direction(from: Vector2i, to: Vector2i) -> Vector2i:
+	var d := to - from
+	if d == Vector2i.ZERO:
+		return d
+	if absi(d.x) > absi(d.y):
+		return Vector2i(signi(d.x), 0)
+	if absi(d.y) > absi(d.x):
+		return Vector2i(0, signi(d.y))
+	return Vector2i(signi(d.x), signi(d.y))
+
+
+## A new enemy of type `def` on `pos`, aware of the player (it was called
+## in by a boss). Returns it, or null if the tile is taken or blocked.
+func spawn_enemy(def: EnemyDef, pos: Vector2i) -> Unit:
+	if def == null or not in_bounds(pos) or tile_at(pos).blocks_movement or unit_at(pos) != null:
+		return null
+	var unit := RoomLoader.make_enemy(def, pos)
+	enemies.append(unit)
+	alert(unit)
+	emit_event(&"spawned", {"unit": unit, "pos": pos})
+	return unit
+
+
+## An attack hit the tile at `pos`: a tile that breaks after some hits counts
+## it, and becomes its `broken_into` tile type on the last one.
+func hit_tile(pos: Vector2i) -> void:
+	if not in_bounds(pos) or tile_at(pos).breaks_after_hits <= 0:
+		return
+	var tile := tile_at(pos)
+	tile_hits[pos] = int(tile_hits.get(pos, 0)) + 1
+	if tile_hits[pos] < tile.breaks_after_hits:
+		emit_event(&"tile_cracked", {"pos": pos})
+		return
+	tile_hits.erase(pos)
+	var broken := tile_type(tile.broken_into)
+	if broken != null:
+		set_tile(pos, broken)
+	emit_event(&"tile_broke", {"pos": pos})
+	_daze_bosses_marking(pos)
+
+
+## A boss whose weak pillar (BossBehavior.weak_pillar) was at `pos` is dazed:
+## its marked attack is called off and it waits for the player's hit.
+func _daze_bosses_marking(pos: Vector2i) -> void:
+	for e in enemies:
+		var parts := e.def.behavior as BossBehavior if e.is_alive() and e.def != null else null
+		if parts == null or not parts.weak_pillar or parts.marked_pillar(e) != pos:
+			continue
+		e.memory.erase(BossBehavior.MARKED)
+		e.memory[BossBehavior.DAZED] = true
+		e.memory[BossBehavior.ARMED] = -1
+		UnitActions.clear_telegraph(e)
+		emit_event(&"dazed", {"unit": e, "pos": e.pos})
+
+
+## The tile type with `id` (any type the room knows), or null.
+func tile_type(id: StringName) -> TileDef:
+	for tile: TileDef in tile_types.values():
+		if tile != null and tile.id == id:
+			return tile
+	return null
+
+
+## In a main boss's chamber the whole room is known from the start and the
+## boss is aware of the player: the fight begins at once.
+func reveal_main_boss() -> void:
+	var boss := main_boss()
+	if boss == null:
+		return
+	for y in height:
+		for x in width:
+			seen_tiles[Vector2i(x, y)] = true
+	alert(boss)
+	var parts := boss.def.behavior as BossBehavior
+	if parts != null and parts.weak_pillar and parts.marked_pillar(boss) == NO_TILE:
+		parts.mark_pillar(boss, self)
+
+
+## The living main boss of this room, or null.
+func main_boss() -> Unit:
+	for e in enemies:
+		if e.is_alive() and e.def != null and e.def.is_main_boss():
+			return e
+	return null
+
+
+## True while a main boss is alive: its chamber's exit does not open.
+func exit_sealed() -> bool:
+	return enemies.any(func(e: Unit) -> bool: return e.is_alive() and e.def != null and e.def.is_main_boss())
 
 
 func stun_unit(unit: Unit, turns: int) -> void:
@@ -286,6 +471,14 @@ func remove_dead_enemies() -> void:
 	for e in enemies.duplicate():
 		if not e.is_alive():
 			enemies.erase(e)
+			if e.def != null and e.def.is_boss():
+				defeated_bosses.append(e.def)
+			var parts := e.def.behavior as BossBehavior if e.def != null else null
+			if parts != null and parts.followers_stunned_on_death > 0:
+				for other in enemies:
+					if other.is_alive():
+						stun_unit(other, parts.followers_stunned_on_death)
+				emit_event(&"followers_scattered", {"unit": e})
 			emit_event(&"died", {"unit": e, "pos": e.pos})
 
 

@@ -48,8 +48,6 @@ func make_room(context: RoomContext) -> String:
 	if obstacle != "":
 		push_warning("GeneratedRoomSource: %s" % [obstacle])
 		return _fallback_room(context)
-	if context.is_last_room and not _has_boss(context):
-		push_warning("GeneratedRoomSource: no enemy type for boss rooms has a threat, the last room gets no boss")
 	for attempt in max_attempts:
 		var generation := generate(context, attempt)
 		last_attempts = attempt + 1
@@ -108,16 +106,9 @@ func _obstacle(context: RoomContext) -> String:
 		if context.tile_symbol(tile_id) == "":
 			return "no tile type has the id %s" % [tile_id]
 	for enemy in context.content.enemies:
-		if enemy != null and enemy.threat > 0 and not enemy.boss_room_only:
+		if enemy != null and enemy.threat > 0 and not enemy.is_boss():
 			return ""
-	return "no enemy type outside boss rooms has a threat"
-
-
-func _has_boss(context: RoomContext) -> bool:
-	for enemy in context.content.enemies:
-		if enemy != null and enemy.threat > 0 and enemy.boss_room_only:
-			return true
-	return false
+	return "no enemy type that is not a boss has a threat"
 
 
 func _fallback_room(context: RoomContext) -> String:
@@ -248,21 +239,15 @@ func _enemy_demands(generation: RoomGeneration) -> Array[RoomGeneration.Demand]:
 	var context := generation.context
 	var rng := generation.rng
 	var budget := enemy_budget(context.room_number)
-	var bosses: Array[EnemyDef] = []
 	var regulars: Array[EnemyDef] = []
 	for enemy in context.content.enemies:
-		if enemy == null or enemy.threat <= 0:
-			continue
-		if enemy.boss_room_only:
-			bosses.append(enemy)
-		else:
+		if enemy != null and enemy.threat > 0 and not enemy.is_boss():
 			regulars.append(enemy)
 
 	var chosen: Array[EnemyDef] = []
-	if context.is_last_room and not bosses.is_empty():
-		var boss: EnemyDef = bosses[rng.randi_range(0, bosses.size() - 1)]
-		chosen.append(boss)
-		budget -= boss.threat
+	if context.boss != null:
+		chosen.append(context.boss)
+		budget -= context.boss.threat
 	while true:
 		var affordable: Array[EnemyDef] = []
 		for enemy in regulars:

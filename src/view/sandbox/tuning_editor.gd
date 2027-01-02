@@ -89,6 +89,6 @@ func _fill(parent: VBoxContainer, res: Resource) -> int:
 
 
 ## Abilities and moves have their own tabs; pickup contents are not editable
-## yet.
+## yet. An enemy type a boss calls in has its own section already.
 func _is_tunable(res: Resource) -> bool:
-	return not (res is AbilityDef or res is MoveDef or res is ClassDef or res is WeaponDef or res is TilePickupEffect)
+	return not (res is AbilityDef or res is MoveDef or res is ClassDef or res is WeaponDef or res is TilePickupEffect or res is EnemyDef)

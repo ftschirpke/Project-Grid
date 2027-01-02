@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/enemies/behaviors/boss_behavior.gd" id="2"]
+[ext_resource type="Script" path="res://src/core/enemies/behaviors/chase_behavior.gd" id="3"]
+[ext_resource type="Script" path="res://src/core/enemies/behaviors/wander_behavior.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/boss_attack.gd" id="5"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/summon_attack.gd" id="6"]
+[ext_resource type="Resource" path="res://data/enemies/chaser.tres" id="7"]
+
+[sub_resource type="Resource" id="chase"]
+script = ExtResource("3")
+damage = 2
+attack_after_move = true
+avoid_hazards = true
+
+[sub_resource type="Resource" id="howl"]
+script = ExtResource("6")
+minion = ExtResource("7")
+count = 3
+min_distance = 3
+max_distance = 7
+
+[sub_resource type="Resource" id="behavior"]
+script = ExtResource("2")
+base = SubResource("chase")
+attacks = Array[ExtResource("5")]([SubResource("howl")])
+followers_stunned_on_death = 2
+
+[sub_resource type="Resource" id="idle"]
+script = ExtResource("4")
+leash = 3
+rest_steps = 2
+avoid_hazards = true
+
+[resource]
+script = ExtResource("1")
+id = &"pack_alpha"
+display_name = "Pack Alpha"
+symbol = "L"
+color = Color(0.82, 0.06, 0.17, 1)
+max_health = 5
+sight_range = 6.0
+pursuit_steps = 3
+behavior = SubResource("behavior")
+idle = SubResource("idle")
+threat = 8
+boss = 1

@@ -372,6 +372,124 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   saw the player. Unaware it patrols 3 stops within 3 steps of the exit.
 - **[Default] (2027-01-01)** The countdown to a slam only runs while the player is within
   3 walking steps (`slam_range`).
+- **[Decided] (2027-01-02)** Bosses come in two kinds (`EnemyDef.boss`). **Mini bosses**
+  are strong enemies at the end of a normal generated room; the exit stays open, but
+  beating one moves every rolled rarity of that room's reward one step rarer
+  (`RewardTable.boss_tiers_up`). **Main bosses** get their own chamber with a sealed exit
+  (not built yet); their symbol stands on the exit tiles of the room before.
+- **[Decided] (2027-01-02)** Rooms 1 and 2 of a run end with a mini boss, room 3 with a
+  main boss. The run's **boss plan** (`GameConfig.boss_plan`, editable in the sandbox)
+  names the boss of each room by enemy id. The boss of today is now called the **Warden**
+  (a mini boss).
+- **[Decided] (2027-01-02)** A plan entry can also be **random mini** or **random main**
+  (`@mini`, `@main`): a boss of that kind from the run's seed, one the run has not met yet
+  while there are others. **[Default]** The shipped plan is random mini, random mini,
+  random main, so a run meets two different mini bosses and one main boss.
+- **[Decided] (2027-01-02)** A boss is built from parts: a behaviour for between attacks
+  (the Warden: a guard) plus a list of telegraphed attacks (`BossAttack`). Each attack
+  counts down while the player is in its reach, marks its tiles, and hits them on the
+  boss's next action; the first attack due in the list wins. **[Default]** Two kinds so
+  far: **slam** (the square around the boss, `radius`, `reach` in walking steps) and
+  **line** (a beam along the player's row or column, up to `reach` tiles or a wall).
+  Every attack has `interval` and `damage`.
+- **[Decided] (2027-01-02)** The first main boss is the **Death Belladonna** (Jakob's design,
+  first called "Totenglocke", renamed 2027-01-02): a bell on a platform over the abyss.
+  Reworked after the first playtest (it felt static): it now **moves** one tile per action
+  (`AlignBehavior`) towards a spot from which its push would slam the player into a
+  pillar or throw them over the abyss, else into line with the player. After each strike
+  its next action is such a step (`moves_after_strike`), so it moves even when an attack
+  is always due.
+  - **Shield** (`BossShield`, one charge): swallows a hit whole and throws the player
+    **2 tiles** away (after the attack, so the rest of it lands where aimed); back after 3
+    player moves from the break. A pulsing blue bubble shows it.
+  - **Toll**: the 3x3 around it the moment the player stands next to it, 2 damage.
+  - **Shockwave** (`ShockwaveAttack`): as soon as the player is within 4 tiles towards it,
+    3 lanes wide, it marks the wave; then 1 damage and a push of **3 tiles**. The marking
+    shows where the player would land.
+  - **Sound wave** (line attack): the moment the player is in its row or column, 2 to 8
+    tiles away, 1 damage. Pillars block it.
+  - **Slams**: thrown into a wall, pillar or the room edge before a push is done costs
+    **2 damage** (all of its pushes).
+- **[Decided] (2027-01-02)** A push onto the **abyss** (tile `fall_damage`) costs 1 health
+  and the player stays at the edge; nobody walks onto the abyss.
+- **[Decided] (2027-01-02)** A main boss brings its **chamber** (`EnemyDef.chamber`, a room
+  file) instead of a generated room; its exit is **sealed** while it lives (drawn crossed
+  out). The exit tiles of the room before carry the boss's **symbol** on their usual
+  colour, and hovering one names the boss. **[Default]** The symbols are placeholders
+  (`EnemyDef.sigil`: the Death Belladonna a bell); every boss gets its own art later.
+- **[Decided] (2027-01-02)** As its shield returns the Death Belladonna rings: the 3x3 around it
+  is marked on its last action before the shield is back, then everyone there is pushed
+  two tiles away, with slams (`ShieldRingAttack`). Above half health the ring only pushes, so the
+  player learns it safely; from half health on (phase 2) it also deals 1 damage.
+- **[Decided] (2027-01-02)** **Battering Ram** (mini boss, German working title
+  "Rammbock", after Oskar's idea): chases; when the player stands in its row or column
+  within 4 tiles it marks a **charge** (`ChargeAttack`) and runs it on its next action,
+  2 damage to whoever is in the way (it stops there). Dodged, it runs into the wall or the
+  room edge: stunned for 2 actions, double damage meanwhile. **[Open]** A generator rule
+  that promises pillars near it; walls are common enough for now.
+- **[Decided] (2027-01-02)** **Pack Alpha** (mini boss, German working title "Rudel", after
+  Oskar's ambush idea): the first time it acts on the player it howls and three chasers
+  come running from different sides, 3 to 7 steps from the player (`SummonAttack`). It
+  chases and bites for 2. When it falls, every other enemy skips two actions
+  (`followers_stunned_on_death`). **[Open]** The ambush around an exit in the middle of the
+  room needs a generator rule; for now the alpha guards the exit like every boss.
+- **[Decided] (2027-01-02)** **Mirror Shade** (mini boss, German working title "Spiegel"):
+  walks the player's moves of each turn mirrored left to right (`MirrorBehavior`), into
+  hazards too, so the player can steer it. Every ability the player fires is marked again
+  around the shade, mirrored, and hits for 1 on its next action (`EchoAttack`).
+- **[Decided] (2027-01-02)** **The Eye** (main boss, German working title "Das Auge"). Reworked
+  after the first playtest (it was beaten in moments and the pillars were decoration):
+  a fight about lines of sight.
+  - **Order:** it waits until the player comes close, **blinks** first, and only a blink
+    unlocks the next gaze (`primes`, `needs_priming`): blink, gaze, open, blink, ... A
+    player who stays away is not attacked, but cannot hurt it either.
+  - **Gaze** (`GazeAttack`, right after each blink): it marks every tile it can see in the
+    half of the room towards the player, its own row or column included (180 degrees);
+    the shadows behind pillars stay free. Worked out on the chamber: the half hits 46% of
+    the room, and from 40% of the tiles in sight only a shadow can be reached in time (a
+    quarter hit 24%, and almost everyone could just step aside). It winds up for a whole action (`windup` 2: drawn faint, then full) and
+    strikes on the action after that, so the player has four moves to reach a shadow;
+    everyone still in sight takes 2 damage.
+  - A pillar that shelters the player from a gaze **cracks**, the second time it
+    crumbles, so the player has to move from pillar to pillar.
+  - **Weak pillar** (`weak_pillar`): it always marks one standing pillar the player can
+    hide behind (framed in its colour, with its symbol). Hits glance off it (blue
+    bubble) until the marked pillar breaks, which happens when the player shelters behind
+    it from two gazes. Then it is **dazed**: it does nothing and takes every hit the
+    player lands in their next turn; on its next action its guard is back and it marks
+    another pillar. This replaced a window of 3 open moves after each gaze: from a shadow
+    it took at least 6 moves (7 on average) to reach the Eye. It keeps watching when it
+    cannot see the player.
+  - **Blink**: whoever stands next to it is pushed 2 tiles away, 2 damage on a slam; it
+    does not open the eye, so camping next to it does not pay.
+  - **Phase 2** (from half health): the gaze covers three quarters of the room (270
+    degrees: 65% of the room, a shadow the only way out from 54% of the tiles in sight),
+    and after each gaze the 3 pillars nearest to the player crack (`PillarCrackAttack`).
+    From no tile is a gaze unavoidable.
+  - Chamber 15x15: three free tiles around the Eye in every direction, then a ring of 8
+    pillars and 4 more near the walls; 6 health. A main boss's telegraph shows on every known tile of its chamber.
+- **[Decided] (2027-01-02)** **Patchwork** (main boss, German working title "Flickwerk",
+  after Oskar's Frankenstein idea): stands on a raised platform over the abyss, reached
+  over two bridges. It throws a **gnome** at the tile the player stands on (1 damage, the
+  gnome lands there and chases; `ThrowAttack`). The gnomes come out of two **gnome cages**
+  (enemies with 2 health): each cage broken adds an action between throws, with none left
+  it throws plain boulders (1 damage, every 4 actions). Between throws it walks its
+  platform and strikes a player next to it for 2, but never steps onto a bridge
+  (`FencedChaseBehavior`). From half health the bridges (three tiles long) fall
+  (`CollapseAttack`): it first throws the player down into the middle of the arena (no
+  damage), then **leaps** after them onto the 3x3 around them (2 damage, lands next to
+  them, then rests one action; `LeapAttack`). **[Default]** It takes one tile, not 2x2 as
+  in the mockup: units are one tile for now.
+- **[Decided] (2027-01-02)** A boss shows a **health bar** above the board (a
+  tick at half health where phase 2 begins): a main boss from the start, a mini boss once
+  seen. It sits centred over the board, under the move arrows, so it never covers the
+  board. A main
+  boss's chamber is known from the start and the boss is aware of the player at once;
+  the boss is drawn even in the fog, and so are fixed objects like cages.
+- **[Decided] (2027-01-02)** The sandbox has a **Bosses** tab: the boss plan per room,
+  and per enemy type whether it is a boss (none, mini, main), its numbers, what it does
+  between attacks, its shield and its attacks (add, remove, tune). A new kind of attack is a script
+  plus one line in the tab; its numbers show up by themselves.
 
 ### 8.4 Turret (ranged, 2027-01-01)
 - **[Decided]** Never moves. **[Default]** Fires like the shooter (same projectile, once
@@ -702,7 +820,8 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
   of them start 8 or more walking steps from the player. The others may be closer, never
   adjacent, and the player never takes damage at the start that they cannot prevent.
   Some enemies start in the fog.
-- **[Decided]** The last room of a run is a boss room.
+- **[Decided]** The last room of a run is a boss room. (2027-01-02: every room has the
+  boss the boss plan names, see 8.3.)
 - **[Decided]** Works for any room size; a random size within a range later. **[Default]**
   12x12 for now (2027-01-02, was 16x16): on trial, as running to the exit was too easy.
   Size does not depend on the length of the run.
@@ -714,8 +833,9 @@ the rules were tuned in are kept outside the repo (developer notes of 2026-12-28
 - **[Default]** Threat: chaser 2, turret 3, kiter 4, boss 8, shooter 0
   (`EnemyDef.threat`, 0 = never generated). Budget 10, plus 4 per room after the first, at most 26 and at most 20 per
   100 tiles of the room.
-- **[Default]** Boss room: the same generator, one boss (`boss_room_only`) near the exit,
-  the rest of the budget in other enemies. An endless run has no boss room.
+- **[Default]** Boss rooms: the same generator, the planned boss near the exit, the rest
+  of the budget in other enemies. Bosses are never drawn as regular enemies. An endless
+  run follows the plan as far as it goes.
 - **[Default]** 1 or 2 pickup tiles per room, 6 or more steps from the start. Hazard and
   slow terrain in small patches, 2 to 6 and up to 5 tiles, the same in every room.
 - **[Default]** Walls grow from a few seeds into straight segments and mostly keep off

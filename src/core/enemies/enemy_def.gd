@@ -4,6 +4,11 @@ extends Resource
 ## New enemy types are new .tres files in data/enemies; attack parameters live
 ## on the behaviour.
 
+## What kind of boss the type is. Bosses stay out of the regular enemy draw of
+## generated rooms and come in through the run's boss plan (GameConfig.boss_plan):
+## mini bosses at the end of a normal room, main bosses in the last room.
+enum BossKind { NONE, MINI, MAIN }
+
 const RENAMED_PROPERTIES := {&"activation_range": &"sight_range"}
 
 @export var id: StringName
@@ -17,7 +22,30 @@ const RENAMED_PROPERTIES := {&"activation_range": &"sight_range"}
 @export var behavior: EnemyBehavior
 @export var idle: EnemyBehavior
 @export_range(0, 99) var threat := 0
-@export var boss_room_only := false
+@export var boss := BossKind.NONE
+## Main bosses: the room file of their chamber, played instead of a
+## generated room when the boss plan puts them into a room.
+@export_file("*.txt") var chamber := ""
+## Placeholder symbol drawn on the exit of the room before a main boss
+## (see DrawUtil.boss_sigil), e.g. &"bell".
+@export var sigil := &""
+## How the board draws this enemy instead of a plain box (DrawUtil), e.g.
+## &"cage"; empty for the box.
+@export var look := &""
+
+
+func is_boss() -> bool:
+	return boss != BossKind.NONE
+
+
+func is_main_boss() -> bool:
+	return boss == BossKind.MAIN
+
+
+## The shield of a boss, or null.
+func boss_shield() -> BossShield:
+	var parts := behavior as BossBehavior
+	return parts.shield if parts != null else null
 
 
 func decide(unit: Unit, state: GameState) -> UnitAction:
@@ -36,7 +64,12 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 
 
 # Saved designs from before the rename still store the old property names.
+# `boss_room_only` became `boss`: the one boss there was is now a mini boss.
 func _set(property: StringName, value: Variant) -> bool:
+	if property == &"boss_room_only":
+		if value:
+			boss = BossKind.MINI
+		return true
 	if not RENAMED_PROPERTIES.has(property):
 		return false
 	set(RENAMED_PROPERTIES[property], value)

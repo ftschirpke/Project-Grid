@@ -85,3 +85,50 @@ static func item_tile(ci: CanvasItem, rect: Rect2, color: Color, kind: StringNam
 	ci.draw_rect(rect, color)
 	kind_glyph(ci, rect, kind)
 	ci.draw_rect(rect, Color.BLACK, false, 1.5)
+
+
+## Placeholder symbol of a main boss, drawn into `rect` (on the exit of the
+## room before its chamber). Each boss will get its own art; until then
+## `sigil` picks a simple shape: &"bell", anything else a crown.
+static func boss_sigil(ci: CanvasItem, rect: Rect2, sigil: StringName, color: Color) -> void:
+	var p := func(x: float, y: float) -> Vector2: return rect.position + Vector2(x, y) * rect.size
+	var outline := Color(0.08, 0.06, 0.02)
+	if sigil == &"bell":
+		var bell := PackedVector2Array([p.call(0.5, 0.1), p.call(0.66, 0.16), p.call(0.74, 0.34), p.call(0.76, 0.6),
+				p.call(0.9, 0.74), p.call(0.1, 0.74), p.call(0.24, 0.6), p.call(0.26, 0.34), p.call(0.34, 0.16)])
+		ci.draw_colored_polygon(bell, color)
+		bell.append(bell[0])
+		ci.draw_polyline(bell, outline, maxf(1.5, rect.size.x * 0.05))
+		ci.draw_circle(p.call(0.5, 0.84), rect.size.x * 0.08, color)
+		ci.draw_arc(p.call(0.5, 0.84), rect.size.x * 0.08, 0.0, TAU, 16, outline, maxf(1.0, rect.size.x * 0.04))
+		return
+	if sigil == &"eye":
+		var eye := PackedVector2Array()
+		for i in 17:
+			var t := float(i) / 16.0
+			eye.append(p.call(0.08 + 0.84 * t, 0.5 - 0.3 * sin(PI * t)))
+		for i in range(15, 0, -1):
+			var t := float(i) / 16.0
+			eye.append(p.call(0.08 + 0.84 * t, 0.5 + 0.3 * sin(PI * t)))
+		ci.draw_colored_polygon(eye, Color(0.96, 0.94, 0.88))
+		eye.append(eye[0])
+		ci.draw_polyline(eye, outline, maxf(1.5, rect.size.x * 0.05))
+		ci.draw_circle(p.call(0.5, 0.5), rect.size.x * 0.17, color)
+		ci.draw_circle(p.call(0.5, 0.5), rect.size.x * 0.07, outline)
+		return
+	if sigil == &"patch":
+		var head := Rect2(p.call(0.2, 0.14), rect.size * Vector2(0.6, 0.72))
+		ci.draw_rect(head, color)
+		ci.draw_rect(Rect2(head.position, Vector2(head.size.x, head.size.y * 0.22)), outline)
+		ci.draw_rect(head, outline, false, maxf(1.5, rect.size.x * 0.05))
+		var stitch_y := head.position.y + head.size.y * 0.75
+		ci.draw_line(Vector2(head.position.x + head.size.x * 0.12, stitch_y), Vector2(head.end.x - head.size.x * 0.12, stitch_y), outline, maxf(1.0, rect.size.x * 0.04))
+		for i in 4:
+			var x := head.position.x + head.size.x * (0.2 + 0.2 * i)
+			ci.draw_line(Vector2(x, stitch_y - rect.size.y * 0.06), Vector2(x, stitch_y + rect.size.y * 0.06), outline, maxf(1.0, rect.size.x * 0.04))
+		return
+	var crown := PackedVector2Array([p.call(0.12, 0.78), p.call(0.12, 0.3), p.call(0.32, 0.52), p.call(0.5, 0.2),
+			p.call(0.68, 0.52), p.call(0.88, 0.3), p.call(0.88, 0.78)])
+	ci.draw_colored_polygon(crown, color)
+	crown.append(crown[0])
+	ci.draw_polyline(crown, outline, maxf(1.5, rect.size.x * 0.05))

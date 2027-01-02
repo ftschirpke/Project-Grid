@@ -24,6 +24,11 @@ func _init(rules: GameRules) -> void:
 	_rules = rules
 
 
+## The moves of the current turn so far (a running step's move included).
+func turn_moves() -> Array[Vector2i]:
+	return moves.slice(_turn_start)
+
+
 ## Steps the player takes before the world reacts once.
 func turn_length() -> int:
 	return maxi(1, _rules.player_moves_per_turn)

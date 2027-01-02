@@ -19,7 +19,7 @@ const TEST_TIMEOUT_MS := 10000
 const PHASE_TIMEOUT_MS := 1500
 const PARTS: Array[String] = ["AbilityPanel", "MoveIndicator", "BoardView", "HotBar", "SidePanel"]
 const LIST_TABS := {"Classes": &"classes", "Moves": &"moves", "Weapons": &"weapons", "Abilities": &"abilities"}
-const TABS: Array[String] = ["Map", "Classes", "Moves", "Weapons", "Abilities", "Numbers"]
+const TABS: Array[String] = ["Map", "Classes", "Moves", "Weapons", "Abilities", "Bosses", "Numbers"]
 const START := Vector2i.ZERO
 const WAY_TO_EXIT: Array[Key] = [KEY_D, KEY_D, KEY_D, KEY_D, KEY_D, KEY_S, KEY_S, KEY_S, KEY_S]
 const KEY_INTO_WALL := KEY_A
@@ -199,6 +199,11 @@ func _open(tab: String) -> void:
 	await user.open_tab(tab)
 
 
+## The board's top edge in the move indicator's coordinates.
+func _board_top_in_indicator() -> float:
+	return _board().board_rect().position.y + _board().global_position.y - _indicator().global_position.y
+
+
 func _check_every_part_shows_the_game() -> void:
 	for part in PARTS:
 		check(user.first(part).get(&"game") == main.game, "the %s shows the running game" % part)
@@ -298,9 +303,13 @@ func test_window_shows_the_running_game() -> void:
 	eq(_controls_outside_window(), "", "everything fits the window")
 	_check_every_part_shows_the_game()
 	eq(_indicator().arrow_rects().size(), 2, "one arrow per move of the turn")
-	check(_indicator().get_global_rect().end.y <= _board().get_global_rect().position.y, "the arrows sit above the board")
 	var arrows := _indicator().arrow_rects()
-	check(Rect2(Vector2.ZERO, _indicator().size).encloses(arrows[0].merge(arrows[-1])), "the arrows fit their row")
+	var arrow_row := arrows[0].merge(arrows[-1])
+	var board_top := _board_top_in_indicator()
+	check(arrow_row.end.y <= board_top, "the arrows sit above the board")
+	check(board_top - arrow_row.end.y <= 30.0, "close to it, not up at the window's top")
+	check(arrow_row.position.x >= 0.0 and arrow_row.end.x <= _indicator().size.x, "the arrows fit their row")
+	check(_indicator().boss_bar_rect() == Rect2(), "no boss seen yet: no health bar")
 	eq(_board().previews.size(), 4, "a preview per step")
 	eq(_side().previews.size(), 4, "also in the status column")
 
@@ -1353,3 +1362,48 @@ func test_numbers_stay_in_their_range() -> void:
 	eq(_design().player.max_health, 1, "not below the lowest")
 	await user.set_number(["Player", "Max Classes"], "50")
 	eq(_design().player.max_classes, 4, "not above the highest")
+
+
+## Turns the test content's dummy into a boss of `kind` in the Bosses tab.
+func _make_dummy_a_boss(kind: EnemyDef.BossKind) -> EnemyDef:
+	await _open("Bosses")
+	var dummy: EnemyDef = _design().enemy_by_symbol("d")
+	var editor := user.first("BossEditor") as BossEditor
+	editor.set_kind(dummy, kind)
+	editor.refresh()
+	editor.changed.emit()
+	await user.wait()
+	return dummy
+
+
+func test_main_boss_health_bar_sits_over_the_board() -> void:
+	await _start()
+	await _make_dummy_a_boss(EnemyDef.BossKind.MAIN)
+	await user.press("Close and play")
+	var bar := _indicator().boss_bar_rect()
+	var arrows := _indicator().arrow_rects()
+	check(bar.size.x > 100.0, "a main boss shows its health bar at once")
+	check(arrows[0].end.y < bar.position.y and bar.end.y <= _board_top_in_indicator(), "under the arrows, above the board")
+	check(_board_top_in_indicator() - bar.end.y <= 20.0, "close to the board")
+	var board := _board().board_rect()
+	var board_middle := board.get_center().x + _board().global_position.x - _indicator().global_position.x
+	check(absf(bar.get_center().x - board_middle) < 1.0, "centred over the board")
+	check(_state().exit_sealed(), "and its exit is sealed")
+
+
+func test_bosses_tab_plans_rooms_and_edits_bosses() -> void:
+	await _start()
+	var dummy := await _make_dummy_a_boss(EnemyDef.BossKind.MINI)
+	check(dummy.is_boss() and dummy.behavior is BossBehavior, "an enemy made a boss gets boss parts")
+	var pickers := user.shown("OptionButton").filter(func(node: Node) -> bool: return String(node.name).begins_with("Room"))
+	check(not pickers.is_empty(), "a boss picker per room of the run")
+	if pickers.is_empty():
+		return
+	var first_room := pickers[0] as OptionButton
+	first_room.select(first_room.item_count - 1)
+	first_room.item_selected.emit(first_room.item_count - 1)
+	eq(_design().plan_entry(1), dummy.id, "the new boss can be planned for room 1")
+	await user.press("+ Line attack")
+	var attacks: Array = (dummy.behavior as BossBehavior).attacks
+	check(attacks.size() == 1 and attacks[0] is LineAttack, "+ Line attack gives it a line attack")
+	eq(_controls_outside_window(), "", "the bosses tab fits the window")

@@ -7,7 +7,7 @@ extends RoomRule
 
 func weight(_grid: PossibilityGrid, pos: Vector2i, symbol: String, generation: RoomGeneration) -> float:
 	var enemy := generation.enemy_of(symbol)
-	if enemy == null or not enemy.boss_room_only:
+	if enemy == null or not enemy.is_boss():
 		return 1.0
 	if not generation.exit_distance.has(pos):
 		return elsewhere_weight
