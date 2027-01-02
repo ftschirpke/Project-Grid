@@ -17,6 +17,7 @@ const GAZED_AT := "gazed_at"
 func _init() -> void:
 	interval = 2
 	damage = 2
+	windup = 2
 
 
 ## The eye sees the whole room: it always looks.

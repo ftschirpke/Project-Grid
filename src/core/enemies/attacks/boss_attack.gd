@@ -17,6 +17,9 @@ extends Resource
 
 ## A strike of this attack opens the boss up (see BossBehavior.exposed_moves).
 @export var opens_boss := true
+## Boss actions from marking the tiles to the strike: 1 strikes on the next
+## action, 2 leaves a whole extra action to get away (a big attack).
+@export_range(1, 5) var windup := 1
 
 
 func usable(unit: Unit) -> bool:

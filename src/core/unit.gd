@@ -26,6 +26,9 @@ var telegraph_damage := 0
 var telegraph_push := 0
 var telegraph_push_dir := Vector2i.ZERO
 var telegraph_impact := 0
+## Actions this unit still waits before its telegraphed attack strikes (0:
+## on its next action).
+var telegraph_wait := 0
 ## Progress of a multi-step move into slow terrain.
 var wade_target := GameState.NO_TILE
 var wade_progress := 0

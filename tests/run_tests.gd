@@ -1510,6 +1510,19 @@ func test_eye_keeps_watching_and_blinks_off_who_stands_next_to_it() -> void:
 	eq([game.state.tile_hits.get(Vector2i(5, 3), 0), game.state.tile_hits.get(Vector2i(6, 3), 0), game.state.tile_hits.get(Vector2i(0, 0), 0)], [1, 1, 1], "in phase 2 the pillars nearest to the player crack after each gaze")
 
 
+func test_gaze_winds_up_for_a_whole_action() -> void:
+	var gaze := GazeAttack.new()
+	gaze.interval = 1
+	var game := boss_game(".......\n...Y...\n.......\n..P....", [gaze] as Array[BossAttack])
+	var eye := game.state.enemies[0]
+	stand_still(game)
+	check(not eye.telegraph.is_empty() and eye.telegraph_wait == 1, "the gaze is marked, one action still to wait")
+	stand_still(game)
+	eq([eye.telegraph.is_empty(), eye.telegraph_wait, game.state.player.hp], [false, 0, 99], "still winding up: no hit yet")
+	stand_still(game)
+	eq([eye.telegraph.is_empty(), game.state.player.hp], [true, 97], "then it strikes")
+
+
 func test_eye_plays_its_chamber() -> void:
 	var cfg: GameConfig = _shipped.duplicate()
 	cfg.rewards = null
@@ -1517,7 +1530,14 @@ func test_eye_plays_its_chamber() -> void:
 	cfg.rules = _shipped.rules.duplicate()
 	cfg.rules.rooms_per_run = 1
 	var game := Game.new(cfg)
-	eq([game.state.width, game.state.height, game.state.tile_at(Vector2i(2, 2)).id], [13, 13, &"pillar"], "the eye's chamber with its pillars")
+	eq([game.state.width, game.state.height, game.state.tile_at(Vector2i(3, 3)).id], [15, 15, &"pillar"], "the eye's chamber with its pillars")
+	var eye_pos := game.state.main_boss().pos
+	var free := true
+	for dy in range(-3, 4):
+		for dx in range(-3, 4):
+			var pos := eye_pos + Vector2i(dx, dy)
+			free = free and (pos == eye_pos or not game.state.tile_at(pos).blocks_movement)
+	check(free, "three free tiles around the eye in every direction")
 	check(game.state.exit_sealed() and game.state.enemies.any(func(e: Unit) -> bool: return e.def.id == &"eye"), "the eye seals the exit")
 
 

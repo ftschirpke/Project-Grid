@@ -439,7 +439,9 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   a fight about lines of sight.
   - **Gaze** (`GazeAttack`, every other action): it marks every tile it can see in the
     quarter of the room the player is in (a 90 degree cone); the shadows behind pillars
-    stay free. On its next action everyone still in sight takes 2 damage.
+    stay free. It winds up for a whole action (`windup` 2: drawn faint, then full) and
+    strikes on the action after that, so the player has four moves to reach a shadow;
+    everyone still in sight takes 2 damage.
   - A pillar that shelters the player from a gaze **cracks**, the second time it
     crumbles, so the player has to move from pillar to pillar.
   - After each gaze it is **open for 3 player moves** (`exposed_moves`); otherwise hits
@@ -448,8 +450,8 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
     does not open the eye, so camping next to it does not pay.
   - **Phase 2** (from half health): it gazes into the opposite quarter too, and after each
     gaze the 3 pillars nearest to the player crack (`PillarCrackAttack`).
-  - Chamber with 12 pillars spread evenly, so a shadow is at most two moves away; 8
-    health. A main boss's telegraph shows on every known tile of its chamber.
+  - Chamber 15x15: three free tiles around the Eye in every direction, then a ring of 8
+    pillars and 4 more near the walls; 8 health. A main boss's telegraph shows on every known tile of its chamber.
 - **[Decided] (2027-01-02)** **Patchwork** (main boss, German working title "Flickwerk",
   after Oskar's Frankenstein idea): stands on a raised platform over the abyss, reached
   over two bridges. It throws a **gnome** at the tile the player stands on (1 damage, the

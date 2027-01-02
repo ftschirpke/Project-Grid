@@ -12,6 +12,7 @@ static func clear_telegraph(unit: Unit) -> void:
 	unit.telegraph_push = 0
 	unit.telegraph_push_dir = Vector2i.ZERO
 	unit.telegraph_impact = 0
+	unit.telegraph_wait = 0
 
 class Move extends UnitAction:
 	var target: Vector2i
@@ -101,12 +102,15 @@ class Telegraph extends UnitAction:
 	var push_dir: Vector2i
 	var impact: int
 
-	func _init(marked_tiles: Array[Vector2i], amount := 0, push_tiles := 0, direction := Vector2i.ZERO, impact_damage := 0) -> void:
+	var wait: int
+
+	func _init(marked_tiles: Array[Vector2i], amount := 0, push_tiles := 0, direction := Vector2i.ZERO, impact_damage := 0, wait_actions := 0) -> void:
 		tiles = marked_tiles
 		damage = amount
 		push = push_tiles
 		push_dir = direction
 		impact = impact_damage
+		wait = wait_actions
 
 	func execute(unit: Unit, _state: GameState) -> void:
 		unit.telegraph = tiles
@@ -114,6 +118,7 @@ class Telegraph extends UnitAction:
 		unit.telegraph_push = push
 		unit.telegraph_push_dir = push_dir
 		unit.telegraph_impact = impact
+		unit.telegraph_wait = wait
 
 
 ## Run along marked tiles (a charge): hit whoever stands on the next one and

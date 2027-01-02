@@ -45,6 +45,10 @@ func is_exposed(unit: Unit, state: GameState) -> bool:
 
 func decide(unit: Unit, state: GameState) -> UnitAction:
 	var armed: int = unit.memory.get(ARMED, -1)
+	if armed >= 0 and unit.telegraph_wait > 0:
+		# Still winding up: the marked tiles stay, nothing else happens.
+		unit.telegraph_wait -= 1
+		return null
 	if armed >= 0:
 		unit.memory[ARMED] = -1
 		var attack: BossAttack = attacks[armed] if armed < attacks.size() else null
@@ -89,7 +93,7 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 			continue
 		unit.memory[key] = attack.interval_for(unit, state)
 		unit.memory[ARMED] = i
-		return UnitActions.Telegraph.new(marked, attack.damage_for(unit), attack.push_tiles(), attack.push_direction_for(unit, state), attack.impact_damage())
+		return UnitActions.Telegraph.new(marked, attack.damage_for(unit), attack.push_tiles(), attack.push_direction_for(unit, state), attack.impact_damage(), attack.windup - 1)
 
 	return base.decide(unit, state) if base != null else null
 

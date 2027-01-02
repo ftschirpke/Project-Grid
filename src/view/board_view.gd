@@ -441,8 +441,10 @@ func _draw_telegraphs(s: GameState) -> void:
 			if not s.is_visible(pos) and not (main_boss and s.is_seen(pos)):
 				continue
 			var rect := _rect(pos, inset)
-			draw_rect(rect, Color(color, 0.2))
-			draw_rect(rect, color, false, 3.0)
+			# Still winding up: fainter; the action before it strikes: full.
+			var charging := enemy.telegraph_wait > 0
+			draw_rect(rect, Color(color, 0.1 if charging else 0.2))
+			draw_rect(rect, Color(color, 0.45 if charging else 1.0), false, 2.0 if charging else 3.0)
 		if _surrounds(enemy.telegraph, enemy.pos) or not s.is_visible(enemy.pos):
 			continue
 		var nearest := enemy.telegraph[0]
