@@ -18,6 +18,7 @@ const ATTACK_KINDS := {
 	"Throw": preload("res://src/core/enemies/attacks/throw_attack.gd"),
 	"Leap": preload("res://src/core/enemies/attacks/leap_attack.gd"),
 	"Collapse": preload("res://src/core/enemies/attacks/collapse_attack.gd"),
+	"Shockwave": preload("res://src/core/enemies/attacks/shockwave_attack.gd"),
 }
 ## Labels of EnemyDef.BossKind, in its order.
 const KIND_NAMES: Array[String] = ["No boss", "Mini boss", "Main boss"]

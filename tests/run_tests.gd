@@ -1103,22 +1103,23 @@ func test_old_slam_settings_become_a_slam_attack() -> void:
 
 
 func test_boss_shield_swallows_a_hit_and_throws_the_player_back() -> void:
-	var game := quiet(".P.G.")
+	var game := quiet("...P.G.")
 	var state := game.state
+	state.player.hp = 9
 	var bell := state.enemies[0]
 	var shield := bell.def.boss_shield()
 	check(shield != null, "the death belladonna has a shield")
 	if shield == null:
 		return
-	eq([shield.charges, shield.recharge_moves, shield.knockback], [1, 3, 1], "one charge, back after 3 moves, pushes 1 tile")
+	eq([shield.charges, shield.recharge_moves, shield.knockback, shield.impact_damage], [1, 3, 2, 2], "one charge, back after 3 moves, throws 2 tiles, a slam costs 2")
 	var health := bell.hp
 	state.damage_unit(bell, 3, state.player)
 	eq(bell.hp, health, "the first hit is swallowed")
-	eq(state.player.pos, Vector2i(1, 0), "the push waits for the end of the attack")
+	eq(state.player.pos, Vector2i(3, 0), "the push waits for the end of the attack")
 	state.damage_unit(bell, 2, state.player)
 	eq(bell.hp, health - 2, "a second hit of the same attack lands")
 	state.resolve_pushes()
-	eq(state.player.pos, Vector2i(0, 0), "then the player is thrown one tile away from the boss")
+	eq([state.player.pos, state.player.hp], [Vector2i(1, 0), 9], "then the player is thrown two tiles away from the boss")
 	eq(shield.moves_until_back(bell, state), 3, "three moves until it is back")
 	state.step_count += 3
 	eq([shield.charges_left(bell, state), shield.moves_until_back(bell, state)], [0, 0], "during the third move it is still down, and after it shows as back")
@@ -1244,13 +1245,45 @@ func test_main_boss_seals_the_exit() -> void:
 func test_death_belladonna_tolls_close_and_sends_waves_far() -> void:
 	var belladonna: EnemyDef = load("res://data/enemies/death_belladonna.tres")
 	var parts := belladonna.behavior as BossBehavior
-	eq([belladonna.boss, belladonna.sigil, parts.base], [EnemyDef.BossKind.MAIN, &"bell", null], "a main boss with the bell symbol that stands still between attacks")
-	check(parts.attacks[0] is ShieldRingAttack and parts.attacks[1] is SlamAttack and parts.attacks[2] is LineAttack, "the shield ring first, then a toll around it, then a sound wave")
-	var game := quiet("P.....G")
-	var wave := parts.attacks[2] as LineAttack
-	eq(wave.in_reach(game.state.enemies[0], game.state), true, "6 tiles away in its row: the wave reaches")
-	var close := quiet("....P.G")
-	eq(wave.in_reach(close.state.enemies[0], close.state), false, "2 tiles away: too close for the wave")
+	eq([belladonna.boss, belladonna.sigil], [EnemyDef.BossKind.MAIN, &"bell"], "a main boss with the bell symbol")
+	check(parts.base is AlignBehavior, "it moves between attacks, lining up its pushes")
+	check(parts.attacks[0] is ShieldRingAttack and parts.attacks[1] is SlamAttack and parts.attacks[2] is ShockwaveAttack and parts.attacks[3] is LineAttack, "the shield ring first, then the toll, the shockwave and the sound wave")
+	var game := quiet("P.......G")
+	var wave := parts.attacks[3] as LineAttack
+	eq(wave.in_reach(game.state.enemies[0], game.state), true, "8 tiles away in its row: the wave reaches")
+	eq(wave.interval, 1, "in line, it marks the wave at once")
+	var close := quiet(".....PG")
+	eq(wave.in_reach(close.state.enemies[0], close.state), false, "right next to it: too close for the wave")
+
+
+func test_shockwave_throws_the_player_into_the_pillar() -> void:
+	var game := quiet("#..P..G\n.......")
+	var state := game.state
+	state.player.hp = 9
+	var bell := state.enemies[0]
+	var wave := ShockwaveAttack.new()
+	var marked := wave.tiles(bell, state)
+	check(marked.has(Vector2i(3, 0)) and marked.has(Vector2i(5, 1)) and marked.size() == 6, "three tiles towards the player, three lanes wide where the room allows")
+	eq([wave.in_reach(bell, state), wave.push_direction_for(bell, state)], [true, Vector2i.LEFT], "the player is in it, the push goes left")
+	UnitActions.Telegraph.new(marked, wave.damage, wave.push, wave.push_direction_for(bell, state), wave.impact).execute(bell, state)
+	eq([bell.telegraph_push, bell.telegraph_push_dir, bell.telegraph_impact], [3, Vector2i.LEFT, 2], "the telegraph knows the push, for the preview")
+	wave.strike(bell, state).execute(bell, state)
+	eq([state.player.pos, state.player.hp], [Vector2i(1, 0), 6], "1 damage, thrown against the wall after two tiles, slammed for 2")
+	eq(bell.telegraph_push, 0, "and the telegraph is gone")
+
+
+func test_death_belladonna_lines_up_a_slam() -> void:
+	var game := quiet(".........\n.#..P....\n.........\n......G..")
+	var state := game.state
+	var bell := state.enemies[0]
+	var align := (bell.def.behavior as BossBehavior).base as AlignBehavior
+	var here := align.score(bell.pos, bell, state)
+	var slam_spot := align.score(Vector2i(6, 1), bell, state)
+	check(slam_spot > here, "a spot in the player's row, with the pillar behind them, scores best")
+	var step := align.decide(bell, state)
+	check(step is UnitActions.Move and (step as UnitActions.Move).target == Vector2i(6, 2), "so it steps towards it")
+	var too_close := align.score(Vector2i(5, 1), bell, state)
+	check(too_close < slam_spot, "but it does not walk up next to the player")
 
 
 func test_main_boss_plays_its_chamber() -> void:

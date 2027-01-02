@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="EnemyDef" load_steps=12 format=3]
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
 [ext_resource type="Script" path="res://src/core/enemies/behaviors/boss_behavior.gd" id="2"]
@@ -7,11 +7,21 @@
 [ext_resource type="Script" path="res://src/core/enemies/attacks/line_attack.gd" id="5"]
 [ext_resource type="Script" path="res://src/core/enemies/attacks/boss_shield.gd" id="6"]
 [ext_resource type="Script" path="res://src/core/enemies/attacks/shield_ring_attack.gd" id="7"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/shockwave_attack.gd" id="8"]
+[ext_resource type="Script" path="res://src/core/enemies/behaviors/align_behavior.gd" id="9"]
+
+[sub_resource type="Resource" id="align"]
+script = ExtResource("9")
+push = 3
+reach = 4
+line_reach = 8
+keep_away = 2
 
 [sub_resource type="Resource" id="ring"]
 script = ExtResource("7")
 damage = 1
-push = 1
+push = 2
+impact = 2
 radius = 1
 hurts_below_health_percent = 50
 
@@ -22,22 +32,33 @@ damage = 2
 radius = 1
 reach = 1
 
+[sub_resource type="Resource" id="shockwave"]
+script = ExtResource("8")
+interval = 1
+damage = 1
+length = 4
+width = 3
+push = 3
+impact = 2
+
 [sub_resource type="Resource" id="wave"]
 script = ExtResource("5")
-interval = 2
+interval = 1
 damage = 1
-reach = 6
-min_reach = 3
+reach = 8
+min_reach = 2
 
 [sub_resource type="Resource" id="shield"]
 script = ExtResource("6")
 charges = 1
 recharge_moves = 3
-knockback = 1
+knockback = 2
+impact_damage = 2
 
 [sub_resource type="Resource" id="behavior"]
 script = ExtResource("2")
-attacks = Array[ExtResource("3")]([SubResource("ring"), SubResource("toll"), SubResource("wave")])
+base = SubResource("align")
+attacks = Array[ExtResource("3")]([SubResource("ring"), SubResource("toll"), SubResource("shockwave"), SubResource("wave")])
 shield = SubResource("shield")
 
 [resource]

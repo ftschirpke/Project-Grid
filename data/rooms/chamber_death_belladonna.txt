@@ -1,16 +1,16 @@
 ; Chamber of the Death Belladonna (main boss): a bell tower platform over an abyss.
 ; V abyss (blocks walking; pushed onto it = 1 damage, you stay at the edge)
-; # pillar (blocks the sound wave)   E exit, sealed while the bell lives
-; G the Death Belladonna                   P player start
+; # pillar (blocks the sound wave; thrown into it = 2 damage)
+; E exit, sealed while the bell lives   G the Death Belladonna   P player start
 VVVVVEEEVVVVV
 V...........V
 V..#.....#..V
 V...........V
-V.#.......#.V
+V.#.#...#.#.V
 V...........V
 V.....G.....V
 V...........V
-V.#.......#.V
+V.#.#...#.#.V
 V...........V
 V..#.....#..V
 V.....P.....V

@@ -390,14 +390,21 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   **line** (a beam along the player's row or column, up to `reach` tiles or a wall).
   Every attack has `interval` and `damage`.
 - **[Decided] (2027-01-02)** The first main boss is the **Death Belladonna** (Jakob's design,
-  first called "Totenglocke", renamed 2027-01-02): a bell that stands still in the middle of its chamber.
-  A **shield** (`BossShield`) swallows one hit whole; a hit swallowed from the player
-  throws the player one tile straight away from the boss (after the attack, so the rest of
-  it lands where aimed). The shield is back after 3 player moves from the break (the 4th
-  move meets it again); an attack that hits several times breaks it with its first hit and
-  lands the rest. Close by it **tolls** (slam on the 3x3 the moment the player stands next
-  to it, 2 damage); from 3 tiles on it sends a **sound wave** along the player's row or
-  column (line attack, every 2 actions, 1 damage, up to 6 tiles, pillars block it).
+  first called "Totenglocke", renamed 2027-01-02): a bell on a platform over the abyss.
+  Reworked after the first playtest (it felt static): it now **moves** one tile per action
+  (`AlignBehavior`) towards a spot from which its push would slam the player into a
+  pillar or throw them over the abyss, else into line with the player.
+  - **Shield** (`BossShield`, one charge): swallows a hit whole and throws the player
+    **2 tiles** away (after the attack, so the rest of it lands where aimed); back after 3
+    player moves from the break. A pulsing blue bubble shows it.
+  - **Toll**: the 3x3 around it the moment the player stands next to it, 2 damage.
+  - **Shockwave** (`ShockwaveAttack`): as soon as the player is within 4 tiles towards it,
+    3 lanes wide, it marks the wave; then 1 damage and a push of **3 tiles**. The marking
+    shows where the player would land.
+  - **Sound wave** (line attack): the moment the player is in its row or column, 2 to 8
+    tiles away, 1 damage. Pillars block it.
+  - **Slams**: thrown into a wall, pillar or the room edge before a push is done costs
+    **2 damage** (all of its pushes).
 - **[Decided] (2027-01-02)** A push onto the **abyss** (tile `fall_damage`) costs 1 health
   and the player stays at the edge; nobody walks onto the abyss.
 - **[Decided] (2027-01-02)** A main boss brings its **chamber** (`EnemyDef.chamber`, a room
@@ -407,7 +414,7 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   (`EnemyDef.sigil`: the Death Belladonna a bell); every boss gets its own art later.
 - **[Decided] (2027-01-02)** As its shield returns the Death Belladonna rings: the 3x3 around it
   is marked on its last action before the shield is back, then everyone there is pushed
-  one tile away (`ShieldRingAttack`). Above half health the ring only pushes, so the
+  two tiles away, with slams (`ShieldRingAttack`). Above half health the ring only pushes, so the
   player learns it safely; from half health on (phase 2) it also deals 1 damage.
 - **[Decided] (2027-01-02)** **Battering Ram** (mini boss, German working title
   "Rammbock", after Oskar's idea): chases; when the player stands in its row or column
