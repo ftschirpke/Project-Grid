@@ -8,6 +8,6 @@ func run(state: GameState, ctx: StepContext) -> void:
 		return
 	if ctx.offset != Vector2i.ZERO and not state.can_player_enter(ctx.target):
 		return
-	state.history.append(ctx.offset)
+	state.history.moves.append(ctx.offset)
 	state.move_player(ctx.target)
 	ctx.moved = true

@@ -55,7 +55,7 @@ func test_slow_terrain_takes_two_steps_one_history_entry() -> void:
 	moves(game, "R")
 	eq(game.state.player.pos, Vector2i(1, 0), "advanced one tile")
 	eq(game.state.step_count, 2, "world stepped twice")
-	eq(game.state.history.size(), 1, "one history entry")
+	eq(game.state.history.moves.size(), 1, "one history entry")
 	moves(game, "R")
 	eq(game.state.step_count, 3, "leaving slow terrain is a normal step")
 

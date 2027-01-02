@@ -69,7 +69,7 @@ func _draw_pattern(ability: AbilityDef, origin: Vector2) -> float:
 	var to_screen := func(p: Vector2i) -> Vector2:
 		return origin + Vector2(p - lo) * step + Vector2(8, 8)
 	# The moves already walked are drawn in the ability's colour.
-	var walked := game.ability_progress(ability)
+	var walked := game.state.history.progress(ability)
 	for i in range(1, points.size()):
 		# Shorten each segment a little so consecutive arrow heads stay visible.
 		var from: Vector2 = to_screen.call(points[i - 1])

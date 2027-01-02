@@ -8,6 +8,7 @@ extends RefCounted
 static func build(config: GameConfig, text: String, content: GameContent) -> GameState:
 	var state := GameState.new()
 	state.rules = config.rules
+	state.history = MoveHistory.new(config.rules)
 	state.vision_radius = config.player.vision_radius
 	state.player_color = config.player.color
 	if config.random_seed != 0:

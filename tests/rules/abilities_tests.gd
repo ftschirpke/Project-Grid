@@ -88,7 +88,7 @@ func test_preview_matches_what_happens() -> void:
 	eq(p.hits.size(), 1, "right would fire one ability")
 	eq(p.hits[0].ability.id, &"l_strike", "it is the L-strike")
 	eq(game.preview(L).hits.size(), 0, "left (counter-clockwise) fires nothing")
-	eq(game.state.history.size(), 1, "preview does not touch the history")
+	eq(game.state.history.moves.size(), 1, "preview does not touch the history")
 
 
 # --- mirroring ---------------------------------------------------------------
@@ -197,24 +197,24 @@ func test_game_reports_progress_and_resets_after_the_trigger() -> void:
 	hook.sequence = pat([U, L])
 	var list: Array[AbilityDef] = [hook]
 	arm(game, list)
-	eq(game.ability_progress(hook), 0, "nothing yet")
+	eq(game.state.history.progress(game.state.loadout.abilities[0]), 0, "nothing yet")
 	moves(game, "U")
-	eq(game.ability_progress(hook), 1, "one move walked")
+	eq(game.state.history.progress(game.state.loadout.abilities[0]), 1, "one move walked")
 	moves(game, "L")
-	eq(game.ability_progress(hook), 0, "starts over after firing")
+	eq(game.state.history.progress(game.state.loadout.abilities[0]), 0, "starts over after firing")
 	moves(game, "R")
-	eq(game.ability_progress(hook), 1, "rotated start")
+	eq(game.state.history.progress(game.state.loadout.abilities[0]), 1, "rotated start")
 	moves(game, "R")
-	eq(game.ability_progress(hook), 1, "the turn boundary does not reset it")
+	eq(game.state.history.progress(game.state.loadout.abilities[0]), 1, "the turn boundary does not reset it")
 
 	var rules := NO_KILL_WIN.duplicate()
 	rules["abilities_only_at_turn_end"] = true
 	var strict := make(OPEN_ROOM, rules)
 	arm(strict, list)
 	moves(strict, "U")
-	eq(strict.ability_progress(hook), 1, "turn-end rule: first move of the turn counts")
+	eq(strict.state.history.progress(strict.state.loadout.abilities[0]), 1, "turn-end rule: first move of the turn counts")
 	moves(strict, "U")
-	eq(strict.ability_progress(hook), 0, "turn-end rule: the last move of a turn cannot start it")
+	eq(strict.state.history.progress(strict.state.loadout.abilities[0]), 0, "turn-end rule: the last move of a turn cannot start it")
 
 
 # --- own content -------------------------------------------------------------
@@ -267,7 +267,7 @@ func firing_moves(game: Game) -> Dictionary:
 		out[ability.id] = []
 	game.state.event.connect(func(type: StringName, data: Dictionary) -> void:
 		if type == &"ability_fired":
-			out[data.ability.id].append(game.state.history.size()))
+			out[data.ability.id].append(game.state.history.moves.size()))
 	return out
 
 
@@ -316,7 +316,7 @@ func progress_along(walk: String, pattern: Array, rules: Dictionary) -> Array:
 	var out := []
 	for step in walk:
 		moves(game, step)
-		out.append(game.ability_progress(game.state.loadout.find_ability(&"probe")))
+		out.append(game.state.history.progress(game.state.loadout.find_ability(&"probe")))
 	return out
 
 
@@ -369,13 +369,13 @@ func walk_and_compare(game: Game, count: int) -> Dictionary:
 		game.try_offset(offset)
 		while game.is_enemy_phase_pending():
 			out.pauses += 1
-			var moves_made := game.state.history.size()
-			var pending_progress := game.state.loadout.abilities.map(game.ability_progress)
+			var moves_made := game.state.history.moves.size()
+			var pending_progress := game.state.loadout.abilities.map(game.state.history.progress)
 			game.resume_enemy_phase()
-			if game.state.history.size() == moves_made and game.state.loadout.abilities.map(game.ability_progress) != pending_progress:
+			if game.state.history.moves.size() == moves_made and game.state.loadout.abilities.map(game.state.history.progress) != pending_progress:
 				out.mismatches.append("move %d: progress changes with the enemy phase" % i)
 		game.state.event.disconnect(listen)
-		var outcome := [game.state.player.pos, game.state.turn_step == 0, hits]
+		var outcome := [game.state.player.pos, game.state.history.turn_step == 0, hits]
 		if outcome != predicted:
 			out.mismatches.append("move %d by %s: previewed %s, got %s" % [i, offset, predicted, outcome])
 		out.outcomes.append(outcome)

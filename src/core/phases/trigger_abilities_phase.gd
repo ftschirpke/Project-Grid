@@ -10,9 +10,7 @@ func run(state: GameState, ctx: StepContext) -> void:
 		return
 	if state.rules.abilities_only_at_turn_end and not ctx.ends_turn:
 		return
-	var last_index := state.history.size() - 1
-	for m in state.ability_matches(state.history, state.turn_start_index):
-		state.last_trigger[m.ability.id] = last_index
+	for m in state.history.trigger(state.loadout.abilities):
 		var tiles := state.effect_tiles(m.ability, state.player.pos, m.rotation, null, m.mirrored)
 		state.emit_event(&"ability_fired", {"ability": m.ability, "tiles": tiles, "rotation": m.rotation, "mirrored": m.mirrored})
 		for effect in m.ability.effects:

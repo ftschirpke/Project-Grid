@@ -315,16 +315,16 @@ func test_key_makes_one_move_per_press() -> void:
 	user.send_key(KEY_S, KEY_S, true)
 	user.send_key(KEY_L, KEY_L)
 	await user.wait()
-	eq(_state().history.size(), 1, "releasing, holding, Ctrl and other keys make no move")
+	eq(_state().history.moves.size(), 1, "releasing, holding, Ctrl and other keys make no move")
 	check(not user.sandbox().visible, "Ctrl with another key does not open the sandbox")
 
 
 func test_default_keys_step_in_their_direction() -> void:
 	await _start()
 	await user.keys([KEY_D, KEY_S, KEY_A, KEY_W])
-	eq(_state().history, [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP] as Array[Vector2i], "D S A W")
+	eq(_state().history.moves, [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP] as Array[Vector2i], "D S A W")
 	await user.keys([KEY_RIGHT, KEY_DOWN, KEY_LEFT, KEY_UP])
-	eq(_state().history.slice(4), [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP] as Array[Vector2i], "arrows")
+	eq(_state().history.moves.slice(4), [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP] as Array[Vector2i], "arrows")
 
 
 func test_move_keys_follow_position_on_keyboard() -> void:
@@ -360,7 +360,7 @@ func test_enemy_phase_is_shown_and_blocks_input() -> void:
 	eq(_state().cooldown_left(content.bell), 0, "items are ignored")
 	await _wait_for_enemy_phase()
 	check(not main.game.is_enemy_phase_pending() and _board().phase_banner == "", "the enemy phase ends by itself")
-	eq(_state().turn_count, 1, "one turn has passed")
+	eq(_state().history.turn_count, 1, "one turn has passed")
 	eq(_indicator().used_count(), 0, "all arrows are free again")
 	eq(_board().previews.size(), 4, "moves are on offer again")
 	await user.key(KEY_D)
@@ -375,11 +375,11 @@ func test_enemy_phase_display_is_switched_and_remembered() -> void:
 	check(not _side().show_enemy_phase, "the status column says so")
 	check(not _side().log_lines.is_empty(), "the log too")
 	await user.keys([KEY_D, KEY_D])
-	eq(_state().turn_count, 1, "P turns the display off: the enemies act at once")
+	eq(_state().history.turn_count, 1, "P turns the display off: the enemies act at once")
 	await _start_again()
 	check(not _side().show_enemy_phase, "also after a new start")
 	await user.keys([KEY_D, KEY_D])
-	eq(_state().turn_count, 1, "still off after a new start")
+	eq(_state().history.turn_count, 1, "still off after a new start")
 	await user.key(KEY_K)
 	eq(_state().player.pos, START + Vector2i(2, 1), "the other settings are kept")
 	await user.keys([KEY_P, KEY_D])
@@ -426,7 +426,7 @@ func test_item_keys_use_items() -> void:
 	await user.key(KEY_1)
 	eq(_state().player.hp, 3, "1 uses the first consumable")
 	eq(main.game.run.items, [content.bell, content.clock] as Array[ItemDef], "which is gone")
-	eq(_state().history.size(), 0, "using items is no move")
+	eq(_state().history.moves.size(), 0, "using items is no move")
 
 
 func test_item_that_restarts_room_shows_new_room() -> void:
@@ -452,7 +452,7 @@ func test_item_use_that_costs_a_move_brings_enemy_phase() -> void:
 	await user.keys([KEY_D, KEY_F])
 	check(main.game.is_enemy_phase_pending() and _board().phase_banner != "", "the enemy phase is announced")
 	await _wait_for_enemy_phase()
-	eq(_state().turn_count, 1, "and ends the turn")
+	eq(_state().history.turn_count, 1, "and ends the turn")
 
 
 func test_hotbar_shows_what_is_carried() -> void:
@@ -518,7 +518,7 @@ func test_very_slow_tile_shows_every_enemy_phase() -> void:
 	_state().set_tile(START + Vector2i(1, 0), bog)
 	await user.key(KEY_D)
 	await _wait_for_enemy_phase()
-	eq([main.game.is_enemy_phase_pending(), _state().turn_count], [false, 2], "five steps end two turns")
+	eq([main.game.is_enemy_phase_pending(), _state().history.turn_count], [false, 2], "five steps end two turns")
 	eq(_state().player.pos, START + Vector2i(1, 0), "and the player arrives")
 
 
@@ -612,12 +612,12 @@ func _hinted_keys() -> Array:
 func test_sandbox_opens_over_the_game() -> void:
 	await _start()
 	await _toggle_sandbox()
-	check(user.sandbox().visible and _state().history.is_empty(), "Ctrl+D opens the sandbox and is no move")
+	check(user.sandbox().visible and _state().history.moves.is_empty(), "Ctrl+D opens the sandbox and is no move")
 	await user.keys([KEY_S, KEY_R, KEY_P])
 	user.send_key(KEY_D, KEY_D, true, true, true)
 	user.send_key(KEY_D, KEY_D, true, false)
 	await user.wait()
-	check(user.sandbox().visible and _state().history.is_empty(), "the game ignores keys under it")
+	check(user.sandbox().visible and _state().history.moves.is_empty(), "the game ignores keys under it")
 	var same_game: Game = main.game
 	await _toggle_sandbox()
 	check(not user.sandbox().visible and main.game == same_game, "closing without edits keeps the room")
@@ -718,7 +718,7 @@ func test_testing_aids_apply_to_the_running_room() -> void:
 	await _toggle_sandbox()
 	await user.press("Fog off")
 	await _toggle_sandbox()
-	check(main.game == same_game and _state().history.size() == 2, "fog off does not restart the room")
+	check(main.game == same_game and _state().history.moves.size() == 2, "fog off does not restart the room")
 	check(_state().is_visible(Vector2i(5, 4)), "everything is visible")
 	check(_side().sandbox_note != note and _side().sandbox_note.contains("fog off"), "the status column says so")
 	check(_saved().fog_off and not _saved().invulnerable, "the aid is saved")
@@ -939,7 +939,7 @@ func test_move_given_in_sandbox_is_played() -> void:
 		await user.press(move)
 	await _toggle_sandbox()
 	await user.key(KEY_SPACE)
-	eq(_state().history, [Vector2i.ZERO] as Array[Vector2i], "Space stands still")
+	eq(_state().history.moves, [Vector2i.ZERO] as Array[Vector2i], "Space stands still")
 	await user.key(KEY_C)
 	eq(_state().player.pos, Vector2i(1, 1), "C steps down and right")
 	await user.key(KEY_E)

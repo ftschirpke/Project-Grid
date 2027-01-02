@@ -15,11 +15,11 @@ func test_enemies_act_once_per_two_moves() -> void:
 	game.state.alert(chaser)
 	moves(game, "R")
 	eq(chaser.pos, Vector2i(7, 2), "first move: the world waits")
-	eq(game.state.turn_step, 1, "one move into the turn")
+	eq(game.state.history.turn_step, 1, "one move into the turn")
 	moves(game, "D")
 	check(chaser.pos != Vector2i(7, 2), "second move: enemies act")
-	eq(game.state.turn_count, 1, "one turn completed")
-	eq(game.state.turn_step, 0, "next turn starts")
+	eq(game.state.history.turn_count, 1, "one turn completed")
+	eq(game.state.history.turn_step, 0, "next turn starts")
 
 
 func test_spear_throw_hits_three_tiles_ahead() -> void:
@@ -68,10 +68,10 @@ func test_patterns_cross_the_turn_boundary() -> void:
 	eq(fired.size(), 0, "a corner fires nothing")
 	eq(game.preview(R).ends_turn, false, "the next move is the first of a turn")
 	eq(game.preview(R).hits[0].ability.id, &"spear_throw", "and the preview shows the throw")
-	eq(game.ability_progress(game.state.loadout.find_ability(&"spear_throw")), 1, "one move of the throw is walked")
+	eq(game.state.history.progress(game.state.loadout.find_ability(&"spear_throw")), 1, "one move of the throw is walked")
 	moves(game, "R") # R, R straddles the two turns
 	eq(fired.get(3), ["Spear Throw"], "started in one turn, finished in the next")
-	eq(game.state.turn_step, 1, "mid-turn: the enemies have not acted")
+	eq(game.state.history.turn_step, 1, "mid-turn: the enemies have not acted")
 	eq(game.preview(R).hits.size(), 0, "a third step cannot reuse the throw's moves")
 	eq(game.preview(L).hits[0].ability.id, &"spear_thrust", "but another ability can share its last move")
 
@@ -165,7 +165,7 @@ func test_enemy_phase_pauses_and_resumes() -> void:
 	eq(game.resume_enemy_phase(), true, "resumed")
 	check(chaser.pos != Vector2i(7, 2), "enemies acted")
 	eq(game.is_enemy_phase_pending(), false, "nothing pending afterwards")
-	eq(game.state.turn_count, 1, "turn completed")
+	eq(game.state.history.turn_count, 1, "turn completed")
 	eq(game.resume_enemy_phase(), false, "nothing to resume")
 
 
@@ -189,7 +189,7 @@ func test_enemy_phase_pause_does_not_change_the_outcome() -> void:
 			while game.is_enemy_phase_pending():
 				game.resume_enemy_phase()
 		var enemies: Array = game.state.enemies.map(func(e: Unit) -> Array: return [e.pos, e.hp])
-		results.append([game.state.player.pos, game.state.player.hp, enemies, game.state.projectiles.size(), game.state.turn_count])
+		results.append([game.state.player.pos, game.state.player.hp, enemies, game.state.projectiles.size(), game.state.history.turn_count])
 	eq(results[1], results[0], "same board with and without the pause")
 
 
@@ -220,14 +220,14 @@ func test_restart_clears_pending_enemy_phase() -> void:
 
 func test_turn_moves_used_counts_up_and_starts_over() -> void:
 	var game := make("P.......\n........\n.......c", NO_KILL_WIN)
-	eq(game.moves_per_turn(), 2, "two moves per turn")
-	eq(game.turn_moves_used(), 0, "none used at the start")
+	eq(game.state.history.turn_length(), 2, "two moves per turn")
+	eq(game.state.history.steps_used(), 0, "none used at the start")
 	moves(game, "L")
-	eq(game.turn_moves_used(), 0, "a rejected move uses none")
+	eq(game.state.history.steps_used(), 0, "a rejected move uses none")
 	moves(game, "R")
-	eq(game.turn_moves_used(), 1, "one used after the first move")
+	eq(game.state.history.steps_used(), 1, "one used after the first move")
 	moves(game, "D")
-	eq(game.turn_moves_used(), 0, "the next turn starts with none used")
+	eq(game.state.history.steps_used(), 0, "the next turn starts with none used")
 
 
 func test_turn_moves_used_while_enemy_phase_pending() -> void:
@@ -235,20 +235,20 @@ func test_turn_moves_used_while_enemy_phase_pending() -> void:
 	game.pause_before_enemies = true
 	game.state.alert(game.state.enemies[0])
 	moves(game, "DU")
-	eq(game.turn_moves_used(), 2, "all used while the enemies are still to act")
+	eq(game.state.history.steps_used(), 2, "all used while the enemies are still to act")
 	game.resume_enemy_phase()
-	eq(game.turn_moves_used(), 0, "none used once they have acted")
+	eq(game.state.history.steps_used(), 0, "none used once they have acted")
 	moves(game, "R")
-	eq(game.turn_moves_used(), 2, "wading into slow terrain uses both")
+	eq(game.state.history.steps_used(), 2, "wading into slow terrain uses both")
 
 
 func test_turn_moves_used_with_one_move_per_turn() -> void:
 	var game := make("P.......\n........\n.......c", {"win_on_all_enemies_dead": false, "player_moves_per_turn": 1})
 	game.pause_before_enemies = true
 	game.state.alert(game.state.enemies[0])
-	eq(game.moves_per_turn(), 1, "one move per turn")
+	eq(game.state.history.turn_length(), 1, "one move per turn")
 	moves(game, "R")
-	eq(game.turn_moves_used(), 1, "used while the enemies are still to act")
+	eq(game.state.history.steps_used(), 1, "used while the enemies are still to act")
 
 
 # --- movement and time -------------------------------------------------------
@@ -258,7 +258,7 @@ func test_invalid_move_costs_nothing() -> void:
 	eq(game.try_move(U), false, "off-grid move rejected")
 	eq(game.try_move(L), false, "off-grid move rejected")
 	eq(game.state.step_count, 0, "no step passed")
-	eq(game.state.history.size(), 0, "history untouched")
+	eq(game.state.history.moves.size(), 0, "history untouched")
 	var walled := classic("P#\n..", NO_KILL_WIN)
 	eq(walled.try_move(R), false, "wall rejected")
 	eq(walled.state.step_count, 0, "no step passed")
@@ -279,7 +279,7 @@ func test_boxed_in_passes_turn_and_chaser_attacks() -> void:
 	moves(game, "L") # chaser follows and strikes again; player is now boxed in
 	eq(game.state.player.hp, 1, "moving away one tile is not enough")
 	eq(game.try_move(R), true, "boxed in: key press passes the turn")
-	eq(game.state.history.size(), 2, "passed turn is not in the history")
+	eq(game.state.history.moves.size(), 2, "passed turn is not in the history")
 	eq(game.state.status, GameState.Status.LOST, "adjacent chaser attacks, lost at zero health")
 
 
@@ -299,9 +299,9 @@ func test_pass_while_boxed_in_is_one_move_of_the_turn() -> void:
 	var game := make("P#...", NO_KILL_WIN)
 	var projectile := game.state.spawn_projectile(Vector2i(2, 0), R, 1, 1)
 	moves(game, "R")
-	eq([game.turn_moves_used(), projectile.pos], [1, Vector2i(2, 0)], "the world waits for the second move")
+	eq([game.state.history.steps_used(), projectile.pos], [1, Vector2i(2, 0)], "the world waits for the second move")
 	moves(game, "R")
-	eq([game.state.turn_count, projectile.pos], [1, Vector2i(3, 0)], "two passes make a turn")
+	eq([game.state.history.turn_count, projectile.pos], [1, Vector2i(3, 0)], "two passes make a turn")
 
 
 # --- slow terrain in time ----------------------------------------------------
@@ -313,8 +313,8 @@ func test_slow_tile_takes_its_cost_in_steps() -> void:
 	game.state.set_tile(Vector2i(1, 0), mud)
 	eq(game.preview(R).ends_turn, false, "three steps end inside the second turn")
 	moves(game, "R")
-	eq([game.state.step_count, game.state.turn_count, game.turn_moves_used()], [3, 1, 1], "one turn and one move of the next")
-	eq(game.state.history.size(), 1, "one history entry")
+	eq([game.state.step_count, game.state.history.turn_count, game.state.history.steps_used()], [3, 1, 1], "one turn and one move of the next")
+	eq(game.state.history.moves.size(), 1, "one history entry")
 	eq(game.preview(R).ends_turn, true, "one more step ends the second turn")
 
 
@@ -324,7 +324,7 @@ func test_player_killed_while_wading_does_not_arrive() -> void:
 	game.state.spawn_projectile(Vector2i(0, 1), U, 1, 1)
 	moves(game, "R")
 	eq(game.state.status, GameState.Status.LOST, "hit in the first step")
-	eq([game.state.player.pos, game.state.history.size(), game.state.step_count], [Vector2i(0, 0), 0, 1], "the second step never runs")
+	eq([game.state.player.pos, game.state.history.moves.size(), game.state.step_count], [Vector2i(0, 0), 0, 1], "the second step never runs")
 	eq(game.try_move(D), false, "no input after the loss")
 
 
@@ -360,7 +360,7 @@ func test_motionless_unaware_enemy_in_view_does_not_pause() -> void:
 	game.state.enemies[0].def = statue
 	game.state.enemies[0].alerted = false
 	stand_still(game)
-	eq([game.is_enemy_phase_pending(), game.state.turn_count], [false, 1], "nothing would visibly act")
+	eq([game.is_enemy_phase_pending(), game.state.history.turn_count], [false, 1], "nothing would visibly act")
 
 
 # --- order of a step ---------------------------------------------------------

@@ -141,7 +141,7 @@ func record_abilities(game: Game) -> Dictionary:
 	var fired := {}
 	game.state.event.connect(func(type: StringName, data: Dictionary) -> void:
 		if type == &"ability_fired":
-			var key := game.state.history.size()
+			var key := game.state.history.moves.size()
 			if not fired.has(key):
 				fired[key] = []
 			fired[key].append(data.ability.display_name))

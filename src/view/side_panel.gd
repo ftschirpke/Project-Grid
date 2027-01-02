@@ -73,15 +73,15 @@ func _draw() -> void:
 		draw_colored_polygon(diamond, SHIELD_COLOR)
 		draw_polyline(diamond + PackedVector2Array([diamond[0]]), Color.BLACK, 1.5)
 	y += 30
-	var phase := "enemy turn" if game.is_enemy_phase_pending() else "move %d/%d" % [s.turn_step + 1, game.moves_per_turn()]
-	DrawUtil.text(self, font, Vector2(0, y), "Turn %d, %s      Enemies left: %d" % [s.turn_count + 1, phase, s.enemies.size()], 14)
+	var phase := "enemy turn" if game.is_enemy_phase_pending() else "move %d/%d" % [s.history.turn_step + 1, game.state.history.turn_length()]
+	DrawUtil.text(self, font, Vector2(0, y), "Turn %d, %s      Enemies left: %d" % [s.history.turn_count + 1, phase, s.enemies.size()], 14)
 
 	y += 32
 	DrawUtil.text(self, font, Vector2(0, y), "Last moves", 16)
 	y += 10
-	var shown := mini(HISTORY_SHOWN, s.history.size())
+	var shown := mini(HISTORY_SHOWN, s.history.moves.size())
 	for i in shown:
-		var made := s.history[s.history.size() - shown + i]
+		var made := s.history.moves[s.history.moves.size() - shown + i]
 		var newest := i == shown - 1
 		var color := DrawUtil.INK if newest else DrawUtil.MUTED
 		DrawUtil.move_glyph(self, Vector2(12 + i * 28, y + 14), made, 20, color, 3.0 if newest else 2.0)

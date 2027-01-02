@@ -356,7 +356,7 @@ func test_moving_into_an_enemy_can_swap_places() -> void:
 	var enemy := scripted(game.state.enemies[0], [])
 	eq(game.try_move(R), true, "a valid move with this rule")
 	eq([game.state.player.pos, enemy.pos], [Vector2i(1, 0), Vector2i(0, 0)], "both changed places")
-	eq(game.state.history, hist([R]), "and it counts as a move")
+	eq(game.state.history.moves, hist([R]), "and it counts as a move")
 
 
 # --- win and lose ------------------------------------------------------------

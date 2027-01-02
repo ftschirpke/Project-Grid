@@ -12,8 +12,8 @@ const READY_TURN := "ready_turn"
 func decide(unit: Unit, state: GameState) -> UnitAction:
 	var ready_turn: int = unit.memory.get(READY_TURN, 0)
 	var dir := _firing_direction(unit.pos, state.player.pos, state)
-	if dir >= 0 and state.turn_count >= ready_turn:
-		unit.memory[READY_TURN] = state.turn_count + fire_interval
+	if dir >= 0 and state.history.turn_count >= ready_turn:
+		unit.memory[READY_TURN] = state.history.turn_count + fire_interval
 		return UnitActions.Shoot.new(dir, projectile_speed, projectile_damage)
 
 	var next := _reposition(unit, state, dir >= 0)

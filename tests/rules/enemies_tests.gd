@@ -134,7 +134,7 @@ func count_events(game: Game, wanted: StringName) -> Array:
 	var turns := []
 	game.state.event.connect(func(type: StringName, _data: Dictionary) -> void:
 		if type == wanted:
-			turns.append(game.state.turn_count))
+			turns.append(game.state.history.turn_count))
 	return turns
 
 

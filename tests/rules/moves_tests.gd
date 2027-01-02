@@ -37,7 +37,7 @@ func test_default_player_only_steps() -> void:
 	eq(game.try_offset(Vector2i(1, -1)), false, "no diagonal without the move")
 	eq(game.try_offset(Vector2i.ZERO), false, "no standing still without the move")
 	eq(game.try_offset(Vector2i(1, -2)), false, "no knight jump without the move")
-	eq(game.state.history.size(), 0, "nothing happened")
+	eq(game.state.history.moves.size(), 0, "nothing happened")
 	eq(game.try_move(U), true, "but a step works")
 
 
@@ -48,9 +48,9 @@ func test_standing_still_is_a_move() -> void:
 	var start := game.state.player.pos
 	eq(game.try_offset(Vector2i.ZERO), true, "standing still passes time")
 	eq(game.state.player.pos, start, "the player stays")
-	eq(game.state.history, [Vector2i(1, 0), Vector2i.ZERO] as Array[Vector2i], "and it is in the history")
+	eq(game.state.history.moves, [Vector2i(1, 0), Vector2i.ZERO] as Array[Vector2i], "and it is in the history")
 	eq(game.state.trail.size(), 3, "one trail entry per move")
-	eq(game.state.turn_count, 1, "it was the second move of the turn")
+	eq(game.state.history.turn_count, 1, "it was the second move of the turn")
 	eq(game.state.player.hp, 2, "ending the turn on the hazard hurts as usual")
 
 
@@ -58,9 +58,9 @@ func test_standing_still_costs_one_step_on_slow_terrain() -> void:
 	var game := make("P~.", NO_KILL_WIN)
 	give(game, ["stay"])
 	moves(game, "R") # two steps: a whole turn
-	eq(game.state.turn_count, 1, "wading in took the turn")
+	eq(game.state.history.turn_count, 1, "wading in took the turn")
 	game.try_offset(Vector2i.ZERO)
-	eq(game.state.turn_step, 1, "standing still on it takes one step")
+	eq(game.state.history.turn_step, 1, "standing still on it takes one step")
 
 
 func test_diagonal_step() -> void:
@@ -143,7 +143,7 @@ func test_mirrored_knight_pattern_and_preview() -> void:
 	arm(game, list)
 	eq(game.preview_offset(Vector2i(1, -2)).hits.size(), 0, "no hit without standing still first")
 	game.try_offset(Vector2i.ZERO)
-	eq(game.ability_progress(leap), 1, "standing still is the first move of the pattern")
+	eq(game.state.history.progress(leap), 1, "standing still is the first move of the pattern")
 	eq(game.preview_offset(Vector2i(1, -2)).hits[0].tiles, [Vector2i(3, 1)], "as written: hits to the left of the landing")
 	eq(game.preview_offset(Vector2i(-1, -2)).hits[0].tiles, [Vector2i(3, 1)], "mirrored: hits to the right of the landing")
 	eq(game.preview_offset(Vector2i(1, -1)).valid, false, "a move the player lacks is not valid")
@@ -156,7 +156,7 @@ func test_player_without_moves_is_boxed_in() -> void:
 	game.state.loadout.moves.clear()
 	eq(game.state.player_has_valid_move(), false, "no move at all")
 	eq(game.try_move(U), true, "the boxed-in rule passes the turn")
-	eq(game.state.history.size(), 0, "without a move")
+	eq(game.state.history.moves.size(), 0, "without a move")
 	eq(game.state.player.pos, Vector2i(1, 3), "the player has not moved")
 
 

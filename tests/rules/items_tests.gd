@@ -110,9 +110,9 @@ func test_using_an_item_is_free() -> void:
 	var amulet := usable(ItemDef.Kind.ACTIVE, area_damage(1, 1), &"amulet", 2)
 	game.state.gain_item(amulet)
 	moves(game, "R")
-	var before := [game.state.turn_count, game.state.turn_step, game.state.history.size(), game.state.step_count]
+	var before := [game.state.history.turn_count, game.state.history.turn_step, game.state.history.moves.size(), game.state.step_count]
 	game.use_item(amulet)
-	eq([game.state.turn_count, game.state.turn_step, game.state.history.size(), game.state.step_count], before, "no step, no move, same turn")
+	eq([game.state.history.turn_count, game.state.history.turn_step, game.state.history.moves.size(), game.state.step_count], before, "no step, no move, same turn")
 
 
 func test_item_use_can_cost_a_move() -> void:
@@ -122,7 +122,7 @@ func test_item_use_can_cost_a_move() -> void:
 	var amulet := usable(ItemDef.Kind.ACTIVE, area_damage(1, 1), &"amulet", 2)
 	game.state.gain_item(amulet)
 	game.use_item(amulet)
-	eq([game.state.turn_step, game.state.step_count, game.state.history.size()], [1, 1, 0], "a step of the turn, but no move in the history")
+	eq([game.state.history.turn_step, game.state.step_count, game.state.history.moves.size()], [1, 1, 0], "a step of the turn, but no move in the history")
 
 
 func test_cooldowns_are_ready_in_a_new_room() -> void:
@@ -183,10 +183,10 @@ func test_teleport_lands_on_a_free_tile() -> void:
 	game.state.gain_item(scroll)
 	moves(game, "D")
 	moves(game, "U")
-	var history := game.state.history.duplicate()
+	var history := game.state.history.moves.duplicate()
 	game.use_item(scroll)
 	check(game.state.player.pos in [Vector2i(0, 2), Vector2i(1, 2)], "on plain floor, not wall, hazard or exit (got %s)" % game.state.player.pos)
-	eq(game.state.history, history, "the move history is untouched")
+	eq(game.state.history.moves, history, "the move history is untouched")
 
 
 func test_hourglass_restarts_the_room_as_entered() -> void:
@@ -209,7 +209,7 @@ func test_hourglass_restarts_the_room_as_entered() -> void:
 	var old := game.state
 	eq(game.use_item(glass), true, "used")
 	check(game.state != old, "a new room state")
-	eq([game.state.player.pos, game.state.player.hp, game.state.history.size()], [Vector2i(0, 0), start_hp, 0], "back to the start")
+	eq([game.state.player.pos, game.state.player.hp, game.state.history.moves.size()], [Vector2i(0, 0), start_hp, 0], "back to the start")
 	eq(game.state.loadout.abilities[0].effects[0].amount, damage, "the upgrade is undone")
 	eq(game.run.items.has(potion), true, "the potion is back")
 	eq(game.run.items.has(glass), false, "the hourglass is gone")
@@ -464,7 +464,7 @@ func test_restarted_room_is_as_entered() -> void:
 	check(game.state.enemies.is_empty() and game.state.tile_at(Vector2i(0, 2)).id != &"shrine", "enemy killed, pickup taken")
 	eq(game.use_item(glass), true, "restarted")
 	eq([game.state.player.hp, game.state.player.max_hp, game.state.player.shield], [4, 5, 2], "health and shield as entered")
-	eq([game.state.player.pos, game.state.turn_count], [Vector2i(0, 0), 0], "at the start, turn 0")
+	eq([game.state.player.pos, game.state.history.turn_count], [Vector2i(0, 0), 0], "at the start, turn 0")
 	eq([game.state.enemies.size(), game.state.tile_at(Vector2i(0, 2)).id], [1, &"shrine"], "enemy and pickup back")
 	eq(game.run.items.map(func(owned: ItemDef) -> StringName: return owned.id), [&"test_item", &"amulet"], "items as entered, without the used one")
 	eq(game.can_use_item(amulet), true, "ready again")

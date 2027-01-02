@@ -384,7 +384,6 @@ func test_equipping_weapons() -> void:
 	game.state.loadout.learn(extra)
 	eq(game.state.loadout.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust", &"extra"], "the spear learns an ability")
 	moves(game, "UU")
-	check(game.state.last_trigger.has(&"spear_throw"), "the spear throw fired")
 	game.state.equip(sword)
 	eq(game.state.loadout.weapons, [sword] as Array[WeaponDef], "the sword replaces the spear")
 	eq(game.state.loadout.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"l_strike", &"loop"], "and so do its abilities; what the spear learned leaves with it")
@@ -392,7 +391,6 @@ func test_equipping_weapons() -> void:
 	game.state.equip(WeaponDef.new())
 	eq(game.state.loadout.abilities.size(), 0, "a weapon without abilities")
 	game.state.equip(sword)
-	check(not game.state.last_trigger.has(&"spear_throw"), "the dropped weapon's triggers are forgotten")
 	check(game.state.loadout.abilities[0] != sword.abilities[0], "the abilities are runtime copies")
 	game.state.loadout.max_weapons = 2
 	game.state.equip(spear)

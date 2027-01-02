@@ -33,13 +33,9 @@ var enemies: Array[Unit] = []
 var projectiles: Array[Projectile] = []
 
 var loadout := Loadout.new()
-## Successful player moves, each the grid offset (y down) the player moved
-## by; (0, 0) for standing still. Never altered by anything else.
-var history: Array[Vector2i] = []
-## Player positions, one per history entry plus the start tile.
+var history: MoveHistory
+## Tiles the player was on, from the start tile on.
 var trail: Array[Vector2i] = []
-## ability id -> history index of the last move of its last trigger.
-var last_trigger: Dictionary = {}
 
 var status: Status = Status.PLAYING
 var end_reason := ""
@@ -56,11 +52,6 @@ var exploring := false
 var cooldowns: Dictionary = {}
 ## Set by an item that restarts the room; Game carries it out.
 var restart_requested := false
-## Completed turns, steps already taken in the current turn, and the history
-## index of the current turn's first move.
-var turn_count := 0
-var turn_step := 0
-var turn_start_index := 0
 
 var visible_tiles: Dictionary = {} ## Vector2i -> true, current vision
 var seen_tiles: Dictionary = {} ## Vector2i -> true, ever seen
@@ -314,15 +305,6 @@ func effect_tiles(ability: AbilityDef, anchor: Vector2i, rotation: int, effect: 
 	return out
 
 
-## Abilities completed by the last move of `made`. With the rule switch
-## `abilities_only_at_turn_end`, a pattern no longer than a turn must lie
-## inside the turn starting at history index `turn_start`; otherwise any
-## pattern may reach into earlier turns.
-func ability_matches(made: Array[Vector2i], turn_start: int) -> Array[PatternMatcher.Match]:
-	var turn_length := rules.player_moves_per_turn if rules.abilities_only_at_turn_end else 0
-	return PatternMatcher.find_matches(made, loadout.abilities, last_trigger, turn_start, turn_length)
-
-
 func is_in_pool(content: Resource) -> bool:
 	return not rules.moves_limit_pools or loadout.can_walk(content)
 
@@ -330,11 +312,7 @@ func is_in_pool(content: Resource) -> bool:
 func equip(weapon: WeaponDef) -> void:
 	if weapon == null or loadout.weapons.has(weapon):
 		return
-	var before := loadout.abilities.duplicate()
 	loadout.equip(weapon)
-	for id: StringName in last_trigger.keys():
-		if not before.has(loadout.find_ability(id)):
-			last_trigger.erase(id)
 	emit_event(&"weapon_equipped", {"weapon": weapon})
 
 
