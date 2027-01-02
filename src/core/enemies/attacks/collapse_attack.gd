@@ -4,7 +4,7 @@ extends BossAttack
 ## `from_tile` turns into `to_tile` (bridges fall into the abyss), except
 ## where someone stands. With `throw_player_down` the boss first throws the
 ## player into the middle of the largest area it cannot walk to (the arena
-## below its platform), for `damage`, and makes its leap (LeapAttack) follow
+## below its platform), for `damage` (none by default), and makes its leap (LeapAttack) follow
 ## at once. Not telegraphed.
 
 const DONE := "collapsed"
@@ -16,7 +16,7 @@ const DONE := "collapsed"
 
 func _init() -> void:
 	below_health_percent = 50
-	damage = 1
+	damage = 0
 
 
 func is_timed() -> bool:

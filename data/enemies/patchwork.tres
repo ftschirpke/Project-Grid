@@ -18,7 +18,7 @@ never_enters = Array[StringName]([&"bridge"])
 
 [sub_resource type="Resource" id="collapse"]
 script = ExtResource("4")
-damage = 1
+damage = 0
 below_health_percent = 50
 throw_player_down = true
 from_tile = &"bridge"

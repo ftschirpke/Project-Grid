@@ -439,7 +439,7 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   it throws plain boulders (1 damage, every 4 actions). Between throws it walks its
   platform and strikes a player next to it for 2, but never steps onto a bridge
   (`FencedChaseBehavior`). From half health the bridges (three tiles long) fall
-  (`CollapseAttack`): it first throws the player down into the middle of the arena (1
+  (`CollapseAttack`): it first throws the player down into the middle of the arena (no
   damage), then **leaps** after them onto the 3x3 around them (2 damage, lands next to
   them, then rests one action; `LeapAttack`). **[Default]** It takes one tile, not 2x2 as
   in the mockup: units are one tile for now.

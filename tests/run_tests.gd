@@ -1474,7 +1474,7 @@ func test_patchwork_throws_the_player_down_and_leaps_after() -> void:
 	var action := parts.decide(patchwork, state)
 	check(action is UnitActions.ChangeTiles, "at half health it first throws the player down")
 	action.execute(patchwork, state)
-	eq([state.player.pos, state.player.hp], [landing, 8], "into the middle of the arena, for 1 damage")
+	eq([state.player.pos, state.player.hp], [landing, 9], "into the middle of the arena, unhurt")
 	eq(state.tile_at(Vector2i(6, 5)).id, &"abyss", "and the bridges are gone")
 	var leap := parts.decide(patchwork, state)
 	check(leap is UnitActions.Telegraph, "then it marks its leap at once")
