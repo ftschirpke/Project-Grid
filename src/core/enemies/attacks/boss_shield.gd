@@ -13,6 +13,8 @@ const BROKEN_AT := "shield_broken_at"
 @export_range(1, 9) var charges := 1
 @export_range(1, 99) var recharge_moves := 3
 @export_range(0, 9) var knockback := 1
+## Damage when the push slams the player into a wall or pillar.
+@export_range(0, 9) var impact_damage := 0
 
 
 func charges_left(unit: Unit, state: GameState) -> int:

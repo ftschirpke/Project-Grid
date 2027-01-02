@@ -7,6 +7,8 @@ extends BossAttack
 ## the player learns it safely. Not counted down by `interval`.
 
 @export_range(0, 9) var push := 1
+## Damage when the push slams someone into a wall or pillar.
+@export_range(0, 9) var impact := 0
 @export_range(1, 9) var radius := 1
 ## Health share (in percent of the boss's health) at and below which the
 ## ring deals its damage.
@@ -47,6 +49,10 @@ func damage_for(unit: Unit) -> int:
 
 func push_tiles() -> int:
 	return push
+
+
+func impact_damage() -> int:
+	return impact
 
 
 func hidden_fields() -> Array[StringName]:

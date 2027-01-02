@@ -145,6 +145,10 @@ func _draw_boss_bar(boss: Unit, band: Rect2) -> void:
 		draw_line(Vector2(half, band.position.y + 2), Vector2(half, band.end.y - 2), BOSS_TICK, 2.0)
 	draw_rect(bar, Color.BLACK, false, 1.0)
 	DrawUtil.text(self, font, Vector2(bar.end.x + 8, band.position.y + 19), numbers, 13, Color.WHITE)
+	# Shielded: the same blue as the bubble around the boss.
+	if BoardView.is_guarded(boss, game.state):
+		draw_rect(bar, Color(BoardView.SHIELD_BLUE, 0.35))
+		draw_rect(band.grow(1.0), BoardView.SHIELD_BLUE, false, 3.0)
 
 
 func _draw_arrow(rect: Rect2, fill: Color, line: Color) -> void:

@@ -4,6 +4,15 @@ extends RefCounted
 
 
 ## Step onto an adjacent tile (takes several steps on slow terrain).
+
+## Forgets the unit's marked attack once it is carried out.
+static func clear_telegraph(unit: Unit) -> void:
+	unit.telegraph = []
+	unit.telegraph_damage = 0
+	unit.telegraph_push = 0
+	unit.telegraph_push_dir = Vector2i.ZERO
+	unit.telegraph_impact = 0
+
 class Move extends UnitAction:
 	var target: Vector2i
 
@@ -39,24 +48,31 @@ class MoveAndAttack extends UnitAction:
 class Attack extends UnitAction:
 	var tiles: Array[Vector2i]
 	var damage: int
-	## Tiles everyone hit is pushed away from the attacker afterwards.
+	## Tiles everyone hit is pushed afterwards: in `push_dir`, or away from
+	## the attacker when that is ZERO. A slam into a wall costs `impact`.
 	var push: int
+	var push_dir: Vector2i
+	var impact: int
 
-	func _init(target_tiles: Array[Vector2i], amount: int, push_tiles := 0) -> void:
+	func _init(target_tiles: Array[Vector2i], amount: int, push_tiles := 0, direction := Vector2i.ZERO, impact_damage := 0) -> void:
 		tiles = target_tiles
 		damage = amount
 		push = push_tiles
+		push_dir = direction
+		impact = impact_damage
 
 	func execute(unit: Unit, state: GameState) -> void:
-		unit.telegraph = []
-		unit.telegraph_damage = 0
+		UnitActions.clear_telegraph(unit)
 		state.emit_event(&"attack", {"unit": unit, "tiles": tiles})
 		var targets := state.targets_on(tiles, unit)
 		for target in targets:
 			state.damage_unit(target, damage, unit)
 		if push > 0:
 			for target in targets:
-				state.push_away(target, unit.pos, push)
+				if push_dir != Vector2i.ZERO:
+					state.push_along(target, push_dir, push, impact)
+				else:
+					state.push_away(target, unit.pos, push, impact)
 		for pos in tiles:
 			state.hit_tile(pos)
 
@@ -81,14 +97,23 @@ class Shoot extends UnitAction:
 class Telegraph extends UnitAction:
 	var tiles: Array[Vector2i]
 	var damage: int
+	var push: int
+	var push_dir: Vector2i
+	var impact: int
 
-	func _init(marked_tiles: Array[Vector2i], amount := 0) -> void:
+	func _init(marked_tiles: Array[Vector2i], amount := 0, push_tiles := 0, direction := Vector2i.ZERO, impact_damage := 0) -> void:
 		tiles = marked_tiles
 		damage = amount
+		push = push_tiles
+		push_dir = direction
+		impact = impact_damage
 
 	func execute(unit: Unit, _state: GameState) -> void:
 		unit.telegraph = tiles
 		unit.telegraph_damage = damage
+		unit.telegraph_push = push
+		unit.telegraph_push_dir = push_dir
+		unit.telegraph_impact = impact
 
 
 ## Run along marked tiles (a charge): hit whoever stands on the next one and
@@ -108,8 +133,7 @@ class Charge extends UnitAction:
 		damage_factor = stunned_damage_factor
 
 	func execute(unit: Unit, state: GameState) -> void:
-		unit.telegraph = []
-		unit.telegraph_damage = 0
+		UnitActions.clear_telegraph(unit)
 		if path.is_empty():
 			return
 		state.emit_event(&"attack", {"unit": unit, "tiles": path})
@@ -172,8 +196,7 @@ class Throw extends UnitAction:
 		minion = thrown
 
 	func execute(unit: Unit, state: GameState) -> void:
-		unit.telegraph = []
-		unit.telegraph_damage = 0
+		UnitActions.clear_telegraph(unit)
 		if tiles.is_empty():
 			return
 		state.emit_event(&"attack", {"unit": unit, "tiles": tiles})
@@ -200,8 +223,7 @@ class Leap extends UnitAction:
 		rest = rest_actions
 
 	func execute(unit: Unit, state: GameState) -> void:
-		unit.telegraph = []
-		unit.telegraph_damage = 0
+		UnitActions.clear_telegraph(unit)
 		if tiles.is_empty():
 			return
 		state.emit_event(&"attack", {"unit": unit, "tiles": tiles})

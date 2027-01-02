@@ -62,7 +62,7 @@ func act(_unit: Unit, _state: GameState) -> UnitAction:
 
 ## The action on the boss's next action after the telegraph.
 func strike(unit: Unit, _state: GameState) -> UnitAction:
-	return UnitActions.Attack.new(unit.telegraph.duplicate(), damage_for(unit), push_tiles())
+	return UnitActions.Attack.new(unit.telegraph.duplicate(), damage_for(unit), push_tiles(), unit.telegraph_push_dir, impact_damage())
 
 
 ## Damage when it lands; may depend on the boss (its health, for example).
@@ -72,6 +72,16 @@ func damage_for(_unit: Unit) -> int:
 
 ## Tiles everyone hit is pushed away from the boss.
 func push_tiles() -> int:
+	return 0
+
+
+## Direction of the push; ZERO pushes away from the boss.
+func push_direction_for(_unit: Unit, _state: GameState) -> Vector2i:
+	return Vector2i.ZERO
+
+
+## Damage of a push that slams into a wall or pillar.
+func impact_damage() -> int:
 	return 0
 
 

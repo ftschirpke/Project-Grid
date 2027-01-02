@@ -1207,6 +1207,26 @@ func test_push_stops_at_walls_and_hurts_at_the_abyss() -> void:
 	eq(free.state.player.pos, Vector2i(1, 0), "a push of 2 moves two tiles")
 
 
+func test_a_push_into_a_wall_slams() -> void:
+	var game := quiet("#..P.G")
+	var state := game.state
+	state.player.hp = 9
+	var preview := state.push_preview(state.player.pos, Vector2i.LEFT, 3)
+	eq([preview.tiles, preview.slams, preview.falls], [[Vector2i(2, 0), Vector2i(1, 0)], Vector2i(0, 0), GameState.NO_TILE], "the preview: two tiles, then the wall")
+	state.push_along(state.player, Vector2i.LEFT, 3, 2)
+	eq([state.player.pos, state.player.hp], [Vector2i(1, 0), 7], "pushed two tiles and slammed into the wall for 2")
+	state.push_along(state.player, Vector2i.RIGHT, 1, 2)
+	eq([state.player.pos, state.player.hp], [Vector2i(2, 0), 7], "a push that runs its full length: no slam")
+	var edge := quiet("P..G")
+	edge.state.player.hp = 9
+	edge.state.push_away(edge.state.player, Vector2i(3, 0), 2, 2)
+	eq(edge.state.player.hp, 7, "the room edge slams too")
+	var fall := quiet("VP.G")
+	fall.state.player.hp = 9
+	fall.state.push_away(fall.state.player, Vector2i(3, 0), 2, 2)
+	eq(fall.state.player.hp, 8, "the abyss costs its fall damage, not the slam")
+
+
 func test_main_boss_seals_the_exit() -> void:
 	var game := quiet("PE..G")
 	eq(game.state.exit_sealed(), true, "sealed while the death belladonna lives")

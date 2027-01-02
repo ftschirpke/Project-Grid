@@ -19,6 +19,12 @@ const EDGE_TIME := 0.6
 const HIT_RED := Color(0.86, 0.08, 0.12)
 const BLOCK_BLUE := Color(0.3, 0.55, 0.9)
 const SHIELD_GOLD := Color(0.95, 0.72, 0.2)
+const SHIELD_BLUE := Color(0.3, 0.62, 1.0)
+const SLAM_RED := Color(0.9, 0.1, 0.12)
+const SLIDE_TIME := 0.32
+const WAVE_TIME := 0.55
+const WAVE_REACH := 2.6
+const BUBBLE_PULSE_MS := 1100.0
 const SEALED_LINE := Color(0.02, 0.3, 0.32)
 const PLANK_LINE := Color(0.42, 0.3, 0.16)
 const CAGE_BACK := Color(0.12, 0.14, 0.1)
@@ -41,6 +47,13 @@ var _flashes: Array = [] # { tiles, color, time }
 var _lunges: Dictionary = {} # Unit -> { dir: Vector2, time }
 var _floats: Array = [] # { pos: Vector2i, text, color, time }
 var _shake := 0.0
+var _shake_strength := SHAKE_STRENGTH
+## Units thrown back: Unit -> {from: Vector2i, to: Vector2i, time}.
+var _slides: Dictionary = {}
+## Shock rings spreading from a tile: [{pos, color, time}].
+var _waves: Array = []
+## A shielded boss is on the board: keep redrawing for its pulse.
+var _bubble_on := false
 var _edge := 0.0
 var _hover := GameState.NO_TILE
 ## Mini bosses the player has seen in this room: their health bar stays.
@@ -60,6 +73,8 @@ func bind(new_game: Game) -> void:
 	_lunges.clear()
 	_floats.clear()
 	_shake = 0.0
+	_slides.clear()
+	_waves.clear()
 	_edge = 0.0
 	queue_redraw()
 
@@ -130,10 +145,34 @@ func float_text(pos: Vector2i, text: String, color: Color) -> void:
 
 
 ## The player was hit: shake the board and let its edge glow red.
-func shake() -> void:
+## `strength` scales the shake (a slam into a pillar shakes harder).
+func shake(strength := 1.0) -> void:
 	_shake = SHAKE_TIME
+	_shake_strength = SHAKE_STRENGTH * strength
 	_edge = EDGE_TIME
 	_animate()
+
+
+## A unit was thrown from one tile to another: it slides there, leaving dust.
+func slide(unit: Unit, from: Vector2i, to: Vector2i) -> void:
+	_slides[unit] = {"from": from, "to": to, "time": SLIDE_TIME}
+	_animate()
+
+
+## A shock ring spreads from the tile (a shield swallowing a hit).
+func wave(pos: Vector2i, color: Color) -> void:
+	_waves.append({"pos": pos, "color": color, "time": WAVE_TIME})
+	_animate()
+
+
+## Drawing offset of a unit that is still sliding to its tile.
+func _slide_offset(unit: Unit, ts: float) -> Vector2:
+	if not _slides.has(unit):
+		return Vector2.ZERO
+	var slide: Dictionary = _slides[unit]
+	var p: float = 1.0 - slide.time / SLIDE_TIME
+	var eased := 1.0 - pow(1.0 - p, 3.0)
+	return Vector2(slide.from - slide.to) * ts * (1.0 - eased)
 
 
 func _animate() -> void:
@@ -156,9 +195,17 @@ func _process(delta: float) -> void:
 	for f in _floats:
 		f.time -= delta
 	_floats = _floats.filter(func(f: Dictionary) -> bool: return f.time > 0.0)
+	for unit: Unit in _slides.keys():
+		_slides[unit].time -= delta
+		if _slides[unit].time <= 0.0:
+			_slides.erase(unit)
+	for w in _waves:
+		w.time -= delta
+	_waves = _waves.filter(func(w: Dictionary) -> bool: return w.time > 0.0)
 	_shake = maxf(0.0, _shake - delta)
 	_edge = maxf(0.0, _edge - delta)
-	if _flashes.is_empty() and _lunges.is_empty() and _floats.is_empty() and _shake <= 0.0 and _edge <= 0.0:
+	var idle := _flashes.is_empty() and _lunges.is_empty() and _floats.is_empty() and _slides.is_empty() and _waves.is_empty()
+	if idle and _shake <= 0.0 and _edge <= 0.0 and not _bubble_on:
 		set_process(false)
 	queue_redraw()
 
@@ -191,15 +238,18 @@ func _draw() -> void:
 	var ts := _tile_size()
 	var font := get_theme_default_font()
 
+	_bubble_on = false
 	if _shake > 0.0:
-		var strength := SHAKE_STRENGTH * _shake / SHAKE_TIME
+		var strength := _shake_strength * _shake / SHAKE_TIME
 		draw_set_transform(Vector2(randf_range(-1, 1), randf_range(-1, 1)) * strength)
 	_draw_tiles(s, ts, font)
 	_draw_trail(s, ts)
 	_draw_telegraphs(s)
 	_draw_reach(s, ts)
 	_draw_previews(ts)
+	_draw_push_previews(s, ts, font)
 	_draw_units(s, ts, font)
+	_draw_waves(ts)
 	_draw_flashes()
 	_draw_attackers_of_hover(s, ts, font)
 	_draw_sigil_hover(s, ts, font)
@@ -512,6 +562,7 @@ func _draw_units(s: GameState, ts: float, font: Font) -> void:
 			_draw_cage(enemy, _rect(enemy.pos, ts * 0.08), font, font_size)
 			continue
 		var rect := _rect(enemy.pos, ts * 0.16)
+		rect.position += _slide_offset(enemy, ts)
 		if _lunges.has(enemy):
 			var lunge: Dictionary = _lunges[enemy]
 			var p: float = 1.0 - lunge.time / LUNGE_TIME
@@ -536,6 +587,13 @@ func _draw_units(s: GameState, ts: float, font: Font) -> void:
 		DrawUtil.dir_arrow(self, c + Vector2(Grid.vec(p.dir)) * ts * 0.3, p.dir, ts * 0.3, Color.BLACK, 2.0)
 
 	var player_rect := _rect(s.player.pos, ts * 0.16)
+	var thrown := _slide_offset(s.player, ts)
+	if thrown != Vector2.ZERO:
+		# Dust along the way the player is thrown.
+		for i in 4:
+			var t := (i + 1) / 5.0
+			draw_circle(player_rect.get_center() + thrown * (0.3 + t), ts * 0.1 * (1.0 - t * 0.6), Color(0.55, 0.5, 0.44, 0.45 * (1.0 - t)))
+		player_rect.position += thrown
 	draw_rect(player_rect, s.player_color)
 	draw_rect(player_rect, Color.BLACK, false, 1.5)
 	DrawUtil.text_centered(self, font, player_rect, str(maxi(s.player.hp, 0)), font_size, Color.WHITE)
@@ -562,25 +620,83 @@ func _draw_cage(enemy: Unit, rect: Rect2, font: Font, font_size: int) -> void:
 ## A boss shield: a gold diamond in the top left corner while it holds,
 ## otherwise one dot per player move until it is back.
 func _draw_boss_shield(s: GameState, enemy: Unit, rect: Rect2) -> void:
-	var parts := enemy.def.behavior as BossBehavior
 	var shield := enemy.def.boss_shield()
-	var guarded := parts != null and not parts.is_exposed(enemy, s)
-	if shield == null and not guarded:
+	if is_guarded(enemy, s):
+		# A pulsing blue bubble: hits bounce off right now.
+		_bubble_on = true
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / BUBBLE_PULSE_MS * TAU)
+		var c := rect.get_center()
+		var r := rect.size.x * (1.05 + 0.08 * pulse)
+		draw_circle(c, r, Color(SHIELD_BLUE, 0.16 + 0.1 * pulse))
+		draw_arc(c, r, 0.0, TAU, 32, Color(SHIELD_BLUE, 0.75 + 0.25 * pulse), maxf(2.5, rect.size.x * 0.11), true)
+		draw_rect(rect.grow(1.5), SHIELD_BLUE, false, 2.5)
 		return
-	var r := rect.size.x * 0.16
-	var c := rect.position + Vector2(r * 0.9, r * 0.9)
-	var left := shield.moves_until_back(enemy, s) if shield != null else 0
-	if left == 0 or guarded:
-		var diamond := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
-		draw_colored_polygon(diamond, SHIELD_GOLD)
-		diamond.append(diamond[0])
-		draw_polyline(diamond, Color.BLACK, 1.5)
+	if shield == null:
 		return
+	# Broken: one dot per player move until the shield is back.
+	var left := shield.moves_until_back(enemy, s)
 	var dot := rect.size.x * 0.1
 	for i in shield.recharge_moves:
 		var pos := Vector2(rect.get_center().x + (i - (shield.recharge_moves - 1) * 0.5) * dot * 2.4, rect.end.y + dot * 1.4)
-		draw_circle(pos, dot, SHIELD_GOLD if i < left else Color(0.3, 0.3, 0.34))
+		draw_circle(pos, dot, SHIELD_BLUE if i < left else Color(0.3, 0.3, 0.34))
 		draw_arc(pos, dot, 0.0, TAU, 12, Color.BLACK, 1.0)
+
+
+## True while hits bounce off the boss: its shield holds, or it is closed up
+## (see BossBehavior.exposed_moves).
+static func is_guarded(enemy: Unit, s: GameState) -> bool:
+	if enemy.def == null:
+		return false
+	var parts := enemy.def.behavior as BossBehavior
+	if parts != null and not parts.is_exposed(enemy, s):
+		return true
+	var shield := enemy.def.boss_shield()
+	return shield != null and shield.moves_until_back(enemy, s) == 0
+
+
+## Shock rings spreading out and fading.
+func _draw_waves(ts: float) -> void:
+	for w in _waves:
+		var p: float = 1.0 - w.time / WAVE_TIME
+		var color: Color = w.color
+		for ring in 2:
+			var q := clampf(p - ring * 0.18, 0.0, 1.0)
+			if q <= 0.0:
+				continue
+			draw_arc(_center(w.pos), ts * (0.4 + WAVE_REACH * q), 0.0, TAU, 40, Color(color, (1.0 - q) * 0.9), maxf(3.0, ts * 0.14) * (1.0 - q * 0.6), true)
+
+
+## Where a telegraphed push would throw the player if they stay: a dashed
+## arrow to the landing tile, and the slam damage on the wall it would hit.
+func _draw_push_previews(s: GameState, ts: float, font: Font) -> void:
+	for enemy in s.enemies:
+		if enemy.telegraph_push <= 0 or not enemy.telegraph.has(s.player.pos):
+			continue
+		var dir := enemy.telegraph_push_dir
+		if dir == Vector2i.ZERO:
+			dir = GameState.push_direction(enemy.pos, s.player.pos)
+		var preview := s.push_preview(s.player.pos, dir, enemy.telegraph_push)
+		var passed: Array = preview.tiles
+		var end: Vector2i = passed[-1] if not passed.is_empty() else s.player.pos
+		if end != s.player.pos:
+			var from := _center(s.player.pos)
+			var to := _center(end)
+			var length := from.distance_to(to)
+			var dash := ts * 0.22
+			var d := 0.0
+			while d < length - dash:
+				draw_line(from.lerp(to, d / length), from.lerp(to, minf(d + dash, length) / length), SLAM_RED, maxf(2.5, ts * 0.08))
+				d += dash * 2.0
+			DrawUtil.arrow(self, to - (to - from).normalized() * ts * 0.3, to, SLAM_RED, maxf(2.5, ts * 0.08), ts * 0.24)
+			draw_rect(_rect(end, ts * 0.1), SLAM_RED, false, 2.0)
+		var hit: Vector2i = preview.slams if preview.slams != GameState.NO_TILE else preview.falls
+		var hit_damage: int = enemy.telegraph_impact if preview.slams != GameState.NO_TILE else (s.tile_at(preview.falls).fall_damage if s.in_bounds(preview.falls) else 0)
+		if hit != GameState.NO_TILE and hit_damage > 0:
+			var mark := _rect(hit) if s.in_bounds(hit) else _rect(end).grow(-ts * 0.2)
+			if s.in_bounds(hit):
+				draw_rect(mark.grow(-ts * 0.08), Color(SLAM_RED, 0.35))
+				draw_rect(mark.grow(-ts * 0.08), SLAM_RED, false, 2.5)
+			DrawUtil.text_centered(self, font, mark, "+%d" % hit_damage, int(ts * 0.42), Color.WHITE)
 
 
 ## "!" on red in the corner of an enemy that sees the player, "?" on yellow

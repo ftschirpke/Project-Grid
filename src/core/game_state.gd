@@ -296,7 +296,7 @@ func damage_unit(unit: Unit, amount: int, source: Unit = null) -> void:
 	if boss_shield != null and boss_shield.absorb(unit, self):
 		emit_event(&"shield_blocked", {"unit": unit, "amount": amount, "pos": unit.pos})
 		if source != null and source.is_player and boss_shield.knockback > 0:
-			pending_pushes.append({"unit": source, "from": unit.pos, "tiles": boss_shield.knockback})
+			pending_pushes.append({"unit": source, "from": unit.pos, "tiles": boss_shield.knockback, "impact": boss_shield.impact_damage})
 		return
 	if unit.shield > 0:
 		var blocked := mini(unit.shield, amount)
@@ -319,35 +319,64 @@ func resolve_pushes() -> void:
 	var pushes := pending_pushes.duplicate()
 	pending_pushes.clear()
 	for push: Dictionary in pushes:
-		push_away(push.unit, push.from, push.tiles)
+		push_away(push.unit, push.from, push.tiles, int(push.get("impact", 0)))
 
 
 ## Pushes `unit` up to `tiles` tiles straight away from `from`: along the
 ## axis it is farther off on, diagonally when both are equal. It stops before
 ## anything that blocks or holds a unit. A tile with fall damage (an abyss)
-## hurts it instead, and it stays.
-func push_away(unit: Unit, from: Vector2i, tiles: int) -> void:
-	var dir := push_direction(from, unit.pos)
-	if dir == Vector2i.ZERO or not unit.is_alive():
+## hurts it instead, and it stays. Slammed into a wall, a pillar or the room
+## edge before the push is done, it takes `impact` damage.
+func push_away(unit: Unit, from: Vector2i, tiles: int, impact := 0) -> void:
+	push_along(unit, push_direction(from, unit.pos), tiles, impact)
+
+
+## Like push_away(), in a fixed direction.
+func push_along(unit: Unit, dir: Vector2i, tiles: int, impact := 0) -> void:
+	if dir == Vector2i.ZERO or not unit.is_alive() or tiles <= 0:
 		return
 	var start := unit.pos
+	var path := push_preview(unit.pos, dir, tiles)
+	for pos: Vector2i in path.tiles:
+		unit.pos = pos
+		if unit.is_player:
+			trail.append(pos)
+		run_tile_effects(tile_at(pos).on_enter, unit, pos)
+	if unit.pos != start:
+		emit_event(&"pushed", {"unit": unit, "from": start, "to": unit.pos})
+	if path.falls != NO_TILE:
+		emit_event(&"fell", {"unit": unit, "pos": path.falls})
+		damage_unit(unit, tile_at(path.falls).fall_damage)
+	elif path.slams != NO_TILE and impact > 0:
+		emit_event(&"slammed", {"unit": unit, "pos": unit.pos, "against": path.slams, "amount": impact})
+		damage_unit(unit, impact)
+
+
+## Where a push of `tiles` tiles from `from` in `dir` ends, without changing
+## anything: {tiles: the tiles passed (the last is where it ends), falls:
+## an abyss tile it would go over or NO_TILE, slams: the wall, pillar or
+## edge it would hit before the end or NO_TILE}. Units stop it without a slam.
+func push_preview(from: Vector2i, dir: Vector2i, tiles: int) -> Dictionary:
+	var passed: Array[Vector2i] = []
+	var out := {"tiles": passed, "falls": NO_TILE, "slams": NO_TILE}
+	var pos := from
 	for i in tiles:
-		var target := unit.pos + dir
-		if not in_bounds(target) or unit_at(target) != null:
+		var target := pos + dir
+		if not in_bounds(target):
+			out.slams = target
+			break
+		if unit_at(target) != null and target != from:
 			break
 		var tile := tile_at(target)
 		if tile.fall_damage > 0:
-			emit_event(&"fell", {"unit": unit, "pos": target})
-			damage_unit(unit, tile.fall_damage)
+			out.falls = target
 			break
 		if tile.blocks_movement:
+			out.slams = target
 			break
-		unit.pos = target
-		if unit.is_player:
-			trail.append(target)
-		run_tile_effects(tile.on_enter, unit, target)
-	if unit.pos != start:
-		emit_event(&"pushed", {"unit": unit, "from": start, "to": unit.pos})
+		pos = target
+		passed.append(pos)
+	return out
 
 
 static func push_direction(from: Vector2i, to: Vector2i) -> Vector2i:

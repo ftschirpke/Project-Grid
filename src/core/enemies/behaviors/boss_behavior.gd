@@ -71,7 +71,7 @@ func decide(unit: Unit, state: GameState) -> UnitAction:
 			continue
 		unit.memory[key] = attack.interval_for(unit, state)
 		unit.memory[ARMED] = i
-		return UnitActions.Telegraph.new(marked, attack.damage_for(unit))
+		return UnitActions.Telegraph.new(marked, attack.damage_for(unit), attack.push_tiles(), attack.push_direction_for(unit, state), attack.impact_damage())
 
 	return base.decide(unit, state) if base != null else null
 

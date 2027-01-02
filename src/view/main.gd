@@ -513,8 +513,9 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 			if data.unit.is_player:
 				_board.float_text(data.pos, "blocked", BoardView.BLOCK_BLUE)
 				_add_log("Your shield blocks %d damage" % data.amount)
-			elif state.is_visible(data.pos):
-				_board.float_text(data.pos, "shielded", BoardView.SHIELD_GOLD)
+			elif state.is_visible(data.pos) or data.unit.def.is_main_boss():
+				_board.float_text(data.pos, "KLONG", BoardView.SHIELD_BLUE)
+				_board.wave(data.pos, BoardView.SHIELD_BLUE)
 				_add_log("%s shrugs off the hit" % data.unit.display_name())
 		&"spawned":
 			if state.is_visible(data.pos):
@@ -533,8 +534,15 @@ func _on_event(type: StringName, data: Dictionary) -> void:
 				_board.float_text(data.pos, "crash!", BoardView.SHIELD_GOLD)
 				_add_log("%s crashes and is stunned" % data.unit.display_name())
 		&"pushed":
+			_board.slide(data.unit, data.from, data.to)
 			if data.unit.is_player:
 				_add_log("You are thrown back")
+		&"slammed":
+			_board.flash([data.against], BoardView.SLAM_RED)
+			_board.float_text(data.pos, "SLAM", BoardView.SLAM_RED)
+			if data.unit.is_player:
+				_board.shake(2.0)
+				_add_log("You slam into the wall: %d damage" % data.amount)
 		&"fell":
 			if data.unit.is_player:
 				_board.shake()
