@@ -24,20 +24,20 @@ func _draw() -> void:
 	draw_line(Vector2(0, 28), Vector2(168, 28), DrawUtil.INK, 1.5)
 	DrawUtil.text(self, font, Vector2(0, 44), _weapon_line(), 13, DrawUtil.MUTED)
 	var y := 60.0
-	for ability in game.state.abilities:
+	for ability in game.state.loadout.abilities:
 		y = _draw_ability(ability, y, font) + 18.0
 
 
 func _title() -> String:
 	var names: PackedStringArray = []
-	for owned in game.state.classes:
+	for owned in game.state.loadout.classes:
 		names.append(owned.display_name)
 	return " / ".join(names) if not names.is_empty() else NO_CLASS_TITLE
 
 
 func _weapon_line() -> String:
 	var names: PackedStringArray = []
-	for carried in game.state.weapons:
+	for carried in game.state.loadout.weapons:
 		names.append(carried.display_name)
 	return ", ".join(names) if not names.is_empty() else NO_WEAPON_LINE
 

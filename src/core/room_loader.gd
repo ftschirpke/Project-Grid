@@ -52,11 +52,7 @@ static func build(config: GameConfig, text: String, tile_types: Array[TileDef], 
 				state.seen_tiles[pos] = true
 
 	state.trail.append(state.player.pos)
-	state.classes = config.player.classes.duplicate()
-	state.moves = config.player.move_list()
-	state.max_weapons = config.player.max_weapons
-	for weapon in config.player.weapons:
-		state.equip(weapon)
+	state.loadout = Loadout.from_config(config.player)
 	return state
 
 

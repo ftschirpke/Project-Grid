@@ -57,7 +57,7 @@ func _draw() -> void:
 	var consumables := game.run.items_of(ItemDef.Kind.CONSUMABLE)
 	var active_slots := maxi(s.rules.active_item_slots, actives.size())
 	var use_slots := maxi(s.rules.consumable_slots, consumables.size())
-	var weapon_slots := maxi(maxi(1, s.max_weapons), s.weapons.size())
+	var weapon_slots := maxi(maxi(1, s.loadout.max_weapons), s.loadout.weapons.size())
 
 	var passive_width := maxf(SMALL_SLOT, passives.size() * (SMALL_SLOT + GAP) - GAP)
 	var use_width := (active_slots + use_slots) * (SLOT + GAP) - GAP + (GAP if active_slots > 0 and use_slots > 0 else 0.0)
@@ -98,11 +98,11 @@ func _draw() -> void:
 	x += GROUP_GAP - GAP
 
 	# Weapons, with their moves on hover.
-	_label(font, Vector2(x, top + 10), "WEAPONS  %d / %d" % [s.weapons.size(), maxi(1, s.max_weapons)])
+	_label(font, Vector2(x, top + 10), "WEAPONS  %d / %d" % [s.loadout.weapons.size(), maxi(1, s.loadout.max_weapons)])
 	for i in weapon_slots:
 		var rect := Rect2(Vector2(x, top + LABEL_HEIGHT + (SLOT - WEAPON_SLOT.y) * 0.5), WEAPON_SLOT)
-		if i < s.weapons.size():
-			_weapon_slot(rect, s.weapons[i], font)
+		if i < s.loadout.weapons.size():
+			_weapon_slot(rect, s.loadout.weapons[i], font)
 		else:
 			_empty(rect, "")
 		x += WEAPON_SLOT.x + GAP

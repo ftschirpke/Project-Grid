@@ -16,7 +16,7 @@ func fires_on(offsets: Array[Vector2i], move: Vector2i) -> Array:
 	ability.display_name = "Probe"
 	ability.sequence = offsets
 	var list: Array[AbilityDef] = [ability]
-	game.state.abilities = list
+	arm(game, list)
 	var fired := record_abilities(game)
 	var moved := game.try_offset(move)
 	return [moved, fired.size()]
@@ -84,7 +84,7 @@ func test_knight_jumps_and_a_dash_does_not() -> void:
 	var dash := MoveDef.new()
 	dash.offsets = [Vector2i(2, 0), Vector2i(0, -2)] as Array[Vector2i]
 	var blocked := make(room, NO_KILL_WIN)
-	blocked.state.moves.append(dash)
+	blocked.state.loadout.moves.append(dash)
 	eq(blocked.try_offset(Vector2i(2, 0)), false, "a dash does not pass a wall")
 	dash.jumps = true
 	eq(blocked.try_offset(Vector2i(2, 0)), true, "with the jump switch it does")
@@ -93,7 +93,7 @@ func test_knight_jumps_and_a_dash_does_not() -> void:
 
 	var over := make("Pc.", NO_KILL_WIN)
 	over.state.enemies[0].stun = 99
-	over.state.moves.append(dash)
+	over.state.loadout.moves.append(dash)
 	eq(over.state.can_player_move(Vector2i(2, 0)), false, "a dash does not pass an enemy")
 
 
@@ -104,9 +104,9 @@ func test_one_allowing_move_is_enough() -> void:
 	var leap := MoveDef.new()
 	leap.offsets = [Vector2i(2, 0)] as Array[Vector2i]
 	leap.jumps = true
-	game.state.moves.append(dash)
+	game.state.loadout.moves.append(dash)
 	eq(game.state.can_player_move(Vector2i(2, 0)), false, "the dash alone is blocked")
-	game.state.moves.append(leap)
+	game.state.loadout.moves.append(leap)
 	eq(game.state.can_player_move(Vector2i(2, 0)), true, "a jumping move with the same target allows it")
 
 
@@ -140,7 +140,7 @@ func test_mirrored_knight_pattern_and_preview() -> void:
 	var damage := DamageEffect.new()
 	leap.effects = [damage] as Array[AbilityEffect]
 	var list: Array[AbilityDef] = [leap]
-	game.state.abilities = list
+	arm(game, list)
 	eq(game.preview_offset(Vector2i(1, -2)).hits.size(), 0, "no hit without standing still first")
 	game.try_offset(Vector2i.ZERO)
 	eq(game.ability_progress(leap), 1, "standing still is the first move of the pattern")
@@ -153,7 +153,7 @@ func test_mirrored_knight_pattern_and_preview() -> void:
 
 func test_player_without_moves_is_boxed_in() -> void:
 	var game := make(OPEN_ROOM, NO_KILL_WIN)
-	game.state.moves.clear()
+	game.state.loadout.moves.clear()
 	eq(game.state.player_has_valid_move(), false, "no move at all")
 	eq(game.try_move(U), true, "the boxed-in rule passes the turn")
 	eq(game.state.history.size(), 0, "without a move")

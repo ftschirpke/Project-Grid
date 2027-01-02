@@ -27,7 +27,7 @@ func test_different_abilities_overlap_in_list_order() -> void:
 	turn.id = &"turn"
 	turn.display_name = "Turn"
 	turn.sequence = pat([D, R])
-	game.state.abilities.append(turn)
+	game.state.loadout.learn(turn)
 	var fired := record_abilities(game)
 	moves(game, "ULDR")
 	eq(fired.get(4), ["Loop", "Turn"], "one move completes both, resolved in list order")
@@ -35,7 +35,7 @@ func test_different_abilities_overlap_in_list_order() -> void:
 
 func test_lstrike_stuns_around_and_damages_in_front() -> void:
 	var game := classic(OPEN_ROOM, NO_KILL_WIN)
-	var ability := game.state.find_ability(&"l_strike")
+	var ability := game.state.loadout.find_ability(&"l_strike")
 	var end := Vector2i(2, 2) # after U, R from (1,3); facing right
 	var damage: Array = game.state.effect_tiles(ability, end, 0, ability.effects[0])
 	damage.sort()
@@ -54,7 +54,7 @@ func test_lstrike_stuns_around_and_damages_in_front() -> void:
 
 func test_area_rotates_with_pattern() -> void:
 	var game := classic(OPEN_ROOM, NO_KILL_WIN)
-	var ability := game.state.find_ability(&"l_strike")
+	var ability := game.state.loadout.find_ability(&"l_strike")
 	# L, U from (1,3) ends on (0,2) facing up: three quarter turns.
 	var damage: Array = game.state.effect_tiles(ability, Vector2i(0, 2), 3, ability.effects[0])
 	damage.sort()
@@ -136,7 +136,7 @@ c....
 	damage.amount = 1
 	hook.effects = [damage] as Array[AbilityEffect]
 	var list: Array[AbilityDef] = [hook]
-	game.state.abilities = list
+	arm(game, list)
 	# U, R is the mirror image of U, L. Canonical ends on (0,2) and hits (0,1).
 	moves(game, "U")
 	eq(game.preview(R).hits[0].tiles, [Vector2i(2, 1)], "preview of the mirrored move")
@@ -196,7 +196,7 @@ func test_game_reports_progress_and_resets_after_the_trigger() -> void:
 	hook.id = &"hook"
 	hook.sequence = pat([U, L])
 	var list: Array[AbilityDef] = [hook]
-	game.state.abilities = list
+	arm(game, list)
 	eq(game.ability_progress(hook), 0, "nothing yet")
 	moves(game, "U")
 	eq(game.ability_progress(hook), 1, "one move walked")
@@ -210,7 +210,7 @@ func test_game_reports_progress_and_resets_after_the_trigger() -> void:
 	var rules := NO_KILL_WIN.duplicate()
 	rules["abilities_only_at_turn_end"] = true
 	var strict := make(OPEN_ROOM, rules)
-	strict.state.abilities = list
+	arm(strict, list)
 	moves(strict, "U")
 	eq(strict.ability_progress(hook), 1, "turn-end rule: first move of the turn counts")
 	moves(strict, "U")
@@ -263,7 +263,7 @@ func play(room: String, abilities: Array[AbilityDef], overrides: Dictionary = {}
 ## Ability id -> numbers of the moves it fired on.
 func firing_moves(game: Game) -> Dictionary:
 	var out := {}
-	for ability in game.state.abilities:
+	for ability in game.state.loadout.abilities:
 		out[ability.id] = []
 	game.state.event.connect(func(type: StringName, data: Dictionary) -> void:
 		if type == &"ability_fired":
@@ -316,7 +316,7 @@ func progress_along(walk: String, pattern: Array, rules: Dictionary) -> Array:
 	var out := []
 	for step in walk:
 		moves(game, step)
-		out.append(game.ability_progress(game.state.find_ability(&"probe")))
+		out.append(game.ability_progress(game.state.loadout.find_ability(&"probe")))
 	return out
 
 
@@ -370,9 +370,9 @@ func walk_and_compare(game: Game, count: int) -> Dictionary:
 		while game.is_enemy_phase_pending():
 			out.pauses += 1
 			var moves_made := game.state.history.size()
-			var pending_progress := game.state.abilities.map(game.ability_progress)
+			var pending_progress := game.state.loadout.abilities.map(game.ability_progress)
 			game.resume_enemy_phase()
-			if game.state.history.size() == moves_made and game.state.abilities.map(game.ability_progress) != pending_progress:
+			if game.state.history.size() == moves_made and game.state.loadout.abilities.map(game.ability_progress) != pending_progress:
 				out.mismatches.append("move %d: progress changes with the enemy phase" % i)
 		game.state.event.disconnect(listen)
 		var outcome := [game.state.player.pos, game.state.turn_step == 0, hits]

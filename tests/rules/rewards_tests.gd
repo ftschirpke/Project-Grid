@@ -112,9 +112,9 @@ func test_picking_a_reward_weapon_swaps_the_weapon() -> void:
 	var index := choice.options.find(choice.options.filter(func(o: ChoiceOption) -> bool: return o is EquipWeaponOption)[0])
 	var weapon: WeaponDef = choice.options[index].weapon
 	game.choose(index)
-	eq(game.state.weapons, [weapon] as Array[WeaponDef], "carries the new weapon")
+	eq(game.state.loadout.weapons, [weapon] as Array[WeaponDef], "carries the new weapon")
 	game.next_room()
-	eq(game.state.weapons, [weapon] as Array[WeaponDef], "and keeps it in the next room")
+	eq(game.state.loadout.weapons, [weapon] as Array[WeaponDef], "and keeps it in the next room")
 
 
 func test_healing_is_not_offered_at_full_health() -> void:
@@ -169,9 +169,9 @@ func test_reward_upgrade_fits_owned_abilities() -> void:
 	if upgrade == null:
 		return
 	check(upgrade.ability_id in [&"spear_throw", &"spear_thrust"], "for a spear attack, not Lance or Zigzag")
-	var damage: Variant = game.state.find_ability(upgrade.ability_id).effects[0].amount
+	var damage: Variant = game.state.loadout.find_ability(upgrade.ability_id).effects[0].amount
 	game.choose(choice.options.find(upgrade))
-	eq(game.state.find_ability(upgrade.ability_id).effects[0].amount, damage + 1, "one more damage")
+	eq(game.state.loadout.find_ability(upgrade.ability_id).effects[0].amount, damage + 1, "one more damage")
 
 
 func test_pick_available_draws_without_repeats() -> void:

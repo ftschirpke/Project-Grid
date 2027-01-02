@@ -675,7 +675,7 @@ func test_edits_are_loaded_on_next_start() -> void:
 	check(_side().sandbox_note != note, "the status column tells the room is edited")
 	await _start_again()
 	check(_side().sandbox_note != note, "also after a new start")
-	eq(_names(_state().weapons), ["Mace"], "the edited weapon is carried")
+	eq(_names(_state().loadout.weapons), ["Mace"], "the edited weapon is carried")
 	eq(_state().tile_at(Vector2i(3, 1)).id, &"wall", "the edited room is played")
 	await _open("Weapons")
 	check(user.entries().has("Mace") and not user.entries().has("Club"), "the sandbox shows the edits")
@@ -695,7 +695,7 @@ func test_closing_while_typing_a_name_keeps_it() -> void:
 	await _open("Weapons")
 	await user.rename("Cane")
 	await _toggle_sandbox()
-	eq(_names(_state().weapons), ["Cane"], "the name is played")
+	eq(_names(_state().loadout.weapons), ["Cane"], "the name is played")
 	await user.key(KEY_D)
 	eq(_state().player.pos, START + Vector2i.RIGHT, "keys move again")
 
@@ -755,7 +755,7 @@ func test_reset_returns_to_defaults_after_asking() -> void:
 	check(_reset_dialog().visible and FileAccess.file_exists(DESIGN), "nothing is reset before the answer")
 	_reset_dialog().hide()
 	await _reset_to_defaults()
-	eq(_names(_state().weapons), ["Stick"], "the defaults are played")
+	eq(_names(_state().loadout.weapons), ["Stick"], "the defaults are played")
 	check(not FileAccess.file_exists(DESIGN), "the saved design is removed")
 	eq(_side().sandbox_note, note, "the status column says defaults")
 	check(not user.is_on("Fog off") and main.game.config.rules.fog_enabled, "the testing aids are off")
@@ -774,7 +774,7 @@ func test_unusable_design_is_set_aside() -> void:
 	print("(the next loading errors are expected: the test loads a broken file)")
 	_write(DESIGN, "this is not a design")
 	await _start()
-	eq(_names(_state().weapons), ["Stick"], "the defaults are played")
+	eq(_names(_state().loadout.weapons), ["Stick"], "the defaults are played")
 	check(not FileAccess.file_exists(DESIGN), "the file is out of the way")
 	eq(FileAccess.get_file_as_string(UNUSABLE), "this is not a design", "and kept under another name")
 
@@ -849,7 +849,7 @@ func test_list_tabs_work_when_empty() -> void:
 			check(_warns(), "%s: a player who cannot move is warned about" % tab)
 	await _open("Abilities")
 	await _toggle_sandbox()
-	check(_state().moves.is_empty() and _state().weapons.is_empty() and _state().abilities.is_empty(), "the empty design is played")
+	check(_state().loadout.moves.is_empty() and _state().loadout.weapons.is_empty() and _state().loadout.abilities.is_empty(), "the empty design is played")
 	for tab: String in LIST_TABS:
 		await _open(tab)
 		await user.press("New")
@@ -890,7 +890,7 @@ func test_class_is_given_and_taken() -> void:
 	await user.select("Monk")
 	check(not user.is_on("Player has it"), "not owned yet")
 	await _expect_played("a second class", user.press.bind("Player has it"))
-	eq(_names(_state().classes), ["Walker", "Monk"], "both classes are played")
+	eq(_names(_state().loadout.classes), ["Walker", "Monk"], "both classes are played")
 	eq(user.owned_entries(), ["Walker", "Monk"], "the list marks both")
 	check(user.is_on("Player has it"), "owned now")
 	await user.select("Dancer")
@@ -971,7 +971,7 @@ func test_move_is_edited() -> void:
 	await user.select("Step")
 	check(not user.is_on("Jumps"), "the box belongs to the selected move")
 	await user.press("Delete")
-	check(_state().moves.size() == 1 and user.says("cannot move"), "a player without moves is warned about")
+	check(_state().loadout.moves.size() == 1 and user.says("cannot move"), "a player without moves is warned about")
 
 
 # --- Sandbox: weapons --------------------------------------------------------
@@ -983,7 +983,7 @@ func test_weapon_is_carried_and_dropped() -> void:
 	await user.select("Club")
 	await _expect_played("another weapon", user.press.bind("Player has it"))
 	eq(user.owned_entries(), ["Club"], "with one slot it replaces the first")
-	eq(_names(_state().abilities), ["Sweep"], "its abilities are played")
+	eq(_names(_state().loadout.abilities), ["Sweep"], "its abilities are played")
 	await user.press("Player has it")
 	eq(user.owned_entries(), [], "and is dropped")
 	await _open("Numbers")
@@ -993,8 +993,8 @@ func test_weapon_is_carried_and_dropped() -> void:
 		await user.select(weapon)
 		await user.press("Player has it")
 	await _toggle_sandbox()
-	eq(_names(_state().weapons), ["Stick", "Club"], "with two slots both are carried")
-	eq(_names(_state().abilities), ["Poke", "Sweep"], "with the abilities of both")
+	eq(_names(_state().loadout.weapons), ["Stick", "Club"], "with two slots both are carried")
+	eq(_names(_state().loadout.abilities), ["Poke", "Sweep"], "with the abilities of both")
 
 
 func test_abilities_of_weapon_are_switched() -> void:
@@ -1002,7 +1002,7 @@ func test_abilities_of_weapon_are_switched() -> void:
 	await _open("Weapons")
 	check(user.is_on("Poke") and not user.is_on("Sweep"), "the boxes show the abilities of the weapon")
 	await _expect_played("an ability of a weapon", user.press.bind("Sweep"))
-	eq(_names(_state().abilities), ["Poke", "Sweep"], "the ability is played")
+	eq(_names(_state().loadout.abilities), ["Poke", "Sweep"], "the ability is played")
 	await user.press("Poke")
 	eq(_names(_design().weapons[0].abilities), ["Sweep"], "and another is taken away")
 
@@ -1082,7 +1082,7 @@ func test_rewards_roll_from_edited_weapons_and_rarities() -> void:
 	for card: ItemCard in _cards():
 		if card.title == "Mace":
 			await user.click_control(card)
-	eq(_names(_state().weapons), ["Mace"], "and carried after the pick")
+	eq(_names(_state().loadout.weapons), ["Mace"], "and carried after the pick")
 
 
 # --- Sandbox: abilities ------------------------------------------------------

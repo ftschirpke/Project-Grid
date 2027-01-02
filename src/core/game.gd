@@ -29,7 +29,7 @@ var _queue: Array[StepContext] = []
 ## Index of the phase the paused step continues with, or -1.
 var _paused_at := -1
 ## The room as the player entered it, for items that restart the room:
-## { text, hp, max_hp, loadout (GameState.save_loadout), items }.
+## { text, hp, max_hp, loadout, items }.
 var _room_entry: Dictionary = {}
 
 
@@ -136,7 +136,7 @@ func _enter_room(previous: GameState) -> void:
 		"text": text,
 		"hp": state.player.hp,
 		"max_hp": state.player.max_hp,
-		"loadout": state.save_loadout(),
+		"loadout": state.loadout.copy(),
 		"items": run.items.duplicate(),
 	}
 	_open_room()
@@ -149,7 +149,7 @@ func _restart_room(used: ItemDef) -> void:
 	_build_room(_room_entry.text)
 	state.player.max_hp = _room_entry.max_hp
 	state.player.hp = _room_entry.hp
-	state.load_loadout(_room_entry.loadout)
+	state.loadout = _room_entry.loadout.copy()
 	run.items = _room_entry.items.duplicate()
 	_open_room()
 	state.emit_event(&"room_restarted")

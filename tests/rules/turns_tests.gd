@@ -50,11 +50,11 @@ func test_spear_thrust_back_and_forth() -> void:
 
 func test_spear_attacks_rotate() -> void:
 	var game := make(ROW_ROOM, NO_KILL_WIN)
-	var throw := game.state.find_ability(&"spear_throw")
+	var throw := game.state.loadout.find_ability(&"spear_throw")
 	var tiles: Array = game.state.effect_tiles(throw, Vector2i(4, 1), 1)
 	tiles.sort()
 	eq(tiles, [Vector2i(5, 1), Vector2i(6, 1), Vector2i(7, 1)], "throw facing right")
-	var thrust := game.state.find_ability(&"spear_thrust")
+	var thrust := game.state.loadout.find_ability(&"spear_thrust")
 	tiles = game.state.effect_tiles(thrust, Vector2i(4, 1), 2)
 	tiles.sort()
 	eq(tiles, [Vector2i(4, 2)], "thrust facing down, clipped at the room edge")
@@ -68,7 +68,7 @@ func test_patterns_cross_the_turn_boundary() -> void:
 	eq(fired.size(), 0, "a corner fires nothing")
 	eq(game.preview(R).ends_turn, false, "the next move is the first of a turn")
 	eq(game.preview(R).hits[0].ability.id, &"spear_throw", "and the preview shows the throw")
-	eq(game.ability_progress(game.state.find_ability(&"spear_throw")), 1, "one move of the throw is walked")
+	eq(game.ability_progress(game.state.loadout.find_ability(&"spear_throw")), 1, "one move of the throw is walked")
 	moves(game, "R") # R, R straddles the two turns
 	eq(fired.get(3), ["Spear Throw"], "started in one turn, finished in the next")
 	eq(game.state.turn_step, 1, "mid-turn: the enemies have not acted")

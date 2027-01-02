@@ -95,8 +95,16 @@ func classic(room: String, overrides: Dictionary = {}) -> Game:
 	var list: Array[AbilityDef] = []
 	for path in ["res://data/abilities/l_strike.tres", "res://data/abilities/loop.tres"]:
 		list.append((load(path) as AbilityDef).instantiate())
-	game.state.abilities = list
+	arm(game, list)
 	return game
+
+
+## Swaps what the player carries for one weapon with these abilities.
+func arm(game: Game, abilities: Array[AbilityDef]) -> void:
+	var weapon := WeaponDef.new()
+	weapon.abilities = abilities
+	game.state.loadout.max_weapons = 1
+	game.state.equip(weapon)
 
 
 ## Directions as an ability pattern (offsets as in the data files, y up).
@@ -149,8 +157,7 @@ func quiet(room: String, overrides: Dictionary = {}) -> Game:
 	var o := overrides.duplicate()
 	o["win_on_all_enemies_dead"] = false
 	var game := classic(room, o)
-	var none: Array[AbilityDef] = []
-	game.state.abilities = none
+	arm(game, [] as Array[AbilityDef])
 	give(game, ["stay"])
 	return game
 
@@ -163,7 +170,7 @@ func stand_still(game: Game, turns := 1) -> void:
 ## Adds move types from data/moves to the player of a running game.
 func give(game: Game, ids: Array) -> void:
 	for id: String in ids:
-		game.state.moves.append(load("res://data/moves/%s.tres" % id) as MoveDef)
+		game.state.loadout.moves.append(load("res://data/moves/%s.tres" % id) as MoveDef)
 
 
 func rarity(id: StringName, roll_weight: float) -> Rarity:

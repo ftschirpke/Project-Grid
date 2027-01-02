@@ -136,6 +136,26 @@ func test_ability_of_two_weapons_fires_once() -> void:
 
 # --- learning and upgrading --------------------------------------------------
 
+func test_ability_of_two_weapons_stays_until_both_are_dropped() -> void:
+	var shared := ability(&"shared", 1)
+	var older := weapon(&"older", [shared, ability(&"own", 2)] as Array[AbilityDef])
+	var newer := weapon(&"newer", [shared] as Array[AbilityDef])
+	var game := carrying([older, newer] as Array[WeaponDef], 2)
+	pick(game, upgrade(&"shared", 4))
+	equip(game, simple_weapon(&"third", 3))
+	eq(strike(game), [[&"shared", 5], [&"third", 3]], "the newer weapon still has it, with its upgrade")
+	equip(game, simple_weapon(&"fourth", 4))
+	eq(strike(game), [[&"third", 3], [&"fourth", 4]], "gone with the second weapon")
+
+
+func test_same_ability_of_a_new_weapon_starts_over() -> void:
+	var double := ability(&"double", 1, [RIGHT, RIGHT] as Array[Vector2i])
+	var game := carrying([weapon(&"old", [double] as Array[AbilityDef])] as Array[WeaponDef])
+	eq([strike(game), strike(game)], [[], [[&"double", 1]]], "fires on the second step")
+	equip(game, weapon(&"new", [double] as Array[AbilityDef]))
+	eq(strike(game), [[&"double", 1]], "the old weapon's trigger is forgotten")
+
+
 func test_learned_ability_leaves_with_longest_carried_weapon() -> void:
 	var game := carrying([simple_weapon(&"a", 1), simple_weapon(&"b", 2)] as Array[WeaponDef], 2)
 	pick(game, learning(ability(&"learned", 7)))
@@ -167,7 +187,7 @@ func test_upgrade_changes_one_number_of_one_ability() -> void:
 	longer_stun.effect_kind = &"stun"
 	longer_stun.property = &"turns"
 	pick(game, longer_stun)
-	var effects := game.state.find_ability(&"a").effects
+	var effects := game.state.loadout.find_ability(&"a").effects
 	eq([effects[0].amount, effects[1].turns], [4, 3], "stun longer, damage as before")
 
 

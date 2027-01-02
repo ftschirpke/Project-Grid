@@ -32,16 +32,7 @@ var vision_radius := 6.0
 var enemies: Array[Unit] = []
 var projectiles: Array[Projectile] = []
 
-## Runtime copies of the abilities of the carried weapons; upgrades modify
-## these.
-var abilities: Array[AbilityDef] = []
-var classes: Array[ClassDef] = []
-var weapons: Array[WeaponDef] = []
-var max_weapons := 1
-## WeaponDef -> the entries of `abilities` it brought.
-var weapon_abilities: Dictionary = {}
-## The kinds of move the player can make.
-var moves: Array[MoveDef] = []
+var loadout := Loadout.new()
 ## Successful player moves, each the grid offset (y down) the player moved
 ## by; (0, 0) for standing still. Never altered by anything else.
 var history: Array[Vector2i] = []
@@ -129,7 +120,7 @@ func can_player_enter(pos: Vector2i) -> bool:
 ## Every grid offset one of the player's moves offers, in move-list order.
 func move_offsets() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	for move in moves:
+	for move in loadout.moves:
 		for offset in move.grid_offsets():
 			if not out.has(offset):
 				out.append(offset)
@@ -144,7 +135,7 @@ func can_player_move(offset: Vector2i) -> bool:
 	var target := player.pos + offset
 	if offset != Vector2i.ZERO and not can_player_enter(target):
 		return false
-	for move in moves:
+	for move in loadout.moves:
 		if move.allows(offset) and (move.jumps or _path_free(player.pos, target)):
 			return true
 	return false
@@ -329,107 +320,22 @@ func effect_tiles(ability: AbilityDef, anchor: Vector2i, rotation: int, effect: 
 ## pattern may reach into earlier turns.
 func ability_matches(made: Array[Vector2i], turn_start: int) -> Array[PatternMatcher.Match]:
 	var turn_length := rules.player_moves_per_turn if rules.abilities_only_at_turn_end else 0
-	return PatternMatcher.find_matches(made, abilities, last_trigger, turn_start, turn_length)
+	return PatternMatcher.find_matches(made, loadout.abilities, last_trigger, turn_start, turn_length)
 
 
-## Content limits its own pool by having `is_walkable_with(move_offsets)`;
-## content without that method is always in the pool.
 func is_in_pool(content: Resource) -> bool:
-	if not rules.moves_limit_pools or not content.has_method(&"is_walkable_with"):
-		return true
-	var offered: Array[Vector2i] = []
-	for move in moves:
-		offered.append_array(move.offsets)
-	return content.call(&"is_walkable_with", offered)
+	return not rules.moves_limit_pools or loadout.can_walk(content)
 
 
-## Carries `weapon`. With no room left, the weapon carried longest is dropped.
 func equip(weapon: WeaponDef) -> void:
-	if weapon == null or weapons.has(weapon):
+	if weapon == null or loadout.weapons.has(weapon):
 		return
-	while weapons.size() >= maxi(1, max_weapons):
-		unequip(weapons[0])
-	var brought: Array[AbilityDef] = []
-	for ability in weapon.abilities:
-		if ability != null and find_ability(ability.id) == null:
-			brought.append(ability.instantiate())
-			abilities.append(brought[-1])
-	weapons.append(weapon)
-	weapon_abilities[weapon] = brought
+	var before := loadout.abilities.duplicate()
+	loadout.equip(weapon)
+	for id: StringName in last_trigger.keys():
+		if not before.has(loadout.find_ability(id)):
+			last_trigger.erase(id)
 	emit_event(&"weapon_equipped", {"weapon": weapon})
-
-
-## The weapon carried longest gains `ability`, and takes it along when it is
-## dropped. Without a weapon there is nothing to learn it with.
-func learn(ability: AbilityDef) -> void:
-	if not can_learn(ability):
-		return
-	var learned := ability.instantiate()
-	weapon_abilities[weapons[0]].append(learned)
-	abilities.append(learned)
-
-
-func can_learn(ability: AbilityDef) -> bool:
-	return ability != null and not weapons.is_empty() and find_ability(ability.id) == null
-
-
-func unequip(weapon: WeaponDef) -> void:
-	for ability: AbilityDef in weapon_abilities.get(weapon, []):
-		abilities.erase(ability)
-		last_trigger.erase(ability.id)
-	weapon_abilities.erase(weapon)
-	weapons.erase(weapon)
-
-
-## The player's loadout: classes, moves, carried weapons and their
-## abilities. The abilities are own copies, so later upgrades do not change
-## the saved ones. See load_loadout().
-func save_loadout() -> Dictionary:
-	var copy := _copy_abilities(abilities, weapon_abilities)
-	return {
-		"classes": classes.duplicate(),
-		"moves": moves.duplicate(),
-		"max_weapons": max_weapons,
-		"weapons": weapons.duplicate(),
-		"abilities": copy.abilities,
-		"weapon_abilities": copy.weapon_abilities,
-	}
-
-
-## Puts back a loadout from save_loadout(), again as own copies, so it can be
-## loaded more than once.
-func load_loadout(saved: Dictionary) -> void:
-	classes.assign(saved.classes)
-	moves.assign(saved.moves)
-	max_weapons = saved.max_weapons
-	weapons.assign(saved.weapons)
-	var copy := _copy_abilities(saved.abilities, saved.weapon_abilities)
-	abilities.assign(copy.abilities)
-	weapon_abilities = copy.weapon_abilities
-	last_trigger.clear()
-
-
-## Copies of `list`, and the weapon -> abilities map pointing at the copies.
-static func _copy_abilities(list: Array, by_weapon: Dictionary) -> Dictionary:
-	var copies := {}
-	var out: Array[AbilityDef] = []
-	for ability: AbilityDef in list:
-		copies[ability] = ability.instantiate()
-		out.append(copies[ability])
-	var out_by_weapon := {}
-	for weapon in by_weapon:
-		var brought: Array[AbilityDef] = []
-		for ability: AbilityDef in by_weapon[weapon]:
-			brought.append(copies.get(ability, ability.instantiate()))
-		out_by_weapon[weapon] = brought
-	return {"abilities": out, "weapon_abilities": out_by_weapon}
-
-
-func find_ability(id: StringName) -> AbilityDef:
-	for a in abilities:
-		if a.id == id:
-			return a
-	return null
 
 
 # --- Projectiles -------------------------------------------------------------
@@ -704,17 +610,11 @@ func is_flawless() -> bool:
 
 
 ## Takes over what the player keeps from the room before: health (no
-## healing in between) and the loadout: classes, moves, weapons and their
-## abilities with the upgrades (the same objects, not copies).
+## healing in between) and the loadout with its upgrades.
 func carry_over_from(previous: GameState) -> void:
 	player.max_hp = previous.player.max_hp
 	player.hp = previous.player.hp
-	classes = previous.classes
-	moves = previous.moves
-	max_weapons = previous.max_weapons
-	weapons = previous.weapons
-	abilities = previous.abilities
-	weapon_abilities = previous.weapon_abilities
+	loadout = previous.loadout.copy()
 
 
 ## True if the room is won because no enemy is left, which does not count

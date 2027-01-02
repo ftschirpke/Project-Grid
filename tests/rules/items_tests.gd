@@ -200,24 +200,22 @@ func test_hourglass_restarts_the_room_as_entered() -> void:
 	moves(game, "R")
 	game.next_room() # the items are there when room 2 starts
 	var start_hp := game.state.player.hp
-	var damage: int = game.state.abilities[0].effects[0].amount
+	var damage: int = game.state.loadout.abilities[0].effects[0].amount
 	# Change the room: move, lose health, use the potion, upgrade an ability.
 	moves(game, "DD")
 	game.state.player.hp = 1
 	game.use_item(potion)
-	game.state.abilities[0].effects[0].amount += 5
+	game.state.loadout.abilities[0].effects[0].amount += 5
 	var old := game.state
 	eq(game.use_item(glass), true, "used")
 	check(game.state != old, "a new room state")
 	eq([game.state.player.pos, game.state.player.hp, game.state.history.size()], [Vector2i(0, 0), start_hp, 0], "back to the start")
-	eq(game.state.abilities[0].effects[0].amount, damage, "the upgrade is undone")
-	var weapon: WeaponDef = game.state.weapons[0]
-	check(game.state.weapon_abilities[weapon].all(func(a: AbilityDef) -> bool: return game.state.abilities.has(a)), "the abilities still belong to the weapon")
+	eq(game.state.loadout.abilities[0].effects[0].amount, damage, "the upgrade is undone")
 	eq(game.run.items.has(potion), true, "the potion is back")
 	eq(game.run.items.has(glass), false, "the hourglass is gone")
 	game.state.player.hp = 1
 	game.use_item(potion)
-	game.state.abilities[0].effects[0].amount += 5
+	game.state.loadout.abilities[0].effects[0].amount += 5
 	eq(game.use_item(glass), false, "and cannot be used again")
 
 

@@ -9,7 +9,7 @@ func test_default_design_plays_like_the_shipped_game() -> void:
 	eq(game.state.enemies.size(), 6, "six enemies")
 	eq(game.state.player.pos, Vector2i(5, 15), "player start")
 	eq(game.state.tile_at(Vector2i(13, 0)).id, &"exit", "exit tile")
-	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust"], "starting abilities")
+	eq(game.state.loadout.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust"], "starting abilities")
 	eq(game.config.rules.fog_enabled, true, "fog on")
 
 
@@ -34,7 +34,7 @@ func test_design_is_independent_of_the_data_files() -> void:
 	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
 	eq(game.state.player.max_hp, 7, "the game plays the edited player")
 	eq(game.state.enemies.filter(func(e: Unit) -> bool: return e.def.id == &"chaser")[0].max_hp, 9, "and the edited chaser")
-	eq(game.state.abilities[0].sequence.size(), 3, "and the edited ability")
+	eq(game.state.loadout.abilities[0].sequence.size(), 3, "and the edited ability")
 
 
 func test_design_room_editing() -> void:
@@ -80,7 +80,7 @@ func test_design_ability_list() -> void:
 	eq(design.weapons_with(joined), [spear, sword] as Array[WeaponDef], "or in the weapons named")
 	eq([design.player_has_ability(joined), design.player_has_ability(fresh)], [true, false], "the player has it through the carried spear")
 	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
-	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust", joined.id], "and plays it")
+	eq(game.state.loadout.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust", joined.id], "and plays it")
 	design.remove_ability(joined)
 	check(not design.abilities.has(joined) and not spear.abilities.has(joined) and not sword.abilities.has(joined), "removed everywhere")
 
@@ -200,7 +200,7 @@ func test_design_from_before_move_types_is_upgraded() -> void:
 	eq(loaded.version, Design.VERSION, "marked as current")
 	var game := Game.new(loaded.make_config(_base), loaded.room_text(), loaded.tiles, loaded.enemies)
 	eq(game.try_move(R), true, "and it plays")
-	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"hook"], "with the abilities it had")
+	eq(game.state.loadout.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"hook"], "with the abilities it had")
 
 	loaded.set_class(loaded.player.classes[0], false)
 	eq(loaded.save(path), OK, "saved in the new format")
@@ -330,8 +330,8 @@ func test_design_classes() -> void:
 	design.set_class_move(mage, knight, true)
 	eq(mage.moves.map(func(m: MoveDef) -> StringName: return m.id), [&"knight", &"stay", &"step"], "a class's moves keep move-list order")
 	var game := Game.new(design.make_config(_base), "...\n...\nP..", design.tiles, design.enemies)
-	eq(game.state.classes.map(func(c: ClassDef) -> StringName: return c.id), [&"mage", &"ranger"], "the game plays the classes")
-	eq(game.state.moves.size(), 4, "with all their moves")
+	eq(game.state.loadout.classes.map(func(c: ClassDef) -> StringName: return c.id), [&"mage", &"ranger"], "the game plays the classes")
+	eq(game.state.loadout.moves.size(), 4, "with all their moves")
 	eq(game.try_offset(Vector2i(1, -2)), true, "the knight jump is played")
 	var fresh := ClassDef.new()
 	fresh.id = design.free_class_id()
@@ -361,7 +361,7 @@ func test_design_weapons() -> void:
 	design.set_weapon_ability(sword, lance, true)
 	eq(sword.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"l_strike", &"lance", &"loop"], "a weapon's abilities keep ability-list order")
 	var game := Game.new(design.make_config(_base), design.room_text(), design.tiles, design.enemies)
-	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"l_strike", &"lance", &"loop", &"piercing_shot", &"volley"], "the game plays the abilities of the carried weapons")
+	eq(game.state.loadout.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"l_strike", &"lance", &"loop", &"piercing_shot", &"volley"], "the game plays the abilities of the carried weapons")
 	design.remove_ability(lance)
 	eq(sword.abilities.size(), 2, "a deleted ability leaves its weapons")
 	var fresh := WeaponDef.new()
@@ -375,31 +375,32 @@ func test_design_weapons() -> void:
 
 func test_equipping_weapons() -> void:
 	var game := make(OPEN_ROOM, NO_KILL_WIN)
-	var spear := game.state.weapons[0]
+	var spear := game.state.loadout.weapons[0]
 	eq(spear.id, &"spear", "the shipped player carries the spear")
 	var sword := load("res://data/weapons/sword.tres") as WeaponDef
 	var staff := load("res://data/weapons/staff.tres") as WeaponDef
 	var extra := AbilityDef.new()
 	extra.id = &"extra"
-	game.state.learn(extra)
-	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust", &"extra"], "the spear learns an ability")
+	game.state.loadout.learn(extra)
+	eq(game.state.loadout.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"spear_throw", &"spear_thrust", &"extra"], "the spear learns an ability")
 	moves(game, "UU")
 	check(game.state.last_trigger.has(&"spear_throw"), "the spear throw fired")
 	game.state.equip(sword)
-	eq(game.state.weapons, [sword] as Array[WeaponDef], "the sword replaces the spear")
-	eq(game.state.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"l_strike", &"loop"], "and so do its abilities; what the spear learned leaves with it")
-	game.state.unequip(sword)
-	eq([game.state.abilities.size(), game.state.can_learn(extra)], [0, false], "without a weapon there are no abilities and none can be learned")
+	eq(game.state.loadout.weapons, [sword] as Array[WeaponDef], "the sword replaces the spear")
+	eq(game.state.loadout.abilities.map(func(a: AbilityDef) -> StringName: return a.id), [&"l_strike", &"loop"], "and so do its abilities; what the spear learned leaves with it")
+	eq(Loadout.new().can_learn(extra), false, "without a weapon nothing can be learned")
+	game.state.equip(WeaponDef.new())
+	eq(game.state.loadout.abilities.size(), 0, "a weapon without abilities")
 	game.state.equip(sword)
 	check(not game.state.last_trigger.has(&"spear_throw"), "the dropped weapon's triggers are forgotten")
-	check(game.state.abilities[0] != sword.abilities[0], "the abilities are runtime copies")
-	game.state.max_weapons = 2
+	check(game.state.loadout.abilities[0] != sword.abilities[0], "the abilities are runtime copies")
+	game.state.loadout.max_weapons = 2
 	game.state.equip(spear)
 	game.state.equip(sword)
-	eq(game.state.weapons, [sword, spear] as Array[WeaponDef], "two fit; carrying one twice changes nothing")
-	eq(game.state.abilities.size(), 4, "abilities of both")
+	eq(game.state.loadout.weapons, [sword, spear] as Array[WeaponDef], "two fit; carrying one twice changes nothing")
+	eq(game.state.loadout.abilities.size(), 4, "abilities of both")
 	game.state.equip(staff)
-	eq(game.state.weapons, [spear, staff] as Array[WeaponDef], "a third drops the one carried longest")
+	eq(game.state.loadout.weapons, [spear, staff] as Array[WeaponDef], "a third drops the one carried longest")
 
 
 func test_moves_limit_the_weapon_pool() -> void:
@@ -412,16 +413,16 @@ func test_moves_limit_the_weapon_pool() -> void:
 		offer.weapon = weapon
 		return offer.is_available(game.state)
 	eq([offered.call(sword), offered.call(staff), offered.call(bow)], [true, false, false], "a fighter is offered the sword only")
-	eq(offered.call(game.state.weapons[0]), false, "never the weapon already carried")
-	game.state.moves = (load("res://data/classes/mage.tres") as ClassDef).moves.duplicate()
+	eq(offered.call(game.state.loadout.weapons[0]), false, "never the weapon already carried")
+	game.state.loadout.moves = (load("res://data/classes/mage.tres") as ClassDef).moves.duplicate()
 	eq([offered.call(sword), offered.call(staff), offered.call(bow)], [true, true, false], "a mage also the staff")
-	game.state.moves = (load("res://data/classes/ranger.tres") as ClassDef).moves.duplicate()
+	game.state.loadout.moves = (load("res://data/classes/ranger.tres") as ClassDef).moves.duplicate()
 	eq([offered.call(sword), offered.call(staff), offered.call(bow)], [true, false, true], "a ranger also the bow")
 	game.state.rules.moves_limit_pools = false
 	eq(offered.call(staff), true, "everything when the rule is off")
 	offer.weapon = staff
 	offer.apply(game.state)
-	eq(game.state.weapons, [staff] as Array[WeaponDef], "taking the offer equips it")
+	eq(game.state.loadout.weapons, [staff] as Array[WeaponDef], "taking the offer equips it")
 	eq(offer.get_description(game.state), "Arcane Bolt, Nova", "described by its abilities")
 
 
@@ -476,7 +477,7 @@ func test_weapon_roll_picks_rarity_then_weapon() -> void:
 	stray.rarity = &"mythic"
 	eq(WeaponPool.roll([stray] as Array[WeaponDef], shipped_rarities(), game.state.rng), null, "a weapon of an unknown rarity is never rolled")
 
-	game.state.moves = (load("res://data/classes/mage.tres") as ClassDef).moves.duplicate()
+	game.state.loadout.moves = (load("res://data/classes/mage.tres") as ClassDef).moves.duplicate()
 	eq(WeaponPool.roll_for(game.state, weapons, only.call(&"rare")).id, &"staff", "a mage carrying the halberd rolls the staff as rare")
 
 
@@ -541,7 +542,7 @@ func test_design_from_before_rarities_is_upgraded() -> void:
 
 func test_shipped_weapons_play() -> void:
 	var mage := make(OPEN_ROOM, NO_KILL_WIN)
-	mage.state.moves = (load("res://data/classes/mage.tres") as ClassDef).moves.duplicate()
+	mage.state.loadout.moves = (load("res://data/classes/mage.tres") as ClassDef).moves.duplicate()
 	mage.state.equip(load("res://data/weapons/staff.tres"))
 	var fired := record_abilities(mage)
 	mage.try_move(U)
@@ -551,7 +552,7 @@ func test_shipped_weapons_play() -> void:
 	eq(fired.get(3), ["Nova"], "stand twice: nova, sharing the bolt's stand")
 
 	var ranger := make(OPEN_ROOM, NO_KILL_WIN)
-	ranger.state.moves = (load("res://data/classes/ranger.tres") as ClassDef).moves.duplicate()
+	ranger.state.loadout.moves = (load("res://data/classes/ranger.tres") as ClassDef).moves.duplicate()
 	ranger.state.equip(load("res://data/weapons/bow.tres"))
 	fired = record_abilities(ranger)
 	ranger.try_offset(Vector2i(1, -1))
@@ -573,14 +574,14 @@ func test_moves_limit_the_ability_pool() -> void:
 	var game := make(diagonal_only, NO_KILL_WIN)
 	eq(game.state.is_in_pool(lance), true, "a stepping player can walk the lance")
 	var diagonal := load("res://data/moves/diagonal.tres") as MoveDef
-	game.state.moves = [diagonal] as Array[MoveDef]
+	game.state.loadout.moves = [diagonal] as Array[MoveDef]
 	eq(game.state.is_in_pool(lance), false, "a player who only moves diagonally cannot")
-	game.state.moves.append(MoveDef.step())
+	game.state.loadout.moves.append(MoveDef.step())
 	moves(game, "R")
 	eq(game.state.current_choice().options.size(), 2, "with steps the pickup offers both abilities")
 
 	game = make(diagonal_only, NO_KILL_WIN)
-	game.state.moves = [diagonal] as Array[MoveDef]
+	game.state.loadout.moves = [diagonal] as Array[MoveDef]
 	var slanted := AbilityDef.new()
 	slanted.id = &"slanted"
 	slanted.sequence = [Vector2i(1, 1), Vector2i(1, 1)] as Array[Vector2i]
@@ -828,20 +829,20 @@ func test_deleting_content_used_elsewhere() -> void:
 	design.set_class_move(design.classes[0], hop, true)
 	design.set_weapon_ability(design.weapons[0], stab, true)
 	eq(play(design).try_offset(Vector2i(0, -2)), true, "the hop is played")
-	eq(ids(play(design).state.abilities), [&"slash", &"stab"], "and both abilities")
+	eq(ids(play(design).state.loadout.abilities), [&"slash", &"stab"], "and both abilities")
 
 	design.remove_move(hop)
 	eq(ids(design.moves) + ids(design.classes[0].moves) + ids(hopper.moves), [&"step", &"step"], "a deleted move leaves every class")
 	eq(play(design).try_offset(Vector2i(0, -2)), false, "and the game")
 	design.remove_ability(stab)
 	eq([ids(design.abilities), design.weapons_with(stab).size()], [[&"slash"], 0], "a deleted ability leaves every weapon")
-	eq(ids(play(design).state.abilities), [&"slash"], "and the game")
+	eq(ids(play(design).state.loadout.abilities), [&"slash"], "and the game")
 	design.remove_weapon(spare)
 	eq([ids(design.weapons), ids(design.player.weapons)], [[&"knife"], [&"knife"]], "deleting a weapon leaves the carried one")
 	design.remove_weapon(design.weapons[0])
-	eq([design.weapons.size(), play(design).state.weapons.size()], [0, 0], "a deleted weapon is not carried any more")
+	eq([design.weapons.size(), play(design).state.loadout.weapons.size()], [0, 0], "a deleted weapon is not carried any more")
 	design.remove_class(hopper)
-	eq([ids(design.classes), ids(play(design).state.classes)], [[&"walker"], [&"walker"]], "a deleted class is not the player's any more")
+	eq([ids(design.classes), ids(play(design).state.loadout.classes)], [[&"walker"], [&"walker"]], "a deleted class is not the player's any more")
 
 
 func test_ids_stay_unique() -> void:
@@ -913,7 +914,7 @@ func test_loose_abilities_become_a_carried_weapon() -> void:
 	loaded = save_and_load(old)
 	eq(loaded.player.weapons.map(func(weapon: WeaponDef) -> Array: return ids(weapon.abilities)), [[&"slash"], [&"stab"]], "other abilities become a weapon beside the carried one")
 	eq(loaded.player.max_weapons, 2, "with room for both")
-	eq(ids(play(loaded).state.abilities), [&"slash", &"stab"], "and the game plays them all")
+	eq(ids(play(loaded).state.loadout.abilities), [&"slash", &"stab"], "and the game plays them all")
 
 
 func test_upgrade_keeps_edited_rarities() -> void:

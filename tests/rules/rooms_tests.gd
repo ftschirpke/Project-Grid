@@ -9,9 +9,9 @@ func test_shipped_room_loads() -> void:
 	eq(game.state.enemies.size(), 6, "six enemies")
 	eq(game.state.player.pos, Vector2i(5, 15), "player start")
 	eq(game.state.tile_at(Vector2i(13, 0)).id, &"exit", "exit tile")
-	eq(game.state.abilities.size(), 2, "two starting abilities")
-	eq(game.state.abilities[0].id, &"spear_throw", "spear throw")
-	eq(game.state.abilities[1].id, &"spear_thrust", "spear thrust")
+	eq(game.state.loadout.abilities.size(), 2, "two starting abilities")
+	eq(game.state.loadout.abilities[0].id, &"spear_throw", "spear throw")
+	eq(game.state.loadout.abilities[1].id, &"spear_thrust", "spear thrust")
 	eq(game.config.rules.player_moves_per_turn, 2, "two moves per turn")
 	var hp := {}
 	for e in game.state.enemies:
