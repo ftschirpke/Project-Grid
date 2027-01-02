@@ -23,6 +23,7 @@ var _classes: ClassEditor
 var _moves: MoveEditor
 var _weapons: WeaponEditor
 var _tuning: TuningEditor
+var _bosses: BossEditor
 var _fog_off: CheckBox
 var _invulnerable: CheckBox
 var _confirm_reset: ConfirmationDialog
@@ -84,8 +85,9 @@ func _init() -> void:
 	_moves = MoveEditor.new()
 	_weapons = WeaponEditor.new()
 	_tuning = TuningEditor.new()
-	var titles := ["Map", "Classes", "Moves", "Weapons", "Abilities", "Numbers"]
-	var editors: Array[Control] = [_map, _classes, _moves, _weapons, _abilities, _tuning]
+	_bosses = BossEditor.new()
+	var titles := ["Map", "Classes", "Moves", "Weapons", "Abilities", "Bosses", "Numbers"]
+	var editors: Array[Control] = [_map, _classes, _moves, _weapons, _abilities, _bosses, _tuning]
 	tabs.tab_changed.connect(func(tab: int) -> void:
 		if editors[tab].has_method(&"refresh"):
 			editors[tab].call(&"refresh"))
@@ -119,6 +121,7 @@ func bind(new_design: Design) -> void:
 	_moves.bind(design)
 	_weapons.bind(design)
 	_tuning.bind(design)
+	_bosses.bind(design, config)
 
 
 ## Applies a number that was typed into the focused field but not confirmed

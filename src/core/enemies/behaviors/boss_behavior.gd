@@ -1,43 +1,46 @@
 class_name BossBehavior
 extends EnemyBehavior
-## Wraps another behaviour and adds a telegraphed area attack: every
-## `slam_interval` actions it marks the square around itself, and on its next
-## action it damages everything hostile on the marked tiles.
+## Wraps another behaviour and adds telegraphed attacks (BossAttack): each
+## counts down while the player is in its reach, then marks its tiles, and on
+## the boss's next action everything hostile there takes its damage. Attacks
+## are tried in list order; the first one due wins. Between attacks the boss
+## does what `base` does.
 
-## What the boss does between slams (for example a ChaseBehavior).
+## unit.memory key: index of the attack whose tiles are marked, or -1.
+const ARMED := "armed_attack"
+## Saved designs from before attacks were parts store the one slam on the
+## behaviour itself: old property -> property of the SlamAttack.
+const LEGACY_SLAM := {&"slam_interval": &"interval", &"slam_radius": &"radius", &"slam_damage": &"damage", &"slam_range": &"reach"}
+
+## What the boss does between attacks (for example a GuardBehavior).
 @export var base: EnemyBehavior
-## Actions between two telegraphs.
-@export_range(1, 99) var slam_interval := 4
-## 1 marks the 3x3 around the boss, 2 the 5x5, and so on.
-@export var slam_radius := 1
-@export var slam_damage := 2
-## The countdown to a slam only runs while the player is within this many
-## walking steps.
-@export_range(1, 99) var slam_range := 3
+@export var attacks: Array[BossAttack] = []
 
 
 func decide(unit: Unit, state: GameState) -> UnitAction:
-	if unit.memory.get("slam_armed", false):
-		unit.memory["slam_armed"] = false
-		return UnitActions.Attack.new(unit.telegraph.duplicate(), slam_damage)
+	var armed: int = unit.memory.get(ARMED, -1)
+	if armed >= 0:
+		unit.memory[ARMED] = -1
+		var damage := attacks[armed].damage if armed < attacks.size() and attacks[armed] != null else unit.telegraph_damage
+		return UnitActions.Attack.new(unit.telegraph.duplicate(), damage)
 
-	var from_player := Pathing.distance_map(state, state.player.pos, false)
-	if Pathing.steps(from_player, unit.pos) > slam_range:
-		return base.decide(unit, state) if base != null else null
+	for i in attacks.size():
+		var attack := attacks[i]
+		if attack == null or not attack.in_reach(unit, state):
+			continue
+		var key := timer_key(i)
+		var timer: int = unit.memory.get(key, attack.interval) - 1
+		if timer > 0:
+			unit.memory[key] = timer
+			continue
+		var marked := attack.tiles(unit, state)
+		if marked.is_empty():
+			unit.memory[key] = 1
+			continue
+		unit.memory[key] = attack.interval
+		unit.memory[ARMED] = i
+		return UnitActions.Telegraph.new(marked, attack.damage)
 
-	var timer: int = unit.memory.get("slam_timer", slam_interval) - 1
-	if timer <= 0:
-		unit.memory["slam_timer"] = slam_interval
-		unit.memory["slam_armed"] = true
-		var tiles: Array[Vector2i] = []
-		for dy in range(-slam_radius, slam_radius + 1):
-			for dx in range(-slam_radius, slam_radius + 1):
-				var pos := unit.pos + Vector2i(dx, dy)
-				if state.in_bounds(pos) and not state.tile_at(pos).blocks_movement:
-					tiles.append(pos)
-		return UnitActions.Telegraph.new(tiles, slam_damage)
-
-	unit.memory["slam_timer"] = timer
 	return base.decide(unit, state) if base != null else null
 
 
@@ -47,3 +50,17 @@ func search(unit: Unit, state: GameState) -> UnitAction:
 
 func firing_range() -> int:
 	return base.firing_range() if base != null else 0
+
+
+## unit.memory key of the countdown of attack `index`.
+static func timer_key(index: int) -> String:
+	return "attack_%d_timer" % index
+
+
+func _set(property: StringName, value: Variant) -> bool:
+	if not LEGACY_SLAM.has(property):
+		return false
+	if attacks.is_empty() or not attacks[0] is SlamAttack:
+		attacks.insert(0, SlamAttack.new())
+	attacks[0].set(LEGACY_SLAM[property], value)
+	return true

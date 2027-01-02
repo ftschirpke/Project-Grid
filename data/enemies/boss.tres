@@ -1,9 +1,11 @@
-[gd_resource type="Resource" script_class="EnemyDef" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="EnemyDef" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://src/core/enemies/enemy_def.gd" id="1"]
 [ext_resource type="Script" path="res://src/core/enemies/behaviors/boss_behavior.gd" id="2"]
 [ext_resource type="Script" path="res://src/core/enemies/behaviors/guard_behavior.gd" id="3"]
 [ext_resource type="Script" path="res://src/core/enemies/behaviors/patrol_behavior.gd" id="4"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/boss_attack.gd" id="5"]
+[ext_resource type="Script" path="res://src/core/enemies/attacks/slam_attack.gd" id="6"]
 
 [sub_resource type="Resource" id="guard"]
 script = ExtResource("3")
@@ -14,13 +16,17 @@ hold_distance = 2
 leash = 4
 avoid_hazards = true
 
+[sub_resource type="Resource" id="slam"]
+script = ExtResource("6")
+interval = 4
+damage = 2
+radius = 1
+reach = 3
+
 [sub_resource type="Resource" id="behavior"]
 script = ExtResource("2")
 base = SubResource("guard")
-slam_interval = 4
-slam_radius = 1
-slam_damage = 2
-slam_range = 3
+attacks = Array[ExtResource("5")]([SubResource("slam")])
 
 [sub_resource type="Resource" id="idle"]
 script = ExtResource("4")

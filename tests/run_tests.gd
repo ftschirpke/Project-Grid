@@ -845,7 +845,7 @@ func test_telegraphed_attack_is_carried_out_whatever_the_enemy_knows() -> void:
 	var boss := game.state.enemies[0]
 	eq(boss.alerted, false, "the boss has not seen the player")
 	boss.telegraph = [Vector2i(7, 1)] as Array[Vector2i]
-	boss.memory["slam_armed"] = true
+	boss.memory[BossBehavior.ARMED] = 0
 	stand_still(game)
 	eq(boss.telegraph.size(), 0, "no warning stays on the board")
 
@@ -1033,6 +1033,73 @@ func test_guard_does_not_chase_around_hazard() -> void:
 	var game := quiet("P.^B..E\n.......")
 	stand_still(game)
 	eq(game.state.enemies[0].pos, Vector2i(4, 0), "blocks the way when the step toward the player is a detour")
+
+
+## A game with one enemy "B" whose behaviour is a boss with `attacks` and no
+## base, so it only attacks.
+func boss_game(room: String, attacks: Array[BossAttack]) -> Game:
+	var game := quiet(room)
+	game.state.player.hp = 99
+	var def: EnemyDef = game.state.enemies[0].def.duplicate()
+	var behavior := BossBehavior.new()
+	behavior.attacks = attacks
+	def.behavior = behavior
+	for unit in game.state.enemies:
+		unit.def = def
+		unit.alerted = true
+	return game
+
+
+func test_line_attack_fires_along_the_row() -> void:
+	var line := LineAttack.new()
+	line.interval = 2
+	line.damage = 3
+	line.reach = 5
+	var game := boss_game("P...B..\n.......", [line] as Array[BossAttack])
+	var boss := game.state.enemies[0]
+	eq(line.in_reach(boss, game.state), true, "the player stands in the boss's row")
+	eq(line.tiles(boss, game.state), [Vector2i(3, 0), Vector2i(2, 0), Vector2i(1, 0), Vector2i(0, 0)] as Array[Vector2i], "the beam runs to the player and on, inside the room")
+	stand_still(game)
+	eq(boss.telegraph.size(), 0, "the countdown runs first")
+	stand_still(game)
+	eq([boss.telegraph.size(), boss.telegraph_damage], [4, 3], "then the row is marked with its damage")
+	stand_still(game)
+	eq(game.state.player.hp, 96, "standing in it costs 3")
+	var walled := boss_game("P.#.B..", [line] as Array[BossAttack])
+	eq(line.in_reach(walled.state.enemies[0], walled.state), false, "a wall in between: out of reach")
+	var off_line := boss_game("P......\n....B..", [line] as Array[BossAttack])
+	eq(line.in_reach(off_line.state.enemies[0], off_line.state), false, "not in the same row or column")
+
+
+func test_boss_attacks_take_turns_in_list_order() -> void:
+	var slam := SlamAttack.new()
+	slam.interval = 1
+	slam.damage = 1
+	var line := LineAttack.new()
+	line.interval = 1
+	line.damage = 2
+	var game := boss_game("...\n.PB\n...", [slam, line] as Array[BossAttack])
+	var boss := game.state.enemies[0]
+	stand_still(game)
+	eq(boss.telegraph_damage, 1, "both are due: the first in the list goes")
+	eq(boss.memory[BossBehavior.ARMED], 0, "and is armed")
+
+
+func test_old_slam_settings_become_a_slam_attack() -> void:
+	var behavior := BossBehavior.new()
+	behavior.set(&"slam_interval", 5)
+	behavior.set(&"slam_damage", 4)
+	behavior.set(&"slam_radius", 2)
+	behavior.set(&"slam_range", 6)
+	eq(behavior.attacks.size(), 1, "one attack")
+	var slam := behavior.attacks[0] as SlamAttack
+	check(slam != null, "a slam")
+	if slam != null:
+		eq([slam.interval, slam.damage, slam.radius, slam.reach], [5, 4, 2, 6], "with the old numbers")
+	var shipped: EnemyDef = load("res://data/enemies/boss.tres")
+	var warden := shipped.behavior as BossBehavior
+	eq(warden.attacks.size(), 1, "the warden has one attack")
+	check(warden.attacks[0] is SlamAttack and warden.base is GuardBehavior, "a slam, with a guard between slams")
 
 
 func test_slam_countdown_waits_for_player_in_range() -> void:

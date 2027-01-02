@@ -15,7 +15,8 @@ const TAB_CLASSES := 1
 const TAB_MOVES := 2
 const TAB_WEAPONS := 3
 const TAB_ABILITIES := 4
-const TAB_NUMBERS := 5
+const TAB_BOSSES := 5
+const TAB_NUMBERS := 6
 
 var _failures := 0
 var _checks := 0
@@ -332,6 +333,31 @@ func _run() -> void:
 	check(_outside(layer) == "", "numbers tab fits the window: %s" % _outside(layer))
 	check(layer._tuning._columns.size.x <= layer._tuning.size.x, "numbers need no sideways scrolling")
 	print("numbers: %s in a view of %s" % [layer._tuning._columns.size, layer._tuning.size])
+	tabs.current_tab = TAB_BOSSES
+	await process_frame
+	await process_frame
+	var bosses: BossEditor = layer._bosses
+	check(_outside(layer) == "", "bosses tab fits the window: %s" % _outside(layer))
+	var room_pickers := bosses.find_children("Room*", "OptionButton", true, false)
+	check(room_pickers.size() == main.config.rules.rooms_per_run, "a boss picker per room of the run")
+	var first_room := room_pickers[0] as OptionButton
+	first_room.select(0)
+	first_room.item_selected.emit(0)
+	check(design.planned_boss(1) == null, "picking None takes the boss out of room 1")
+	var warden: EnemyDef = design.enemy_by_symbol("B")
+	var attacks_before: int = (warden.behavior as BossBehavior).attacks.size()
+	for button: Button in bosses.find_children("*", "Button", true, false):
+		if button.text == "+ Line attack":
+			bosses.ensure_control_visible(button)
+	await process_frame
+	await _click_button(bosses, "+ Line attack")
+	check((warden.behavior as BossBehavior).attacks.size() == attacks_before + 1 and (warden.behavior as BossBehavior).attacks[-1] is LineAttack, "clicking + Line attack gives the boss a line attack")
+	var chaser: EnemyDef = design.enemy_by_symbol("c")
+	bosses.set_kind(chaser, EnemyDef.BossKind.MINI)
+	check(chaser.is_boss() and chaser.behavior is BossBehavior and (chaser.behavior as BossBehavior).base is ChaseBehavior, "a chaser made a boss keeps chasing between attacks")
+	bosses.set_kind(chaser, EnemyDef.BossKind.NONE)
+	design.set_planned_boss(1, warden)
+	bosses.refresh()
 	tabs.current_tab = TAB_ABILITIES
 	editor._delete_ability()
 	editor._select(design.abilities[1])

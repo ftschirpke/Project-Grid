@@ -378,6 +378,17 @@ a shooter, a spear throw needs two hits; the boss takes three thrusts.
   main boss. The run's **boss plan** (`GameConfig.boss_plan`, editable in the sandbox)
   names the boss of each room by enemy id. **[Default]** Until a main boss exists the
   boss of today, now called the **Warden** (a mini boss), ends all three rooms.
+- **[Decided] (2027-01-02)** A boss is built from parts: a behaviour for between attacks
+  (the Warden: a guard) plus a list of telegraphed attacks (`BossAttack`). Each attack
+  counts down while the player is in its reach, marks its tiles, and hits them on the
+  boss's next action; the first attack due in the list wins. **[Default]** Two kinds so
+  far: **slam** (the square around the boss, `radius`, `reach` in walking steps) and
+  **line** (a beam along the player's row or column, up to `reach` tiles or a wall).
+  Every attack has `interval` and `damage`.
+- **[Decided] (2027-01-02)** The sandbox has a **Bosses** tab: the boss plan per room,
+  and per enemy type whether it is a boss (none, mini, main), its numbers, what it does
+  between attacks, and its attacks (add, remove, tune). A new kind of attack is a script
+  plus one line in the tab; its numbers show up by themselves.
 
 ### 8.4 Turret (ranged, 2027-01-01)
 - **[Decided]** Never moves. **[Default]** Fires like the shooter (same projectile, once
